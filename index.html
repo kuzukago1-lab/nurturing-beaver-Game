@@ -520,13 +520,56 @@
               </div>
             </div>
 
-            <button id="btn-sound-toggle" title="効果音オン/オフ" class="p-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 transition flex items-center justify-center">
-              <svg id="ui-sound-icon" class="w-5 h-5"><use href="#ico-sound-on"/></svg>
-            </button>
+            <div class="relative">
+              <button id="btn-sound-toggle" title="音量・BGM/効果音設定" class="px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 transition flex items-center gap-1 shadow-xs">
+                <svg id="ui-sound-icon" class="w-5 h-5"><use href="#ico-sound-on"/></svg>
+                <span class="text-[11px] font-extrabold text-stone-700 hidden sm:inline">音量</span>
+              </button>
+              <!-- BGM・効果音ボリューム調整ポップオーバー -->
+              <div id="sound-volume-panel" class="hidden absolute right-0 mt-2 w-64 bg-white/98 backdrop-blur-md rounded-2xl p-3.5 shadow-2xl border-2 border-amber-300 z-40 space-y-3 text-xs">
+                <div class="flex items-center justify-between border-b border-amber-100 pb-1.5">
+                  <span class="font-extrabold text-amber-950 flex items-center gap-1">
+                    <svg class="w-4 h-4"><use href="#ico-sound-on"/></svg>
+                    <span>サウンド・音量調整</span>
+                  </span>
+                  <button type="button" id="btn-close-sound-panel" class="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-extrabold text-[11px] flex items-center justify-center">✕</button>
+                </div>
 
-            <button id="btn-how-to-play" title="ゲームの遊び方" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5 shadow-sm">
+                <!-- BGM設定 -->
+                <div class="space-y-1.5 bg-emerald-50/80 border border-emerald-200 rounded-xl p-2.5">
+                  <div class="flex items-center justify-between">
+                    <label for="slider-bgm-volume" class="font-extrabold text-emerald-950">BGM（川辺の癒やし曲）</label>
+                    <span id="ui-bgm-vol-label" class="font-extrabold text-emerald-800">35%</span>
+                  </div>
+                  <input id="slider-bgm-volume" type="range" min="0" max="100" value="35" class="w-full accent-emerald-600 cursor-pointer">
+                  <div class="flex items-center justify-between pt-0.5">
+                    <span class="text-[10px] font-bold text-emerald-700">ゆったり単調リズムループ</span>
+                    <button type="button" id="btn-bgm-mute-toggle" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold transition">
+                      BGM オン
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 効果音（SE）設定 -->
+                <div class="space-y-1.5 bg-amber-50/80 border border-amber-200 rounded-xl p-2.5">
+                  <div class="flex items-center justify-between">
+                    <label for="slider-se-volume" class="font-extrabold text-amber-950">効果音（SE）</label>
+                    <span id="ui-se-vol-label" class="font-extrabold text-amber-800">70%</span>
+                  </div>
+                  <input id="slider-se-volume" type="range" min="0" max="100" value="70" class="w-full accent-amber-600 cursor-pointer">
+                  <div class="flex items-center justify-between pt-0.5">
+                    <span class="text-[10px] font-bold text-amber-700">タップ・建築・お祝い音</span>
+                    <button type="button" id="btn-se-mute-toggle" class="px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold transition">
+                      効果音 オン
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button id="btn-how-to-play" title="ゲームの遊び方" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0">
               <svg class="w-4 h-4"><use href="#ico-book"/></svg>
-              <span class="hidden sm:inline">遊び方</span>
+              <span>遊び方</span>
             </button>
           </div>
         </div>
@@ -1018,43 +1061,67 @@
                   <span id="mc-edit-pass-display" class="text-[11px] font-extrabold text-sky-300">PW: --------</span>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">飼い主名</label>
-                    <input id="mc-edit-owner" type="text" maxlength="12" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">飼い主名</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-owner" type="text" maxlength="12" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
+                      <button type="button" data-mc-save-field="owner" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">ビーバー名</label>
-                    <input id="mc-edit-beaver" type="text" maxlength="12" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ビーバー名</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-beaver" type="text" maxlength="12" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
+                      <button type="button" data-mc-save-field="beaver" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">所持流木（本）</label>
-                    <input id="mc-edit-wood" type="number" min="0" max="999999" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-amber-300 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">所持流木（本）</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-wood" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-amber-300 font-extrabold">
+                      <button type="button" data-mc-save-field="wood" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">ツヤツヤのどんぐり</label>
-                    <input id="mc-edit-coins" type="number" min="0" max="999999" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-yellow-300 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ツヤツヤのどんぐり</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-coins" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-yellow-300 font-extrabold">
+                      <button type="button" data-mc-save-field="coins" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">ダムLv</label>
-                    <input id="mc-edit-dam-lv" type="number" min="1" max="99" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-300 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ダムLv</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-dam-lv" type="number" min="1" max="99" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-300 font-extrabold">
+                      <button type="button" data-mc-save-field="damLv" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">ダム建築pt</label>
-                    <input id="mc-edit-dam-prog" type="number" min="0" max="999999" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-200 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ダム建築pt</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-dam-prog" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-200 font-extrabold">
+                      <button type="button" data-mc-save-field="damProg" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">まんぷく度（0〜100）</label>
-                    <input id="mc-edit-fullness" type="number" min="0" max="100" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-orange-300 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">まんぷく度（0〜100）</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-fullness" type="number" min="0" max="100" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-orange-300 font-extrabold">
+                      <button type="button" data-mc-save-field="fullness" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">ごきげん（0〜100）</label>
-                    <input id="mc-edit-mood" type="number" min="0" max="100" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-pink-300 font-extrabold">
+                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
+                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ごきげん（0〜100）</label>
+                    <div class="flex items-center gap-1.5">
+                      <input id="mc-edit-mood" type="number" min="0" max="100" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-pink-300 font-extrabold">
+                      <button type="button" data-mc-save-field="mood" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
+                    </div>
                   </div>
                 </div>
 
-                <button type="button" id="mc-btn-save-target-account" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shadow transition">
-                  このアカウントのステータス変更を保存
+                <button type="button" id="mc-btn-save-target-account" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow transition">
+                  全項目の変更を一括で保存
                 </button>
 
                 <!-- 個別アイテムプレゼント枠（流木・どんぐり個別ボタン） -->
@@ -1271,28 +1338,253 @@
     class SoundEngine {
       constructor() {
         this.ctx = null;
+        this.bgmMasterGain = null;
+        this.seMasterGain = null;
+        this.bgmVolume = 0.35;
+        this.seVolume = 0.70;
+        this.bgmMuted = false;
+        this.seMuted = false;
         this.muted = false;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+        this.bgmStarted = false;
+        this.loadAudioPrefs();
+      }
+
+      loadAudioPrefs() {
+        try {
+          const raw = localStorage.getItem('beaver_audio_prefs_v1');
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (typeof p.bgmVolume === 'number') this.bgmVolume = Math.max(0, Math.min(1, p.bgmVolume));
+            if (typeof p.seVolume === 'number') this.seVolume = Math.max(0, Math.min(1, p.seVolume));
+            if (typeof p.bgmMuted === 'boolean') this.bgmMuted = p.bgmMuted;
+            if (typeof p.seMuted === 'boolean') this.seMuted = p.seMuted;
+            this.muted = this.bgmMuted && this.seMuted;
+          }
+        } catch (_) {}
+      }
+
+      saveAudioPrefs() {
+        try {
+          localStorage.setItem('beaver_audio_prefs_v1', JSON.stringify({
+            bgmVolume: this.bgmVolume,
+            seVolume: this.seVolume,
+            bgmMuted: this.bgmMuted,
+            seMuted: this.seMuted
+          }));
+        } catch (_) {}
       }
 
       init() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) this.ctx = new AudioCtx();
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+            this.bgmMasterGain = this.ctx.createGain();
+            this.seMasterGain = this.ctx.createGain();
+            this.bgmMasterGain.connect(this.ctx.destination);
+            this.seMasterGain.connect(this.ctx.destination);
+            this.applyGainLevels();
+          }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume();
         }
       }
 
+      applyGainLevels() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (this.bgmMasterGain) {
+          const targetBgm = this.bgmMuted ? 0 : this.bgmVolume;
+          this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.03);
+        }
+        if (this.seMasterGain) {
+          const targetSe = this.seMuted ? 0 : this.seVolume;
+          this.seMasterGain.gain.setTargetAtTime(targetSe, now, 0.02);
+        }
+      }
+
+      setBgmVolume(val0to100) {
+        this.bgmVolume = Math.max(0, Math.min(1, (Number(val0to100) || 0) / 100));
+        if (this.bgmVolume > 0 && this.bgmMuted) {
+          this.bgmMuted = false;
+        }
+        this.muted = this.bgmMuted && this.seMuted;
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+      }
+
+      setSeVolume(val0to100) {
+        this.seVolume = Math.max(0, Math.min(1, (Number(val0to100) || 0) / 100));
+        if (this.seVolume > 0 && this.seMuted) {
+          this.seMuted = false;
+        }
+        this.muted = this.bgmMuted && this.seMuted;
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+      }
+
+      toggleBgmMute() {
+        this.bgmMuted = !this.bgmMuted;
+        this.muted = this.bgmMuted && this.seMuted;
+        this.init();
+        if (!this.bgmMuted && !this.bgmStarted) {
+          this.startBgm();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+        return this.bgmMuted;
+      }
+
+      toggleSeMute() {
+        this.seMuted = !this.seMuted;
+        this.muted = this.bgmMuted && this.seMuted;
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+        return this.seMuted;
+      }
+
       toggleMute() {
-        this.muted = !this.muted;
+        const nextMuted = !(this.bgmMuted && this.seMuted);
+        this.bgmMuted = nextMuted;
+        this.seMuted = nextMuted;
+        this.muted = nextMuted;
+        this.init();
+        if (!this.bgmMuted && !this.bgmStarted) {
+          this.startBgm();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
         return this.muted;
       }
 
-      playPop(freq = 360) {
-        if (this.muted) return;
+      // 緩やかで心落ち着く癖になるリズムの単調ループBGM（Fメジャーペンタトニック・8拍子オルゴール＆木琴風）
+      startBgm() {
         this.init();
-        if (!this.ctx) return;
+        if (!this.ctx || this.bgmStarted) return;
+        this.bgmStarted = true;
+        this.applyGainLevels();
+
+        // 8ステップ周期（テンポ約76BPMの8分音符＝約395ms間隔）
+        const stepMs = 395;
+        // 癖になる反復オスティナート（温かみのある木琴・マリンバ風音階）
+        const melodyPattern = [
+          349.23, // F4
+          440.00, // A4
+          523.25, // C5
+          440.00, // A4
+          392.00, // G4
+          440.00, // A4
+          523.25, // C5
+          587.33, // D5
+          523.25, // C5
+          440.00, // A4
+          392.00, // G4
+          349.23, // F4
+          293.66, // D4
+          349.23, // F4
+          440.00, // A4
+          392.00  // G4
+        ];
+        // ゆったりしたベース脈動（心拍のように落ち着く2拍ごとの低音）
+        const bassPattern = [
+          174.61, null, 130.81, null,
+          174.61, null, 130.81, null,
+          146.83, null, 110.00, null,
+          130.81, null, 130.81, null
+        ];
+
+        const playStep = () => {
+          if (!this.ctx || !this.bgmMasterGain) return;
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (!this.bgmMuted && this.bgmVolume > 0.001) {
+            const idx = this.bgmStep % melodyPattern.length;
+            const now = this.ctx.currentTime + 0.02;
+
+            // 1. 優しいマリンバ／オルゴール風メロディ音
+            const mFreq = melodyPattern[idx];
+            if (mFreq) {
+              const osc = this.ctx.createOscillator();
+              const subOsc = this.ctx.createOscillator();
+              const gain = this.ctx.createGain();
+              osc.type = 'sine';
+              subOsc.type = 'triangle';
+              osc.frequency.setValueAtTime(mFreq, now);
+              subOsc.frequency.setValueAtTime(mFreq * 2, now);
+
+              const subGain = this.ctx.createGain();
+              subGain.gain.setValueAtTime(0.12, now);
+              subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(0.11, now + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+
+              osc.connect(gain);
+              subOsc.connect(subGain);
+              subGain.connect(gain);
+              gain.connect(this.bgmMasterGain);
+
+              osc.start(now);
+              subOsc.start(now);
+              osc.stop(now + 0.58);
+              subOsc.stop(now + 0.58);
+            }
+
+            // 2. 心地よい低音ベース（2ステップごと）
+            const bFreq = bassPattern[idx];
+            if (bFreq) {
+              const bOsc = this.ctx.createOscillator();
+              const bGain = this.ctx.createGain();
+              bOsc.type = 'sine';
+              bOsc.frequency.setValueAtTime(bFreq, now);
+
+              bGain.gain.setValueAtTime(0.0001, now);
+              bGain.gain.linearRampToValueAtTime(0.13, now + 0.05);
+              bGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
+
+              bOsc.connect(bGain);
+              bGain.connect(this.bgmMasterGain);
+              bOsc.start(now);
+              bOsc.stop(now + 0.75);
+            }
+
+            // 3. ささやかな川辺の木霊リズム（4拍目に極小の温かみトーン）
+            if (idx % 4 === 2) {
+              const pOsc = this.ctx.createOscillator();
+              const pGain = this.ctx.createGain();
+              pOsc.type = 'triangle';
+              pOsc.frequency.setValueAtTime(220, now);
+              pOsc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+              pGain.gain.setValueAtTime(0.025, now);
+              pGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
+              pOsc.connect(pGain);
+              pGain.connect(this.bgmMasterGain);
+              pOsc.start(now);
+              pOsc.stop(now + 0.08);
+            }
+          }
+          this.bgmStep = (this.bgmStep + 1) % melodyPattern.length;
+        };
+
+        playStep();
+        this.bgmTimer = setInterval(playStep, stepMs);
+      }
+
+      getSeTarget() {
+        this.init();
+        if (!this.ctx) return null;
+        return this.seMasterGain || this.ctx.destination;
+      }
+
+      playPop(freq = 360) {
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
@@ -1300,19 +1592,19 @@
         osc.frequency.setValueAtTime(freq, now);
         osc.frequency.exponentialRampToValueAtTime(freq * 1.8, now + 0.12);
 
-        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.setValueAtTime(0.24, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(dest);
         osc.start(now);
         osc.stop(now + 0.14);
       }
 
       playFireworkBurst() {
-        if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         const now = this.ctx.currentTime;
 
         const osc = this.ctx.createOscillator();
@@ -1320,10 +1612,10 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(160, now);
         osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
-        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.setValueAtTime(0.15, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(dest);
         osc.start(now);
         osc.stop(now + 0.17);
 
@@ -1334,19 +1626,19 @@
           sparkle.type = 'triangle';
           sparkle.frequency.setValueAtTime(880 + idx * 320 + Math.random() * 180, t);
           sparkle.frequency.exponentialRampToValueAtTime(420, t + 0.14);
-          sGain.gain.setValueAtTime(0.06, t);
+          sGain.gain.setValueAtTime(0.085, t);
           sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
           sparkle.connect(sGain);
-          sGain.connect(this.ctx.destination);
+          sGain.connect(dest);
           sparkle.start(t);
           sparkle.stop(t + 0.16);
         });
       }
 
       playCrunch() {
-        if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         [0, 0.09, 0.18].forEach((offset, idx) => {
           const now = this.ctx.currentTime + offset;
           const osc = this.ctx.createOscillator();
@@ -1355,20 +1647,20 @@
           osc.frequency.setValueAtTime(220 + idx * 45, now);
           osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
 
-          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.setValueAtTime(0.20, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.075);
         });
       }
 
       playChime() {
-        if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, i) => {
           const now = this.ctx.currentTime + i * 0.07;
@@ -1377,26 +1669,25 @@
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now);
 
-          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.setValueAtTime(0.19, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + 0.26);
         });
       }
 
       playTravelOut() {
-        if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
-        // よその川辺へおでかけする時の軽快で弾む上昇メロディ（カヌーの軽快なステップ音）
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         const steps = [
-          { freq: 392.00, time: 0.00, dur: 0.085, type: 'triangle', vol: 0.14 }, // G4
-          { freq: 493.88, time: 0.07, dur: 0.085, type: 'triangle', vol: 0.15 }, // B4
-          { freq: 587.33, time: 0.14, dur: 0.085, type: 'triangle', vol: 0.16 }, // D5
-          { freq: 783.99, time: 0.21, dur: 0.18,  type: 'sine',     vol: 0.17 }  // G5
+          { freq: 392.00, time: 0.00, dur: 0.085, type: 'triangle', vol: 0.18 },
+          { freq: 493.88, time: 0.07, dur: 0.085, type: 'triangle', vol: 0.19 },
+          { freq: 587.33, time: 0.14, dur: 0.085, type: 'triangle', vol: 0.20 },
+          { freq: 783.99, time: 0.21, dur: 0.18,  type: 'sine',     vol: 0.22 }
         ];
         steps.forEach((s) => {
           const now = this.ctx.currentTime + s.time;
@@ -1410,22 +1701,21 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + s.dur + 0.03);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + s.dur + 0.04);
         });
       }
 
       playTravelReturn() {
-        if (this.muted) return;
-        this.init();
-        if (!this.ctx) return;
-        // 自宅の川辺へ戻るときの軽快でホッとするステップ音
+        if (this.seMuted || this.seVolume <= 0.001) return;
+        const dest = this.getSeTarget();
+        if (!dest) return;
         const steps = [
-          { freq: 783.99, time: 0.00, dur: 0.08, type: 'triangle', vol: 0.14 }, // G5
-          { freq: 659.25, time: 0.065, dur: 0.08, type: 'triangle', vol: 0.14 }, // E5
-          { freq: 587.33, time: 0.13, dur: 0.08, type: 'triangle', vol: 0.15 }, // D5
-          { freq: 523.25, time: 0.195, dur: 0.19, type: 'sine',     vol: 0.16 }  // C5
+          { freq: 783.99, time: 0.00, dur: 0.08, type: 'triangle', vol: 0.18 },
+          { freq: 659.25, time: 0.065, dur: 0.08, type: 'triangle', vol: 0.18 },
+          { freq: 587.33, time: 0.13, dur: 0.08, type: 'triangle', vol: 0.19 },
+          { freq: 523.25, time: 0.195, dur: 0.19, type: 'sine',     vol: 0.21 }
         ];
         steps.forEach((s) => {
           const now = this.ctx.currentTime + s.time;
@@ -1439,7 +1729,7 @@
           gain.gain.exponentialRampToValueAtTime(0.001, now + s.dur + 0.03);
 
           osc.connect(gain);
-          gain.connect(this.ctx.destination);
+          gain.connect(dest);
           osc.start(now);
           osc.stop(now + s.dur + 0.04);
         });
@@ -4331,10 +4621,112 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           });
         });
 
-        on('btn-sound-toggle', 'click', () => {
-          const muted = this.sound.toggleMute();
-          const useEl = document.querySelector('#ui-sound-icon use');
-          if (useEl) useEl.setAttribute('href', muted ? '#ico-sound-off' : '#ico-sound-on');
+        const syncAudioControlsUI = () => {
+          const bgmSlider = document.getElementById('slider-bgm-volume');
+          const seSlider = document.getElementById('slider-se-volume');
+          const bgmLbl = document.getElementById('ui-bgm-vol-label');
+          const seLbl = document.getElementById('ui-se-vol-label');
+          const bgmBtn = document.getElementById('btn-bgm-mute-toggle');
+          const seBtn = document.getElementById('btn-se-mute-toggle');
+          const mainIconUse = document.querySelector('#ui-sound-icon use');
+
+          const bgmPct = Math.round(this.sound.bgmVolume * 100);
+          const sePct = Math.round(this.sound.seVolume * 100);
+
+          if (bgmSlider) bgmSlider.value = bgmPct;
+          if (seSlider) seSlider.value = sePct;
+          if (bgmLbl) bgmLbl.textContent = this.sound.bgmMuted ? 'OFF' : `${bgmPct}%`;
+          if (seLbl) seLbl.textContent = this.sound.seMuted ? 'OFF' : `${sePct}%`;
+
+          if (bgmBtn) {
+            bgmBtn.textContent = this.sound.bgmMuted ? 'BGM オフ' : 'BGM オン';
+            bgmBtn.className = this.sound.bgmMuted
+              ? 'px-2 py-0.5 rounded-lg bg-stone-400 text-white text-[10px] font-extrabold transition'
+              : 'px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold transition';
+          }
+          if (seBtn) {
+            seBtn.textContent = this.sound.seMuted ? '効果音 オフ' : '効果音 オン';
+            seBtn.className = this.sound.seMuted
+              ? 'px-2 py-0.5 rounded-lg bg-stone-400 text-white text-[10px] font-extrabold transition'
+              : 'px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold transition';
+          }
+          const allMuted = (this.sound.bgmMuted || this.sound.bgmVolume <= 0.001) && (this.sound.seMuted || this.sound.seVolume <= 0.001);
+          if (mainIconUse) {
+            mainIconUse.setAttribute('href', allMuted ? '#ico-sound-off' : '#ico-sound-on');
+          }
+        };
+        syncAudioControlsUI();
+
+        // 初回のユーザー操作で優しいBGMを自動スタート
+        const unlockAndStartBgm = () => {
+          if (!this.sound.bgmStarted && !this.sound.bgmMuted) {
+            this.sound.startBgm();
+          } else if (this.sound.ctx && this.sound.ctx.state === 'suspended') {
+            this.sound.ctx.resume().catch(() => {});
+          }
+        };
+        document.addEventListener('pointerdown', unlockAndStartBgm, { passive: true });
+        document.addEventListener('keydown', unlockAndStartBgm, { passive: true });
+
+        on('btn-sound-toggle', 'click', (e) => {
+          e.stopPropagation();
+          unlockAndStartBgm();
+          const panel = document.getElementById('sound-volume-panel');
+          if (panel) {
+            panel.classList.toggle('hidden');
+            syncAudioControlsUI();
+          }
+          this.sound.playPop(420);
+        });
+
+        on('btn-close-sound-panel', 'click', (e) => {
+          e.stopPropagation();
+          const panel = document.getElementById('sound-volume-panel');
+          if (panel) panel.classList.add('hidden');
+          this.sound.playPop(340);
+        });
+
+        document.addEventListener('click', (e) => {
+          const panel = document.getElementById('sound-volume-panel');
+          const toggleBtn = document.getElementById('btn-sound-toggle');
+          if (!panel || panel.classList.contains('hidden')) return;
+          if (!panel.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
+            panel.classList.add('hidden');
+          }
+        });
+
+        const bgmSliderEl = document.getElementById('slider-bgm-volume');
+        if (bgmSliderEl) {
+          bgmSliderEl.addEventListener('input', (e) => {
+            unlockAndStartBgm();
+            this.sound.setBgmVolume(e.target.value);
+            syncAudioControlsUI();
+          });
+        }
+
+        const seSliderEl = document.getElementById('slider-se-volume');
+        if (seSliderEl) {
+          seSliderEl.addEventListener('input', (e) => {
+            this.sound.setSeVolume(e.target.value);
+            syncAudioControlsUI();
+          });
+          seSliderEl.addEventListener('change', () => {
+            this.sound.playPop(460);
+          });
+        }
+
+        on('btn-bgm-mute-toggle', 'click', (e) => {
+          e.stopPropagation();
+          const muted = this.sound.toggleBgmMute();
+          syncAudioControlsUI();
+          this.showToast(muted ? 'BGMをオフにしました' : 'BGMをオンにしました');
+        });
+
+        on('btn-se-mute-toggle', 'click', (e) => {
+          e.stopPropagation();
+          const muted = this.sound.toggleSeMute();
+          syncAudioControlsUI();
+          if (!muted) this.sound.playPop(460);
           this.showToast(muted ? '効果音をオフにしました' : '効果音をオンにしました');
         });
 
@@ -5108,24 +5500,60 @@ renderGuestbook() {
           });
         }
 
-        const btnSaveTarget = document.getElementById('mc-btn-save-target-account');
-        if (btnSaveTarget) {
-          btnSaveTarget.addEventListener('click', async () => {
-            const targetItem = this.masterAccountsCache.find((x) => x.uid === this.selectedMasterUid);
-            if (!targetItem) return;
+        const applyTargetFieldUpdate = async (fieldKey = 'all', triggerBtn = null) => {
+          const targetItem = this.masterAccountsCache.find((x) => x.uid === this.selectedMasterUid);
+          if (!targetItem) return;
+          if (triggerBtn) triggerBtn.disabled = true;
 
+          try {
             const d = targetItem.data;
-            const owner = (document.getElementById('mc-edit-owner').value || '').trim();
-            const beaver = (document.getElementById('mc-edit-beaver').value || '').trim();
-            if (owner) d.user.ownerName = owner.slice(0, 12);
-            if (beaver) d.beaver.name = beaver.slice(0, 12);
-            d.user.wood = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-wood').value) || 0));
-            d.user.coins = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-coins').value) || 0));
-            d.beaver.damLevel = Math.max(1, Math.min(99, Math.floor(Number(document.getElementById('mc-edit-dam-lv').value) || 1)));
-            d.beaver.damProgress = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-dam-prog').value) || 0));
-            const fullness = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-fullness').value) || 0)));
-            d.beaver.hunger = 100 - fullness;
-            d.beaver.mood = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-mood').value) || 0)));
+            const fieldLabels = {
+              owner: '飼い主名',
+              beaver: 'ビーバー名',
+              wood: '所持流木',
+              coins: 'ツヤツヤのどんぐり',
+              damLv: 'ダムLv',
+              damProg: 'ダム建築pt',
+              fullness: 'まんぷく度',
+              mood: 'ごきげん',
+              all: '全ステータス'
+            };
+
+            if (fieldKey === 'all' || fieldKey === 'owner') {
+              const owner = (document.getElementById('mc-edit-owner').value || '').trim();
+              if (!owner && fieldKey === 'owner') {
+                this.showToast('飼い主名を入力してください');
+                return;
+              }
+              if (owner) d.user.ownerName = owner.slice(0, 12);
+            }
+            if (fieldKey === 'all' || fieldKey === 'beaver') {
+              const beaver = (document.getElementById('mc-edit-beaver').value || '').trim();
+              if (!beaver && fieldKey === 'beaver') {
+                this.showToast('ビーバー名を入力してください');
+                return;
+              }
+              if (beaver) d.beaver.name = beaver.slice(0, 12);
+            }
+            if (fieldKey === 'all' || fieldKey === 'wood') {
+              d.user.wood = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-wood').value) || 0));
+            }
+            if (fieldKey === 'all' || fieldKey === 'coins') {
+              d.user.coins = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-coins').value) || 0));
+            }
+            if (fieldKey === 'all' || fieldKey === 'damLv') {
+              d.beaver.damLevel = Math.max(1, Math.min(99, Math.floor(Number(document.getElementById('mc-edit-dam-lv').value) || 1)));
+            }
+            if (fieldKey === 'all' || fieldKey === 'damProg') {
+              d.beaver.damProgress = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-dam-prog').value) || 0));
+            }
+            if (fieldKey === 'all' || fieldKey === 'fullness') {
+              const fullness = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-fullness').value) || 0)));
+              d.beaver.hunger = 100 - fullness;
+            }
+            if (fieldKey === 'all' || fieldKey === 'mood') {
+              d.beaver.mood = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-mood').value) || 0)));
+            }
 
             const savedNorm = await this.storage.adminUpdateAccountData(targetItem.uid, d);
             targetItem.data = savedNorm;
@@ -5143,7 +5571,24 @@ renderGuestbook() {
             this.renderFriendsTab();
             this.renderMasterAccountsList();
             this.sound.playChime();
-            this.showToast(`${savedNorm.user.ownerName}（${savedNorm.user.accountId}）のデータを更新しました！`);
+            const label = fieldLabels[fieldKey] || 'ステータス';
+            this.showToast(`${savedNorm.user.ownerName}（${savedNorm.user.accountId}）の「${label}」を保存しました！`);
+          } finally {
+            if (triggerBtn) triggerBtn.disabled = false;
+          }
+        };
+
+        document.querySelectorAll('button[data-mc-save-field]').forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            const fieldKey = e.currentTarget.getAttribute('data-mc-save-field');
+            await applyTargetFieldUpdate(fieldKey, e.currentTarget);
+          });
+        });
+
+        const btnSaveTarget = document.getElementById('mc-btn-save-target-account');
+        if (btnSaveTarget) {
+          btnSaveTarget.addEventListener('click', async () => {
+            await applyTargetFieldUpdate('all', btnSaveTarget);
           });
         }
 
