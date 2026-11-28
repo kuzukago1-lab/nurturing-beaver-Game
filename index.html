@@ -618,7 +618,7 @@
 
           <button id="btn-feed-branch" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-lime-50 to-lime-100 hover:from-lime-100 hover:to-lime-200 border-2 border-lime-300 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
             <svg class="w-7 h-7 mb-1"><use href="#ico-branch"/></svg>
-            <span class="text-xs sm:text-sm font-extrabold text-lime-950">若枝をかじる</span>
+            <span class="text-xs sm:text-sm font-extrabold text-lime-950">枝葉をかじる</span>
             <span class="text-[11px] font-bold text-lime-700 mt-0.5">無料 / まんぷく+12</span>
           </button>
 
@@ -1147,7 +1147,7 @@
             <svg class="w-4 h-4"><use href="#ico-wood"/></svg> 2. 基本のお世話と進め方
           </h4>
           <ul class="space-y-1.5 text-amber-800 pl-1">
-            <li>・<strong>エサをあげる（りんご／若枝）</strong>：100から徐々に減っていく<strong>まんぷく度</strong>を回復し、ごきげんを上げます。若枝は無料で何度でもあげられます。</li>
+            <li>・<strong>エサをあげる（りんご／枝葉）</strong>：100から徐々に減っていく<strong>まんぷく度</strong>を回復し、ごきげんを上げます。枝葉は無料で何度でもあげられます。</li>
             <li>・<strong>なでなでする</strong>：ボタン操作のほか、川辺のビーバーを直接タップしても喜ばせられます。ごきげんが100（MAX）のときは、お世話回数を消費せずになでなでできます。水面をタップすると、そこへ泳いで移動します。</li>
             <li>・<strong>ごきげんボーナス</strong>：ごきげんが高いほど<strong>流木2本獲得率</strong>や<strong>ダム建築の進捗効率</strong>、お留守番中の自動建築量がアップします。</li>
             <li>・<strong>お世話回数の制限と回復</strong>：育成アクションは1回ごとに回数を消費し、<strong>3分ごとに1回（初期上限10回・ダムLvアップごとに上限+1回＆MAX全回復）</strong>自動回復します。</li>
@@ -1161,7 +1161,7 @@
             <svg class="w-4 h-4"><use href="#ico-dam"/></svg> 3. レベルアップ＆ダム建築の最適ローテーション
           </h4>
           <ol class="space-y-1.5 text-amber-900 list-decimal list-inside text-xs sm:text-[13px]">
-            <li><strong>まんぷく度とごきげんの土台づくり</strong>：まんぷく度が50を切る前に<strong>若枝</strong>（無料）や<strong>りんご</strong>を与え、<strong>なでなで</strong>でごきげんを高く保ちます。</li>
+            <li><strong>まんぷく度とごきげんの土台づくり</strong>：まんぷく度が50を切る前に<strong>枝葉</strong>（無料）や<strong>りんご</strong>を与え、<strong>なでなで</strong>でごきげんを高く保ちます。</li>
             <li><strong>流木＆ツヤツヤのどんぐりの確保</strong>：まんぷく度に余裕があるうちに<strong>流木を集める</strong>を繰り返し、流木とツヤツヤのどんぐりを貯めます。</li>
             <li><strong>ダム建築ラッシュ</strong>：流木が貯まったら<strong>ダムを建築する</strong>で建築度100%を目指し、レベルアップ報酬（ツヤツヤのどんぐり+15）を獲得します。</li>
             <li><strong>報酬の循環＆おでかけ活用</strong>：得たツヤツヤのどんぐりでりんごを補充し、よその川辺へおでかけして流木をおすそわけすると、さらに効率よくレベルアップできます。</li>
@@ -3628,8 +3628,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 3);
           const newFullness = 100 - this.state.beaver.hunger;
           this.spawnParticles('branch', 4);
-          this.addActivityLog(`若枝をかじった：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-branch');
-          this.showToast('新鮮な若枝をかじった！まんぷく度 +12');
+          this.addActivityLog(`枝葉をかじった：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-branch');
+          this.showToast('新鮮な枝葉をかじった！まんぷく度 +12');
         }
 
         this.beaverAnim.frontLookTimer = 0;
@@ -6124,7 +6124,7 @@ renderGuestbook() {
         if (rot) ctx.rotate(rot);
         ctx.scale(scale, scale);
 
-        // メインの小枝（しなりと節のある茶色い若枝）
+        // メインの小枝（しなりと節のある茶色い枝葉）
         ctx.strokeStyle = '#78350f';
         ctx.lineWidth = 2.6;
         ctx.lineCap = 'round';
