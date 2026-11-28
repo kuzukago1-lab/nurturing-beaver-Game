@@ -520,51 +520,11 @@
               </div>
             </div>
 
-            <div class="relative">
-              <button id="btn-sound-toggle" title="音量・BGM/効果音設定" class="px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 transition flex items-center gap-1 shadow-xs">
-                <svg id="ui-sound-icon" class="w-5 h-5"><use href="#ico-sound-on"/></svg>
-                <span class="text-[11px] font-extrabold text-stone-700 hidden sm:inline">音量</span>
+            <div>
+              <button type="button" id="btn-sound-toggle" title="サウンド オン/オフ切り替え" aria-pressed="true" class="px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition flex items-center gap-1.5 shadow-sm shrink-0">
+                <svg id="ui-sound-icon" class="w-5 h-5 shrink-0"><use href="#ico-sound-on"/></svg>
+                <span id="ui-sound-label" class="text-[11px] sm:text-xs font-extrabold">サウンド ON</span>
               </button>
-              <!-- BGM・効果音ボリューム調整ポップオーバー -->
-              <div id="sound-volume-panel" class="hidden fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white/98 backdrop-blur-md rounded-2xl p-3.5 shadow-2xl border-2 border-amber-300 z-50 space-y-3 text-xs">
-                <div class="flex items-center justify-between border-b border-amber-100 pb-1.5">
-                  <span class="font-extrabold text-amber-950 flex items-center gap-1">
-                    <svg class="w-4 h-4"><use href="#ico-sound-on"/></svg>
-                    <span>サウンド・音量調整</span>
-                  </span>
-                  <button type="button" id="btn-close-sound-panel" class="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-extrabold text-[11px] flex items-center justify-center">✕</button>
-                </div>
-
-                <!-- BGM設定 -->
-                <div class="space-y-1.5 bg-emerald-50/80 border border-emerald-200 rounded-xl p-2.5">
-                  <div class="flex items-center justify-between">
-                    <label for="slider-bgm-volume" class="font-extrabold text-emerald-950">BGM（川辺の癒やし曲）</label>
-                    <span id="ui-bgm-vol-label" class="font-extrabold text-emerald-800">35%</span>
-                  </div>
-                  <input id="slider-bgm-volume" type="range" min="0" max="100" step="1" value="35" class="w-full h-2 accent-emerald-600 cursor-pointer touch-pan-x">
-                  <div class="flex items-center justify-between pt-0.5">
-                    <span class="text-[10px] font-bold text-emerald-700">ゆったり単調リズムループ</span>
-                    <button type="button" id="btn-bgm-mute-toggle" class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold transition">
-                      BGM オン
-                    </button>
-                  </div>
-                </div>
-
-                <!-- 効果音（SE）設定 -->
-                <div class="space-y-1.5 bg-amber-50/80 border border-amber-200 rounded-xl p-2.5">
-                  <div class="flex items-center justify-between">
-                    <label for="slider-se-volume" class="font-extrabold text-amber-950">効果音（SE）</label>
-                    <span id="ui-se-vol-label" class="font-extrabold text-amber-800">70%</span>
-                  </div>
-                  <input id="slider-se-volume" type="range" min="0" max="100" step="1" value="70" class="w-full h-2 accent-amber-600 cursor-pointer touch-pan-x">
-                  <div class="flex items-center justify-between pt-0.5">
-                    <span class="text-[10px] font-bold text-amber-700">タップ・建築・お祝い音</span>
-                    <button type="button" id="btn-se-mute-toggle" class="px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold transition">
-                      効果音 オン
-                    </button>
-                  </div>
-                </div>
-              </div>
 
             <button id="btn-how-to-play" title="ゲームの遊び方" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0">
               <svg class="w-4 h-4"><use href="#ico-book"/></svg>
@@ -1339,9 +1299,10 @@
         this.ctx = null;
         this.bgmMasterGain = null;
         this.seMasterGain = null;
-        this.masterBoost = 3.0; // 基本音量を従来の3倍に設定
-        this.bgmVolume = 0.35;
-        this.seVolume = 0.70;
+        this.masterCompressor = null;
+        this.masterBoost = 1.0; // クリッピング歪み防止のため適正ゲインに設定
+        this.bgmVolume = 0.24;
+        this.seVolume = 0.45;
         this.bgmMuted = false;
         this.seMuted = false;
         this.muted = false;
@@ -1360,20 +1321,27 @@
       bindLifecycleHandlers() {
         const suspendAudio = () => {
           this.isPageActive = false;
-          if (this.bgmMasterGain && this.ctx) {
-            try {
-              this.bgmMasterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-              this.bgmMasterGain.gain.setValueAtTime(0, this.ctx.currentTime);
-            } catch (_) {}
-          }
-          if (this.seMasterGain && this.ctx) {
-            try {
-              this.seMasterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-              this.seMasterGain.gain.setValueAtTime(0, this.ctx.currentTime);
-            } catch (_) {}
-          }
-          if (this.ctx && this.ctx.state === 'running') {
-            this.ctx.suspend().catch(() => {});
+          if (this.ctx) {
+            const now = this.ctx.currentTime;
+            if (this.bgmMasterGain) {
+              try {
+                this.bgmMasterGain.gain.cancelScheduledValues(now);
+                this.bgmMasterGain.gain.setTargetAtTime(0, now, 0.015);
+              } catch (_) {}
+            }
+            if (this.seMasterGain) {
+              try {
+                this.seMasterGain.gain.cancelScheduledValues(now);
+                this.seMasterGain.gain.setTargetAtTime(0, now, 0.015);
+              } catch (_) {}
+            }
+            if (this.ctx.state === 'running') {
+              setTimeout(() => {
+                if (!this.isPageActive && this.ctx && this.ctx.state === 'running') {
+                  this.ctx.suspend().catch(() => {});
+                }
+              }, 60);
+            }
           }
         };
 
@@ -1405,23 +1373,26 @@
 
       loadAudioPrefs() {
         try {
-          const raw = localStorage.getItem('beaver_audio_prefs_v1');
+          const raw = localStorage.getItem('beaver_audio_prefs_v2') || localStorage.getItem('beaver_audio_prefs_v1');
           if (raw) {
             const p = JSON.parse(raw);
-            if (typeof p.bgmVolume === 'number') this.bgmVolume = Math.max(0, Math.min(1, p.bgmVolume));
-            if (typeof p.seVolume === 'number') this.seVolume = Math.max(0, Math.min(1, p.seVolume));
-            if (typeof p.bgmMuted === 'boolean') this.bgmMuted = p.bgmMuted;
-            if (typeof p.seMuted === 'boolean') this.seMuted = p.seMuted;
-            this.muted = this.bgmMuted && this.seMuted;
+            if (typeof p.muted === 'boolean') {
+              this.muted = p.muted;
+              this.bgmMuted = p.muted;
+              this.seMuted = p.muted;
+            } else if (typeof p.bgmMuted === 'boolean' && typeof p.seMuted === 'boolean') {
+              this.muted = p.bgmMuted && p.seMuted;
+              this.bgmMuted = this.muted;
+              this.seMuted = this.muted;
+            }
           }
         } catch (_) {}
       }
 
       saveAudioPrefs() {
         try {
-          localStorage.setItem('beaver_audio_prefs_v1', JSON.stringify({
-            bgmVolume: this.bgmVolume,
-            seVolume: this.seVolume,
+          localStorage.setItem('beaver_audio_prefs_v2', JSON.stringify({
+            muted: this.muted,
             bgmMuted: this.bgmMuted,
             seMuted: this.seMuted
           }));
@@ -1436,13 +1407,25 @@
             this.ctx = new AudioCtx();
             this.bgmMasterGain = this.ctx.createGain();
             this.seMasterGain = this.ctx.createGain();
-            this.bgmMasterGain.connect(this.ctx.destination);
-            this.seMasterGain.connect(this.ctx.destination);
+            this.bgmMasterGain.gain.setValueAtTime(0, this.ctx.currentTime);
+            this.seMasterGain.gain.setValueAtTime(0, this.ctx.currentTime);
+
+            // ピーク音割れ・クリッピングを防ぐリミッター（DynamicsCompressorNode）
+            this.masterCompressor = this.ctx.createDynamicsCompressor();
+            this.masterCompressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
+            this.masterCompressor.knee.setValueAtTime(12, this.ctx.currentTime);
+            this.masterCompressor.ratio.setValueAtTime(8, this.ctx.currentTime);
+            this.masterCompressor.attack.setValueAtTime(0.005, this.ctx.currentTime);
+            this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+
+            this.bgmMasterGain.connect(this.masterCompressor);
+            this.seMasterGain.connect(this.masterCompressor);
+            this.masterCompressor.connect(this.ctx.destination);
             this.applyGainLevels();
           }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume();
+          this.ctx.resume().catch(() => {});
         }
       }
 
@@ -1451,67 +1434,78 @@
         const now = this.ctx.currentTime;
         const active = this.isForegroundActive();
         if (this.bgmMasterGain) {
-          const targetBgm = (!active || this.bgmMuted) ? 0 : (this.bgmVolume * this.masterBoost);
+          const targetBgm = (!active || this.muted || this.bgmMuted) ? 0 : (this.bgmVolume * this.masterBoost);
+          this.bgmMasterGain.gain.cancelScheduledValues(now);
           this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.03);
         }
         if (this.seMasterGain) {
-          const targetSe = (!active || this.seMuted) ? 0 : (this.seVolume * this.masterBoost);
+          const targetSe = (!active || this.muted || this.seMuted) ? 0 : (this.seVolume * this.masterBoost);
+          this.seMasterGain.gain.cancelScheduledValues(now);
           this.seMasterGain.gain.setTargetAtTime(targetSe, now, 0.02);
         }
       }
 
-      setBgmVolume(val0to100) {
-        this.bgmVolume = Math.max(0, Math.min(1, (Number(val0to100) || 0) / 100));
-        if (this.bgmVolume > 0 && this.bgmMuted) {
-          this.bgmMuted = false;
-        }
-        this.muted = this.bgmMuted && this.seMuted;
-        this.applyGainLevels();
-        this.saveAudioPrefs();
-      }
-
-      setSeVolume(val0to100) {
-        this.seVolume = Math.max(0, Math.min(1, (Number(val0to100) || 0) / 100));
-        if (this.seVolume > 0 && this.seMuted) {
-          this.seMuted = false;
-        }
-        this.muted = this.bgmMuted && this.seMuted;
-        this.applyGainLevels();
-        this.saveAudioPrefs();
-      }
-
-      toggleBgmMute() {
-        this.bgmMuted = !this.bgmMuted;
-        this.muted = this.bgmMuted && this.seMuted;
-        this.init();
-        if (!this.bgmMuted && !this.bgmStarted) {
-          this.startBgm();
-        }
-        this.applyGainLevels();
-        this.saveAudioPrefs();
-        return this.bgmMuted;
-      }
-
-      toggleSeMute() {
-        this.seMuted = !this.seMuted;
-        this.muted = this.bgmMuted && this.seMuted;
-        this.applyGainLevels();
-        this.saveAudioPrefs();
-        return this.seMuted;
-      }
-
       toggleMute() {
-        const nextMuted = !(this.bgmMuted && this.seMuted);
+        const nextMuted = !this.muted;
+        this.muted = nextMuted;
         this.bgmMuted = nextMuted;
         this.seMuted = nextMuted;
-        this.muted = nextMuted;
         this.init();
-        if (!this.bgmMuted && !this.bgmStarted) {
+        if (!this.muted && !this.bgmStarted) {
           this.startBgm();
         }
         this.applyGainLevels();
         this.saveAudioPrefs();
         return this.muted;
+      }
+
+      // オシレーターをプチプチ音（ポップノイズ）なく滑らかに鳴らして停止するヘルパー
+      scheduleTone({
+        dest,
+        type = 'sine',
+        freqStart,
+        freqEnd = null,
+        freqRampEndTime = null,
+        startTime,
+        attack = 0.012,
+        peakGain = 0.15,
+        decayEndTime,
+        stopMargin = 0.035
+      }) {
+        if (!this.ctx || !dest) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const safePeak = Math.max(0.0005, Math.min(0.35, peakGain));
+        const attackEnd = Math.max(startTime + 0.004, startTime + attack);
+        const fadeOutEnd = Math.max(attackEnd + 0.015, decayEndTime);
+        const zeroEnd = fadeOutEnd + 0.012;
+        const stopAt = zeroEnd + stopMargin;
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, startTime);
+        if (freqEnd !== null) {
+          osc.frequency.exponentialRampToValueAtTime(
+            Math.max(20, freqEnd),
+            freqRampEndTime !== null ? freqRampEndTime : fadeOutEnd
+          );
+        }
+
+        // ゼロ付近から立ち上げ、完全な0.0まで滑らかに減衰させてからstop()する
+        gain.gain.setValueAtTime(0.00001, startTime);
+        gain.gain.linearRampToValueAtTime(safePeak, attackEnd);
+        gain.gain.exponentialRampToValueAtTime(0.0005, fadeOutEnd);
+        gain.gain.linearRampToValueAtTime(0.0, zeroEnd);
+
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start(startTime);
+        osc.stop(stopAt);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch (_) {}
+        };
       }
 
       startBgm() {
@@ -1542,68 +1536,61 @@
           if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
           }
-          if (!this.bgmMuted && this.bgmVolume > 0.001) {
+          if (!this.muted && !this.bgmMuted && this.bgmVolume > 0.001) {
             const idx = this.bgmStep % melodyPattern.length;
-            const now = this.ctx.currentTime + 0.02;
+            const now = this.ctx.currentTime + 0.03;
 
             const mFreq = melodyPattern[idx];
             if (mFreq) {
-              const osc = this.ctx.createOscillator();
-              const subOsc = this.ctx.createOscillator();
-              const gain = this.ctx.createGain();
-              osc.type = 'sine';
-              subOsc.type = 'triangle';
-              osc.frequency.setValueAtTime(mFreq, now);
-              subOsc.frequency.setValueAtTime(mFreq * 2, now);
-
-              const subGain = this.ctx.createGain();
-              subGain.gain.setValueAtTime(0.12, now);
-              subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-              gain.gain.setValueAtTime(0.0001, now);
-              gain.gain.linearRampToValueAtTime(0.11, now + 0.025);
-              gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
-
-              osc.connect(gain);
-              subOsc.connect(subGain);
-              subGain.connect(gain);
-              gain.connect(this.bgmMasterGain);
-
-              osc.start(now);
-              subOsc.start(now);
-              osc.stop(now + 0.58);
-              subOsc.stop(now + 0.58);
+              this.scheduleTone({
+                dest: this.bgmMasterGain,
+                type: 'sine',
+                freqStart: mFreq,
+                startTime: now,
+                attack: 0.025,
+                peakGain: 0.11,
+                decayEndTime: now + 0.54,
+                stopMargin: 0.04
+              });
+              this.scheduleTone({
+                dest: this.bgmMasterGain,
+                type: 'triangle',
+                freqStart: mFreq * 2,
+                startTime: now,
+                attack: 0.015,
+                peakGain: 0.022,
+                decayEndTime: now + 0.16,
+                stopMargin: 0.03
+              });
             }
 
             const bFreq = bassPattern[idx];
             if (bFreq) {
-              const bOsc = this.ctx.createOscillator();
-              const bGain = this.ctx.createGain();
-              bOsc.type = 'sine';
-              bOsc.frequency.setValueAtTime(bFreq, now);
-
-              bGain.gain.setValueAtTime(0.0001, now);
-              bGain.gain.linearRampToValueAtTime(0.13, now + 0.05);
-              bGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.72);
-
-              bOsc.connect(bGain);
-              bGain.connect(this.bgmMasterGain);
-              bOsc.start(now);
-              bOsc.stop(now + 0.75);
+              this.scheduleTone({
+                dest: this.bgmMasterGain,
+                type: 'sine',
+                freqStart: bFreq,
+                startTime: now,
+                attack: 0.045,
+                peakGain: 0.12,
+                decayEndTime: now + 0.70,
+                stopMargin: 0.04
+              });
             }
 
             if (idx % 4 === 2) {
-              const pOsc = this.ctx.createOscillator();
-              const pGain = this.ctx.createGain();
-              pOsc.type = 'triangle';
-              pOsc.frequency.setValueAtTime(220, now);
-              pOsc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
-              pGain.gain.setValueAtTime(0.025, now);
-              pGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
-              pOsc.connect(pGain);
-              pGain.connect(this.bgmMasterGain);
-              pOsc.start(now);
-              pOsc.stop(now + 0.08);
+              this.scheduleTone({
+                dest: this.bgmMasterGain,
+                type: 'triangle',
+                freqStart: 220,
+                freqEnd: 140,
+                freqRampEndTime: now + 0.06,
+                startTime: now,
+                attack: 0.008,
+                peakGain: 0.024,
+                decayEndTime: now + 0.075,
+                stopMargin: 0.025
+              });
             }
           }
           this.bgmStep = (this.bgmStep + 1) % melodyPattern.length;
@@ -1621,156 +1608,156 @@
       }
 
       playPop(freq = 360) {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.8, now + 0.12);
-
-        gain.gain.setValueAtTime(0.24, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.14);
+        const now = this.ctx.currentTime + 0.005;
+        this.scheduleTone({
+          dest,
+          type: 'sine',
+          freqStart: freq,
+          freqEnd: freq * 1.8,
+          freqRampEndTime: now + 0.12,
+          startTime: now,
+          attack: 0.008,
+          peakGain: 0.20,
+          decayEndTime: now + 0.14,
+          stopMargin: 0.03
+        });
       }
 
       playFireworkBurst() {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
-        const now = this.ctx.currentTime;
+        const base = this.ctx.currentTime + 0.005;
 
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-        osc.connect(gain);
-        gain.connect(dest);
-        osc.start(now);
-        osc.stop(now + 0.17);
+        this.scheduleTone({
+          dest,
+          type: 'sine',
+          freqStart: 160,
+          freqEnd: 520,
+          freqRampEndTime: base + 0.14,
+          startTime: base,
+          attack: 0.01,
+          peakGain: 0.14,
+          decayEndTime: base + 0.16,
+          stopMargin: 0.03
+        });
 
         [0.04, 0.11, 0.19].forEach((offset, idx) => {
-          const t = now + offset;
-          const sparkle = this.ctx.createOscillator();
-          const sGain = this.ctx.createGain();
-          sparkle.type = 'triangle';
-          sparkle.frequency.setValueAtTime(880 + idx * 320 + Math.random() * 180, t);
-          sparkle.frequency.exponentialRampToValueAtTime(420, t + 0.14);
-          sGain.gain.setValueAtTime(0.085, t);
-          sGain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-          sparkle.connect(sGain);
-          sGain.connect(dest);
-          sparkle.start(t);
-          sparkle.stop(t + 0.16);
+          const t = base + offset;
+          this.scheduleTone({
+            dest,
+            type: 'triangle',
+            freqStart: 880 + idx * 320 + Math.random() * 180,
+            freqEnd: 420,
+            freqRampEndTime: t + 0.14,
+            startTime: t,
+            attack: 0.008,
+            peakGain: 0.08,
+            decayEndTime: t + 0.15,
+            stopMargin: 0.03
+          });
         });
       }
 
       playCrunch() {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
+        const base = this.ctx.currentTime + 0.005;
         [0, 0.09, 0.18].forEach((offset, idx) => {
-          const now = this.ctx.currentTime + offset;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(220 + idx * 45, now);
-          osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
-
-          gain.gain.setValueAtTime(0.20, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
-
-          osc.connect(gain);
-          gain.connect(dest);
-          osc.start(now);
-          osc.stop(now + 0.075);
+          const now = base + offset;
+          this.scheduleTone({
+            dest,
+            type: 'triangle',
+            freqStart: 220 + idx * 45,
+            freqEnd: 110,
+            freqRampEndTime: now + 0.06,
+            startTime: now,
+            attack: 0.006,
+            peakGain: 0.17,
+            decayEndTime: now + 0.075,
+            stopMargin: 0.025
+          });
         });
       }
 
       playChime() {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
+        const base = this.ctx.currentTime + 0.005;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, i) => {
-          const now = this.ctx.currentTime + i * 0.07;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-
-          gain.gain.setValueAtTime(0.19, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-
-          osc.connect(gain);
-          gain.connect(dest);
-          osc.start(now);
-          osc.stop(now + 0.26);
+          const now = base + i * 0.07;
+          this.scheduleTone({
+            dest,
+            type: 'sine',
+            freqStart: freq,
+            startTime: now,
+            attack: 0.01,
+            peakGain: 0.16,
+            decayEndTime: now + 0.25,
+            stopMargin: 0.03
+          });
         });
       }
 
       playTravelOut() {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
+        const base = this.ctx.currentTime + 0.005;
         const steps = [
-          { freq: 392.00, time: 0.00, dur: 0.085, type: 'triangle', vol: 0.18 },
-          { freq: 493.88, time: 0.07, dur: 0.085, type: 'triangle', vol: 0.19 },
-          { freq: 587.33, time: 0.14, dur: 0.085, type: 'triangle', vol: 0.20 },
-          { freq: 783.99, time: 0.21, dur: 0.18,  type: 'sine',     vol: 0.22 }
+          { freq: 392.00, time: 0.00, dur: 0.085, type: 'triangle', vol: 0.16 },
+          { freq: 493.88, time: 0.07, dur: 0.085, type: 'triangle', vol: 0.17 },
+          { freq: 587.33, time: 0.14, dur: 0.085, type: 'triangle', vol: 0.18 },
+          { freq: 783.99, time: 0.21, dur: 0.18,  type: 'sine',     vol: 0.19 }
         ];
         steps.forEach((s) => {
-          const now = this.ctx.currentTime + s.time;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = s.type;
-          osc.frequency.setValueAtTime(s.freq, now);
-          osc.frequency.exponentialRampToValueAtTime(s.freq * 1.03, now + s.dur);
-
-          gain.gain.setValueAtTime(s.vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + s.dur + 0.03);
-
-          osc.connect(gain);
-          gain.connect(dest);
-          osc.start(now);
-          osc.stop(now + s.dur + 0.04);
+          const now = base + s.time;
+          this.scheduleTone({
+            dest,
+            type: s.type,
+            freqStart: s.freq,
+            freqEnd: s.freq * 1.03,
+            freqRampEndTime: now + s.dur,
+            startTime: now,
+            attack: 0.008,
+            peakGain: s.vol,
+            decayEndTime: now + s.dur + 0.03,
+            stopMargin: 0.03
+          });
         });
       }
 
       playTravelReturn() {
-        if (this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
+        const base = this.ctx.currentTime + 0.005;
         const steps = [
-          { freq: 783.99, time: 0.00, dur: 0.08, type: 'triangle', vol: 0.18 },
-          { freq: 659.25, time: 0.065, dur: 0.08, type: 'triangle', vol: 0.18 },
-          { freq: 587.33, time: 0.13, dur: 0.08, type: 'triangle', vol: 0.19 },
-          { freq: 523.25, time: 0.195, dur: 0.19, type: 'sine',     vol: 0.21 }
+          { freq: 783.99, time: 0.00,  dur: 0.08, type: 'triangle', vol: 0.16 },
+          { freq: 659.25, time: 0.065, dur: 0.08, type: 'triangle', vol: 0.16 },
+          { freq: 587.33, time: 0.13,  dur: 0.08, type: 'triangle', vol: 0.17 },
+          { freq: 523.25, time: 0.195, dur: 0.19, type: 'sine',     vol: 0.18 }
         ];
         steps.forEach((s) => {
-          const now = this.ctx.currentTime + s.time;
-          const osc = this.ctx.createOscillator();
-          const gain = this.ctx.createGain();
-          osc.type = s.type;
-          osc.frequency.setValueAtTime(s.freq, now);
-          osc.frequency.exponentialRampToValueAtTime(s.freq * 0.99, now + s.dur);
-
-          gain.gain.setValueAtTime(s.vol, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + s.dur + 0.03);
-
-          osc.connect(gain);
-          gain.connect(dest);
-          osc.start(now);
-          osc.stop(now + s.dur + 0.04);
+          const now = base + s.time;
+          this.scheduleTone({
+            dest,
+            type: s.type,
+            freqStart: s.freq,
+            freqEnd: s.freq * 0.99,
+            freqRampEndTime: now + s.dur,
+            startTime: now,
+            attack: 0.008,
+            peakGain: s.vol,
+            decayEndTime: now + s.dur + 0.03,
+            stopMargin: 0.03
+          });
         });
       }
     }
@@ -4661,44 +4648,29 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         });
 
         const syncAudioControlsUI = () => {
-          const bgmSlider = document.getElementById('slider-bgm-volume');
-          const seSlider = document.getElementById('slider-se-volume');
-          const bgmLbl = document.getElementById('ui-bgm-vol-label');
-          const seLbl = document.getElementById('ui-se-vol-label');
-          const bgmBtn = document.getElementById('btn-bgm-mute-toggle');
-          const seBtn = document.getElementById('btn-se-mute-toggle');
+          const toggleBtn = document.getElementById('btn-sound-toggle');
           const mainIconUse = document.querySelector('#ui-sound-icon use');
+          const soundLabel = document.getElementById('ui-sound-label');
+          const isMuted = Boolean(this.sound.muted);
 
-          const bgmPct = Math.round(this.sound.bgmVolume * 100);
-          const sePct = Math.round(this.sound.seVolume * 100);
-
-          if (bgmSlider) bgmSlider.value = bgmPct;
-          if (seSlider) seSlider.value = sePct;
-          if (bgmLbl) bgmLbl.textContent = this.sound.bgmMuted ? 'OFF' : `${bgmPct}%`;
-          if (seLbl) seLbl.textContent = this.sound.seMuted ? 'OFF' : `${sePct}%`;
-
-          if (bgmBtn) {
-            bgmBtn.textContent = this.sound.bgmMuted ? 'BGM オフ' : 'BGM オン';
-            bgmBtn.className = this.sound.bgmMuted
-              ? 'px-2 py-0.5 rounded-lg bg-stone-400 text-white text-[10px] font-extrabold transition'
-              : 'px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold transition';
-          }
-          if (seBtn) {
-            seBtn.textContent = this.sound.seMuted ? '効果音 オフ' : '効果音 オン';
-            seBtn.className = this.sound.seMuted
-              ? 'px-2 py-0.5 rounded-lg bg-stone-400 text-white text-[10px] font-extrabold transition'
-              : 'px-2 py-0.5 rounded-lg bg-amber-500 text-white text-[10px] font-extrabold transition';
-          }
-          const allMuted = (this.sound.bgmMuted || this.sound.bgmVolume <= 0.001) && (this.sound.seMuted || this.sound.seVolume <= 0.001);
           if (mainIconUse) {
-            mainIconUse.setAttribute('href', allMuted ? '#ico-sound-off' : '#ico-sound-on');
+            mainIconUse.setAttribute('href', isMuted ? '#ico-sound-off' : '#ico-sound-on');
+          }
+          if (soundLabel) {
+            soundLabel.textContent = isMuted ? 'サウンド OFF' : 'サウンド ON';
+          }
+          if (toggleBtn) {
+            toggleBtn.setAttribute('aria-pressed', String(!isMuted));
+            toggleBtn.className = isMuted
+              ? 'px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-600 transition flex items-center gap-1.5 shadow-sm shrink-0'
+              : 'px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition flex items-center gap-1.5 shadow-sm shrink-0';
           }
         };
         syncAudioControlsUI();
 
         // 初回のユーザー操作で優しいBGMを自動スタート
         const unlockAndStartBgm = () => {
-          if (!this.sound.bgmStarted && !this.sound.bgmMuted) {
+          if (!this.sound.bgmStarted && !this.sound.muted) {
             this.sound.startBgm();
           } else if (this.sound.ctx && this.sound.ctx.state === 'suspended') {
             this.sound.ctx.resume().catch(() => {});
@@ -4709,72 +4681,12 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         on('btn-sound-toggle', 'click', (e) => {
           e.stopPropagation();
-          unlockAndStartBgm();
-          const panel = document.getElementById('sound-volume-panel');
-          if (panel) {
-            panel.classList.toggle('hidden');
-            syncAudioControlsUI();
-          }
-          this.sound.playPop(420);
-        });
-
-        on('btn-close-sound-panel', 'click', (e) => {
-          e.stopPropagation();
-          const panel = document.getElementById('sound-volume-panel');
-          if (panel) panel.classList.add('hidden');
-          this.sound.playPop(340);
-        });
-
-        document.addEventListener('click', (e) => {
-          const panel = document.getElementById('sound-volume-panel');
-          const toggleBtn = document.getElementById('btn-sound-toggle');
-          if (!panel || panel.classList.contains('hidden')) return;
-          if (!panel.contains(e.target) && (!toggleBtn || !toggleBtn.contains(e.target))) {
-            panel.classList.add('hidden');
-          }
-        });
-
-        const bgmSliderEl = document.getElementById('slider-bgm-volume');
-        if (bgmSliderEl) {
-          bgmSliderEl.addEventListener('input', (e) => {
-            unlockAndStartBgm();
-            this.sound.setBgmVolume(e.target.value);
-            syncAudioControlsUI();
-          });
-        }
-
-        const soundPanelEl = document.getElementById('sound-volume-panel');
-        if (soundPanelEl) {
-          soundPanelEl.addEventListener('click', (e) => e.stopPropagation());
-          soundPanelEl.addEventListener('pointerdown', (e) => e.stopPropagation());
-        }
-
-        const seSliderEl = document.getElementById('slider-se-volume');
-        if (seSliderEl) {
-          seSliderEl.addEventListener('input', (e) => {
-            unlockAndStartBgm();
-            this.sound.setSeVolume(e.target.value);
-            syncAudioControlsUI();
-          });
-          seSliderEl.addEventListener('change', () => {
-            unlockAndStartBgm();
+          const muted = this.sound.toggleMute();
+          syncAudioControlsUI();
+          if (!muted) {
             this.sound.playPop(460);
-          });
-        }
-
-        on('btn-bgm-mute-toggle', 'click', (e) => {
-          e.stopPropagation();
-          const muted = this.sound.toggleBgmMute();
-          syncAudioControlsUI();
-          this.showToast(muted ? 'BGMをオフにしました' : 'BGMをオンにしました');
-        });
-
-        on('btn-se-mute-toggle', 'click', (e) => {
-          e.stopPropagation();
-          const muted = this.sound.toggleSeMute();
-          syncAudioControlsUI();
-          if (!muted) this.sound.playPop(460);
-          this.showToast(muted ? '効果音をオフにしました' : '効果音をオンにしました');
+          }
+          this.showToast(muted ? 'サウンドをオフにしました' : 'サウンドをオンにしました');
         });
 
         on('btn-edit-name', 'click', () => {
