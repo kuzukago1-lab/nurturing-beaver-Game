@@ -78,6 +78,32 @@
     .start-backdrop {
       background: radial-gradient(circle at top, rgba(209, 250, 229, 0.96), rgba(254, 243, 199, 0.97));
     }
+
+    /* デイリー宝箱のふわふわ・キラキラアニメーション */
+    @keyframes chestFloat {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg) scale(1); }
+      50% { transform: translateY(-6px) rotate(1.5deg) scale(1.04); }
+    }
+    @keyframes chestShake {
+      0%, 100% { transform: rotate(0deg) scale(1.08); }
+      20% { transform: rotate(-10deg) scale(1.12); }
+      40% { transform: rotate(10deg) scale(1.12); }
+      60% { transform: rotate(-7deg) scale(1.1); }
+      80% { transform: rotate(7deg) scale(1.1); }
+    }
+    @keyframes spinSlow {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .chest-float-anim {
+      animation: chestFloat 2.4s ease-in-out infinite;
+    }
+    .chest-shake-anim {
+      animation: chestShake 0.55s ease-in-out;
+    }
+    .spin-slow-anim {
+      animation: spinSlow 10s linear infinite;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
@@ -482,7 +508,13 @@
                 </span>
               </div>
               <p class="text-xs text-amber-700 font-bold mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span>飼い主: <strong id="ui-owner-name" class="text-amber-950">あなた</strong></span>
+                <span class="inline-flex items-center gap-1">
+                  <span>飼い主: <strong id="ui-owner-name" class="text-amber-950">あなた</strong></span>
+                  <button type="button" id="btn-edit-owner-name" title="飼い主の名前を変更" class="px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold transition inline-flex items-center gap-0.5">
+                    <svg class="w-3 h-3"><use href="#ico-edit"/></svg>
+                    <span>変更</span>
+                  </button>
+                </span>
                 <span id="ui-my-account-controls" class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span class="text-amber-300">|</span>
                   <button type="button" id="btn-toggle-secret-visibility" title="アカウントIDの表示・非表示を切り替え" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold transition">
@@ -567,6 +599,34 @@
       <main class="relative w-full rounded-3xl overflow-hidden border-4 border-amber-300 bg-sky-200 canvas-frame">
         <div id="canvas-wrapper" class="w-full h-[270px] sm:h-[340px] relative cursor-pointer">
           <canvas id="game-canvas" class="block w-full h-full"></canvas>
+
+          <!-- 1日1回初回立ち上げ時のデイリーお宝チェスト -->
+          <div id="daily-chest-widget" class="hidden absolute top-3 left-3 sm:top-4 sm:left-4 z-20 select-none">
+            <button type="button" id="btn-open-daily-chest" title="クリックして今日の宝箱を開けよう！" class="group relative flex flex-col items-center focus:outline-none">
+              <div class="absolute -inset-2 rounded-full bg-gradient-to-tr from-yellow-300/70 via-amber-200/60 to-pink-300/70 blur-md group-hover:blur-lg transition"></div>
+              <div id="daily-chest-box-visual" class="chest-float-anim relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-amber-100/95 to-amber-200/95 border-2 border-amber-400 shadow-xl flex flex-col items-center justify-center p-1.5 group-hover:scale-105 transition">
+                <span class="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold shadow animate-bounce">
+                  1日1回!
+                </span>
+                <!-- 可愛い宝箱SVG -->
+                <svg viewBox="0 0 64 64" class="w-11 h-11 sm:w-13 sm:h-13 drop-shadow">
+                  <rect x="8" y="26" width="48" height="28" rx="6" fill="#b45309" stroke="#451a03" stroke-width="3"/>
+                  <path d="M8 26 C8 14, 56 14, 56 26 Z" fill="#d97706" stroke="#451a03" stroke-width="3"/>
+                  <rect x="14" y="17" width="6" height="37" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>
+                  <rect x="44" y="17" width="6" height="37" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>
+                  <rect x="8" y="25" width="48" height="5" fill="#f59e0b" stroke="#451a03" stroke-width="2"/>
+                  <rect x="26" y="22" width="12" height="12" rx="3" fill="#fde047" stroke="#78350f" stroke-width="2.5"/>
+                  <circle cx="32" cy="27" r="2" fill="#78350f"/>
+                  <path d="M32 28 L32 31" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M12 10 L13.5 14 L17.5 15.5 L13.5 17 L12 21 L10.5 17 L6.5 15.5 L10.5 14 Z" fill="#fef08a"/>
+                  <path d="M52 8 L53 11 L56 12 L53 13 L52 16 L51 13 L48 12 L51 11 Z" fill="#fde047"/>
+                </svg>
+              </div>
+              <span class="mt-1 px-2.5 py-0.5 rounded-full bg-amber-950/90 text-amber-100 text-[10px] sm:text-[11px] font-extrabold shadow border border-amber-300/60 whitespace-nowrap">
+                🎁 今日の宝箱を開ける
+              </span>
+            </button>
+          </div>
 
           <!-- 訪問中バナー -->
           <div id="visiting-banner" class="hidden absolute top-3 left-3 right-3 bg-indigo-900/85 backdrop-blur text-white px-4 py-2 rounded-2xl flex items-center justify-between shadow-lg border border-indigo-400">
@@ -709,6 +769,11 @@
               <span>訪問ログ</span>
               <span id="ui-guestbook-badge" class="ml-0.5 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">2</span>
             </button>
+            <button id="tab-collection" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
+              <svg class="w-4 h-4"><use href="#ico-sparkle"/></svg>
+              <span>お宝図鑑</span>
+              <span id="ui-collection-badge" class="ml-0.5 px-1.5 py-0.2 bg-amber-600 text-white rounded-full text-[10px]">0/100</span>
+            </button>
           </div>
 
           <button id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
@@ -753,6 +818,50 @@
         </div>
 
         <div id="content-guestbook" class="hidden space-y-2"></div>
+
+        <!-- お宝コレクション図鑑（全100種＆発動中のご利益ボーナス） -->
+        <div id="content-collection" class="hidden space-y-3">
+          <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-amber-300 rounded-2xl p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-base">🎁</span>
+                <div>
+                  <h3 class="text-xs sm:text-sm font-extrabold text-amber-950">川辺のお宝コレクション図鑑（全100種）</h3>
+                  <p class="text-[11px] text-amber-800 font-bold">毎日1回の初回立ち上げで出現する宝箱から可愛いお宝を集めよう！</p>
+                </div>
+              </div>
+              <div class="text-right">
+                <span id="ui-collection-progress-text" class="px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-extrabold shadow-xs">
+                  収集率: 0 / 100種 (0%)
+                </span>
+              </div>
+            </div>
+
+            <!-- 収集数に応じた永続ご利益ボーナス一覧 -->
+            <div id="ui-collection-bonuses-box" class="bg-white/90 rounded-xl p-2.5 border border-amber-200 space-y-1.5">
+              <div class="text-[11px] font-extrabold text-emerald-900 flex items-center justify-between">
+                <span>✨ 集めた数で発動する「川辺のご利益（永続ボーナス）」</span>
+                <span id="ui-collection-active-tier" class="text-amber-700">次の特典まであと 1個</span>
+              </div>
+              <div id="ui-collection-tier-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]"></div>
+            </div>
+
+            <!-- カテゴリフィルター -->
+            <div class="flex items-center gap-1.5 flex-wrap pt-1">
+              <span class="text-[11px] font-bold text-amber-800">表示:</span>
+              <button type="button" data-col-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition">すべて (100)</button>
+              <button type="button" data-col-filter="owned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">所持済み</button>
+              <button type="button" data-col-filter="unowned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">未発見</button>
+              <button type="button" data-col-filter="fortune" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🍀 開運</button>
+              <button type="button" data-col-filter="nature" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🌿 自然</button>
+              <button type="button" data-col-filter="sweets" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🍎 おやつ</button>
+              <button type="button" data-col-filter="craft" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🪵 匠の道具</button>
+              <button type="button" data-col-filter="legend" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">👑 伝説</button>
+            </div>
+          </div>
+
+          <div id="collection-grid-container" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[420px] overflow-y-auto p-1"></div>
+        </div>
       </section>
 
       <!-- フッター -->
@@ -972,6 +1081,9 @@
               <button type="button" id="mc-preset-nap" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold transition">
                 ダム昼寝テスト
               </button>
+              <button type="button" id="mc-preset-daily-chest" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition">
+                🎁 今日の宝箱を再出現テスト
+              </button>
             </div>
 
             <div class="flex justify-end pt-2">
@@ -1141,6 +1253,63 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 毎日1回お宝チェスト（おみくじコレクション）開封結果モーダル -->
+  <div id="chest-result-modal-overlay" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
+    <div class="relative bg-gradient-to-b from-amber-50 via-white to-yellow-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border-4 border-amber-400 text-center space-y-3 overflow-hidden">
+      <div class="flex items-center justify-center gap-1.5">
+        <span id="chest-result-new-badge" class="px-3 py-0.5 rounded-full bg-rose-500 text-white text-xs font-extrabold shadow animate-bounce">
+          ✨ NEW! 初ゲット！
+        </span>
+        <span id="chest-result-rarity-badge" class="px-3 py-0.5 rounded-full bg-amber-500 text-white text-xs font-extrabold shadow">
+          ★★★ レア
+        </span>
+      </div>
+
+      <div class="relative mx-auto w-28 h-28 flex items-center justify-center">
+        <div class="spin-slow-anim absolute inset-0 rounded-full bg-gradient-to-tr from-yellow-300/60 via-amber-200/30 to-pink-300/60 border-2 border-dashed border-amber-400"></div>
+        <div id="chest-result-emoji" class="relative text-5xl sm:text-6xl drop-shadow-md select-none">
+          🍀
+        </div>
+      </div>
+
+      <div>
+        <div id="chest-result-no" class="text-[11px] font-extrabold text-amber-700">No.001 / 幸運カテゴリ</div>
+        <h3 id="chest-result-name" class="text-lg sm:text-xl font-extrabold text-amber-950 mt-0.5">四つ葉の川辺クローバー</h3>
+        <p id="chest-result-desc" class="text-xs text-amber-800 mt-1.5 leading-relaxed bg-amber-100/70 rounded-xl p-2.5 border border-amber-200">
+          説明文
+        </p>
+      </div>
+
+      <!-- おみくじ運勢＆即時プレゼント報酬 -->
+      <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 space-y-1 text-left">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-emerald-950">🔮 本日のおみくじ運勢：</span>
+          <span id="chest-result-fortune" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold">大吉</span>
+        </div>
+        <p id="chest-result-reward-text" class="text-xs font-bold text-emerald-900">
+          お宝発見ボーナス：ツヤツヤのどんぐり +10個！
+        </p>
+        <p id="chest-result-milestone-text" class="hidden text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 mt-1">
+          🎉 コレクション達成特典が新たに解放されました！
+        </p>
+      </div>
+
+      <div class="flex items-center justify-between text-xs font-extrabold text-amber-900 px-1">
+        <span>現在のコレクション数</span>
+        <span id="chest-result-total-count" class="text-amber-950">1 / 100 種類</span>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" id="btn-chest-open-collection" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold border border-amber-300 transition">
+          お宝図鑑を見る
+        </button>
+        <button type="button" id="btn-close-chest-result" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-extrabold shadow border-b-2 border-amber-700 transition">
+          やったね！
+        </button>
       </div>
     </div>
   </div>
@@ -1858,7 +2027,13 @@
           },
           activityLogs: [],
           guestbook: [],
-          claimedGiftIds: []
+          claimedGiftIds: [],
+          dailyChest: {
+            lastOpenedDate: '',
+            collectedIds: [],
+            itemCounts: {},
+            totalOpened: 0
+          }
         };
       }
 
@@ -2177,7 +2352,17 @@
           guestbook: Array.isArray(safeParsed.guestbook) ? safeParsed.guestbook : def.guestbook,
           claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
             ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
-            : []
+            : [],
+          dailyChest: {
+            lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
+            collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
+              ? Array.from(new Set(safeParsed.dailyChest.collectedIds.map((x) => Number(x)).filter((n) => n >= 1 && n <= 100)))
+              : [],
+            itemCounts: (safeParsed.dailyChest && typeof safeParsed.dailyChest.itemCounts === 'object' && safeParsed.dailyChest.itemCounts !== null)
+              ? { ...safeParsed.dailyChest.itemCounts }
+              : {},
+            totalOpened: Math.max(0, Number((safeParsed.dailyChest && safeParsed.dailyChest.totalOpened) || 0))
+          }
         };
       }
 
@@ -2724,6 +2909,459 @@
         this.notifiedGiftToastIds = new Set();
         this.STAMINA_REGEN_MS = 3 * 60 * 1000;
         this.GAME_HOUR_MS = 2 * 60 * 1000;
+        this.collectionFilter = 'all';
+        this.collectionCatalog = this.buildCollectionCatalog();
+        this.collectionMilestones = [
+          { count: 1,   title: 'お宝ハンター見習い', desc: '流木集めのどんぐり獲得量 +1個' },
+          { count: 5,   title: '川辺の幸運守り',     desc: '流木2本獲得率 +10%' },
+          { count: 15,  title: '匠のひらめき',       desc: 'ダム建築の進捗効率 +3pt' },
+          { count: 30,  title: 'おやつ名人',         desc: 'エサをあげた時のごきげん回復 +3' },
+          { count: 50,  title: '森と川の祝福',       desc: '流木集めのどんぐり +2個 & ダム建築効率 +5pt' },
+          { count: 75,  title: '伝説のトレジャー王', desc: '流木2本獲得率 +20% & どんぐり獲得 +3個' },
+          { count: 100, title: 'もくもく川辺の守護神', desc: '全ご利益MAX（流木2本率+25% / どんぐり+4個 / 建築+8pt）' }
+        ];
+      }
+
+      buildCollectionCatalog() {
+        const categories = [
+          { key: 'fortune', label: '開運' },
+          { key: 'nature',  label: '自然' },
+          { key: 'sweets',  label: 'おやつ' },
+          { key: 'craft',   label: '匠の道具' },
+          { key: 'legend',  label: '伝説' }
+        ];
+        const rawItems = [
+          // 1-20: 開運 (fortune)
+          ['🍀', '四つ葉の川辺クローバー', 'common', '見つけると今日一日ちょっと良いことが起きる幸せの葉っぱ。'],
+          ['🌈', '虹色の水しぶきドロップ', 'rare', '朝日に照らされた水しぶきがそのまま結晶になった美しい雫。'],
+          ['🎐', 'せせらぎのガラス風鈴', 'common', '川風が吹くたびにチリンと涼やかな音色を奏でる小さな風鈴。'],
+          ['🔮', '月光の水晶玉', 'rare', '夜の川辺の月明かりを閉じ込めた、優しく光る丸い水晶。'],
+          ['🎀', '幸せの赤リボン', 'common', '結ぶとビーバーのしっぽも思わず弾む縁起の良いリボン。'],
+          ['🪙', 'ピカピカ古銭のどんぐり貨', 'rare', '昔の森の動物たちが使っていたとされるピッカピカの記念硬貨。'],
+          ['🌟', '流れ星のかけら', 'super', '夜空から川辺にそっと舞い降りた温かみのある星の欠片。'],
+          ['🐱', '木彫りの招きビーバー', 'rare', '前歯をキラリと光らせて幸運と流木を招いてくれる置物。'],
+          ['🎐', 'どんぐりお守り袋', 'common', '中には一番ツヤツヤした小さなどんぐりが入っているお守り。'],
+          ['🕊️', '白い小鳥の羽根ペン', 'common', '幸せを運ぶ川辺の白い小鳥が落としていったふわふわの羽根。'],
+          ['💎', '川底のアクアマリン', 'super', '澄んだ川の底で長い年月をかけて磨かれた水色の宝石。'],
+          ['🏮', 'ほおずき提灯の灯り', 'common', '夕暮れの川辺をぽわっと暖かく照らす小さな提灯飾り。'],
+          ['🎲', '木製ラッキーダイス', 'common', 'どの目が出ても「大吉」扱いになる魔法のサイコロ。'],
+          ['🎠', 'ミニチュア木馬オルゴール', 'rare', 'ネジを巻くと穏やかな川辺の子守唄が流れる小さなオルゴール。'],
+          ['🌸', '春風の一番桜メダル', 'rare', '川辺に最初に咲いた桜の花びらを閉じ込めた記念メダル。'],
+          ['🧸', 'ミニビーバーぬいぐるみ', 'super', '職人が手縫いで仕上げた、ぷっくりほっぺが自慢のぬいぐるみ。'],
+          ['🔔', '黄金の呼び鈴ベル', 'rare', '鳴らすと森の仲間たちが集まってくる澄んだ音色のベル。'],
+          ['🎴', '川辺の花札「松に鶴」', 'common', '縁起の良い絵柄が描かれた、木製のミニチュア花札。'],
+          ['✨', '妖精のキラキラ粉ボトル', 'super', '小瓶の中で七色に舞い続ける不思議な光の粉。'],
+          ['👑', '祝福のクローバーティアラ', 'legend', '100の幸運を象徴する、四つ葉と朝露で編まれた王冠。'],
+
+          // 21-40: 自然 (nature)
+          ['🐚', '渦巻きカワニナの貝殻', 'common', 'きれいな水辺にしか住まない巻貝のつやつやした貝殻。'],
+          ['🪨', 'ハート型の川原石', 'common', '川の流れに削られて奇跡的にハート型になった丸い小石。'],
+          ['🍁', '真っ赤なモミジの押し葉', 'common', '秋の川辺を彩った鮮やかなモミジを丁寧に押し葉にしたもの。'],
+          ['🌻', 'おひさまミニひまわり鉢', 'common', '太陽に向かって元気に咲く小さな鉢植えのひまわり。'],
+          ['🍄', '光る森のキノコランプ', 'rare', '暗い場所でもぼんやり青白く光る不思議な森のキノコ。'],
+          ['🦋', 'ルリシジミの標本ブローチ', 'rare', '宝石のように青い羽を持つ蝶をモチーフにした飾り。'],
+          ['🌿', '香り高いミントの葉束', 'common', 'かじるとお口の中が爽やかになる川辺のフレッシュミント。'],
+          ['🫧', '割れないシャボン玉', 'rare', '川辺の樹液と湧き水から生まれた不思議なぷかぷか玉。'],
+          ['Pinecone', '大きな黄金まつぼっくり', 'common', 'リスも羨むほど形が整った、ずっしり立派なまつぼっくり。'],
+          ['🌷', '朝露のチューリップ球根', 'common', '植えると春に可愛い花を咲かせる元気な球根。'],
+          ['💎', '琥珀の中の太古の葉っぱ', 'super', '大昔の樹液が固まってできた、美しい黄金色の琥珀。'],
+          ['❄️', '溶けない六花の氷結晶', 'super', '真夏でもひんやり冷たい、完璧な六角形の氷の結晶。'],
+          ['🪷', '静かな池の蓮の花飾り', 'rare', '朝方だけ花開く清らかな蓮の花を模した水辺の飾り。'],
+          ['🪸', '川底の白いサンゴ枝', 'rare', 'まるで白い樹氷のように枝分かれした珍しい川サンゴ。'],
+          ['🌙', '三日月の夜露ボトル', 'super', '三日月の夜にだけ集められる澄み切った夜露の小瓶。'],
+          ['🐸', '葉っぱ傘のカエル置物', 'common', 'フキの葉っぱを傘にして雨宿りする可愛いカエルの置物。'],
+          ['🦔', 'どんぐり背負いハリネズミ像', 'rare', '背中に小さなどんぐりを乗せた仲良しハリネズミの置物。'],
+          ['🌊', 'さざ波のボトルシップ', 'super', '小さなガラス瓶の中に川辺のカヌーが浮かぶ精巧な作品。'],
+          ['🍂', '黄金イチョウのしおり', 'common', '本に挟むとページを開くたびに秋の香りがするしおり。'],
+          ['🌳', '世界樹の若葉の苗木', 'legend', '川辺の自然を永遠に守り続けると伝えられる神聖な若葉。'],
+
+          // 41-60: おやつ (sweets)
+          ['🍎', '蜜たっぷり特選りんご', 'common', 'かじるとシャキッと甘い果汁があふれる真っ赤なりんご。'],
+          ['🍯', '森のレンゲはちみつ壺', 'rare', 'ミツバチたちが集めた濃厚で香り高い黄金のはちみつ。'],
+          ['🍪', 'どんぐり粉のサクサククッキー', 'common', '香ばしく焼き上げたビーバー型の可愛い手作りクッキー。'],
+          ['🥞', 'メープル樹液のパンケーキ', 'rare', '森の特製メープルシロップをたっぷりかけたふわふわパンケーキ。'],
+          ['🍓', '朝摘み野いちごバスケット', 'common', '甘酸っぱくて真っ赤な野いちごが山盛りの小さなカゴ。'],
+          ['🌰', 'ほくほく焼き栗包み', 'common', '落ち葉の焚き火でじっくり焼いた甘い焼き栗の包み。'],
+          ['🍮', 'カスタードどんぐりプリン', 'rare', 'カラメルソースがとろ〜りかかったプルプルの特製プリン。'],
+          ['🍩', '切り株風チョコドーナツ', 'common', '年輪模様のチョコがけが可愛い、食べごたえ抜群のドーナツ。'],
+          ['🍑', '桃源郷の白桃コンポート', 'super', 'ガラス瓶に詰められたとろける甘さの宝石みたいな白桃。'],
+          ['🍵', '川辺の抹茶と三色だんご', 'common', 'おやつの時間にぴったりな、もっちり三色だんごセット。'],
+          ['🍰', '森のベリーショートケーキ', 'super', '生クリームといちごがたっぷり乗ったお祝いケーキ。'],
+          ['🍬', '星屑の金平糖小瓶', 'common', 'カラフルでカリッと甘い、小さな星形の金平糖。'],
+          ['🥧', '焼きたてアップルパイ', 'rare', 'シナモンが香るサクサク生地のあったかアップルパイ。'],
+          ['🍨', '木いちごミルクジェラート', 'rare', '川辺の冷たい湧き水で冷やしたひんやり甘いジェラート。'],
+          ['🍯', 'ロイヤルゼリー飴玉', 'super', 'ひと舐めすると元気が湧いてくる黄金色の特製飴玉。'],
+          ['🥐', '焼きたて三日月クロワッサン', 'common', 'バターの香りがふわっと広がるサクサクのクロワッサン。'],
+          ['🍇', '朝霧の巨峰ぶどう房', 'rare', '大粒でジューシーな紫色のぶどうがぎっしり実った一房。'],
+          ['🍫', '木こり風丸太ロールケーキ', 'rare', '見た目は流木そっくり、食べると甘いチョコクリームケーキ。'],
+          ['🧁', 'お花畑のカップケーキ', 'common', 'エディブルフラワーがちょこんと乗った華やかカップケーキ。'],
+          ['🎂', '伝説の黄金りんごタルト', 'legend', '幻の黄金りんごを贅沢に使った、王様気分になれる極上タルト。'],
+
+          // 61-80: 匠の道具 (craft)
+          ['🪵', '年輪くっきり銘木サンプル', 'common', '美しい木目が浮かび上がった、建築好きにはたまらない銘木。'],
+          ['🔨', '名工のミニ木槌', 'common', 'トントンと心地よいリズムでダムを固められる特注木槌。'],
+          ['📐', '黄金比の三角定規', 'common', 'どんなダムも美しく頑丈に設計できる不思議な木の定規。'],
+          ['🛶', 'ミニチュア白樺カヌー', 'rare', '白樺の樹皮で作られた、本当に水に浮かぶ精巧なカヌー。'],
+          ['🧭', '川辺の真鍮コンパス', 'rare', '迷ったときでも必ずお気に入りの流木の方角を指す羅針盤。'],
+          ['🪚', 'ピカピカ銀のノコギリ飾り', 'common', 'どんな太い流木もスパッと綺麗に整えられる職人道具。'],
+          ['🏮', '建築現場の安全ランタン', 'common', '夜のダム点検でも足元を明るく照らす頼もしいランタン。'],
+          ['📜', '伝説のダム設計図の巻物', 'super', 'いにしえの親方ビーバーが記した究極のダム建築奥義書。'],
+          ['🪣', '漆塗りの水汲み手桶', 'common', 'ツヤツヤの漆が塗られた、水漏れ知らずの頑丈な手桶。'],
+          ['🪢', '絶対に解けない結び目ロープ', 'rare', '流木同士をがっちり固定する職人秘伝の編み込みロープ。'],
+          ['🪓', '黄金のミニチュア手斧', 'super', '飾りとしても立派な、まばゆく輝く儀礼用の黄金手斧。'],
+          ['🪑', '切り株のロッキングチェア', 'rare', 'ダムの完成後にゆらゆら揺れて休憩できる特等席の椅子。'],
+          ['🔭', '川下を見渡す真鍮望遠鏡', 'super', '遠くから流れてくる上質な流木をいち早く見つけられる望遠鏡。'],
+          ['🧰', '職人の七つ道具箱', 'rare', '小さなノミやカンナが整然と並んだ憧れの木製工具箱。'],
+          ['🌉', '太鼓橋のミニチュア模型', 'super', '川に架かる美しいアーチ橋を再現した精巧な木工模型。'],
+          ['⏱️', '砂金の砂時計', 'rare', 'サラサラと黄金の砂が落ちる、3分間を測れる美しい砂時計。'],
+          ['🎨', '自然素材の絵の具パレット', 'common', '木の実や花びらから作った優しい色の絵の具セット。'],
+          ['📯', '完成を知らせる木の角笛', 'rare', 'ダムがレベルアップしたときに高らかに鳴らすお祝いの角笛。'],
+          ['🏗️', 'からくり滑車リフト模型', 'super', '重い流木も軽々と持ち上げられる賢い滑車仕掛けの模型。'],
+          ['🏆', '親方ビーバー名誉トロフィー', 'legend', '川辺一の建築家にだけ贈られる、純金と銘木の最高栄誉トロフィー。'],
+
+          // 81-100: 伝説 (legend)
+          ['👑', '川辺の王様のミニ王冠', 'super', '小さな宝石が散りばめられた、ビーバーにぴったりの王冠。'],
+          ['🦄', '一角獣のきらめき角飾り', 'super', '川の水を清める力を持つと言われる神秘的な螺旋の角飾り。'],
+          ['🐉', '水神の翡翠の勾玉', 'legend', '川辺に豊かな水と恵みをもたらす古代の翡翠の勾玉。'],
+          ['🧚', '森の妖精のガラス靴', 'super', '朝露のように透き通った、小さくて可憐なガラスの靴。'],
+          ['🛸', '謎のどんぐり型UFO模型', 'rare', '夜空を飛んでいたどんぐり型の不思議な飛行物体の模型。'],
+          ['🗝️', '秘密の川底神殿の黄金鍵', 'super', 'どこかの扉を開けることができる装飾豊かな黄金の鍵。'],
+          ['🎻', '精霊が奏でる木製バイオリン', 'super', '弾くと川辺の魚たちも踊りだす美しい音色のバイオリン。'],
+          ['🛡️', '大樹の守護者の盾ブローチ', 'rare', 'どんな荒波からもダムを守り抜く伝説の盾のミニチュア。'],
+          ['🌠', '天の川の星屑ランタン', 'legend', '無数の小さな星が閉じ込められた幻想的な光のランタン。'],
+          ['🦚', '虹色クジャクの羽根扇子', 'super', 'ひと扇ぎすると心地よいそよ風が吹く華やかな羽根扇子。'],
+          ['🏺', '尽きないどんぐりの魔法壺', 'legend', '中を覗くといつもツヤツヤのどんぐりが顔を出す魔法の壺。'],
+          ['🦊', '九尾のキツネの火の玉提灯', 'super', '不思議と熱くない、ぽわぽわ浮かぶ青い狐火の提灯。'],
+          ['⛄', '雪の精霊のクリスタルドーム', 'rare', '振るとキラキラの雪が舞う川辺のスノードーム。'],
+          ['🎪', '夢見るサーカスのオルゴールテント', 'super', '賑やかで楽しいパレードの音楽が流れるカラフルなテント模型。'],
+          ['🧜', '人魚の真珠の首飾り', 'super', '月の光を受けて七色に輝く大粒の真珠のネックレス。'],
+          ['⏳', '時を戻す銀の懐中時計', 'legend', '美しい歯車が時を刻む、アンティークの銀製懐中時計。'],
+          ['🌈', '七色の架け橋クリスタル', 'legend', '部屋に飾ると毎日虹が見られるという奇跡のプリズム結晶。'],
+          ['🐢', '万年亀の翡翠甲羅お守り', 'super', '長寿と繁栄をもたらす縁起の良い翡翠色の亀のお守り。'],
+          ['🎆', '打ち上げ花火の万華鏡', 'rare', '覗くたびに夜空の大輪の花火が広がる美しい万華鏡。'],
+          ['🌞', 'もくもく川辺の創世オーブ', 'legend', '川辺のすべての命と笑顔を祝福する、究極の100番目のお宝！']
+        ];
+
+        return rawItems.map((item, idx) => {
+          const catIndex = Math.floor(idx / 20);
+          const cat = categories[catIndex] || categories[0];
+          const emoji = item[0] === 'Pinecone' ? '🌲' : item[0];
+          return {
+            id: idx + 1,
+            emoji,
+            name: item[1],
+            rarity: item[2],
+            desc: item[3],
+            category: cat.key,
+            categoryLabel: cat.label
+          };
+        });
+      }
+
+      getTodayDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      isDailyChestAvailable() {
+        if (!this.state || !this.state.registered) return false;
+        if (this.visitingTarget) return false;
+        const dc = this.state.dailyChest || { lastOpenedDate: '' };
+        const todayKey = this.getTodayDateKey();
+        return dc.lastOpenedDate !== todayKey;
+      }
+
+      updateDailyChestVisibility() {
+        const widget = document.getElementById('daily-chest-widget');
+        if (!widget) return;
+        const topEl = document.getElementById('top-page-overlay');
+        const startEl = document.getElementById('start-screen-overlay');
+        const isOverlayOpen = (topEl && !topEl.classList.contains('hidden')) || (startEl && !startEl.classList.contains('hidden'));
+        const show = !isOverlayOpen && this.isDailyChestAvailable();
+        widget.classList.toggle('hidden', !show);
+      }
+
+      getCollectionBonuses() {
+        const collectedCount = (this.state && this.state.dailyChest && Array.isArray(this.state.dailyChest.collectedIds))
+          ? this.state.dailyChest.collectedIds.length
+          : 0;
+        let bonusDoubleWood = 0;
+        let bonusCoins = 0;
+        let bonusDamPt = 0;
+        let bonusFeedMood = 0;
+        let activeTitle = 'なし（まずは今日の宝箱を開けよう！）';
+
+        if (collectedCount >= 1) {
+          bonusCoins += 1;
+          activeTitle = 'お宝ハンター見習い';
+        }
+        if (collectedCount >= 5) {
+          bonusDoubleWood += 0.10;
+          activeTitle = '川辺の幸運守り';
+        }
+        if (collectedCount >= 15) {
+          bonusDamPt += 3;
+          activeTitle = '匠のひらめき';
+        }
+        if (collectedCount >= 30) {
+          bonusFeedMood += 3;
+          activeTitle = 'おやつ名人';
+        }
+        if (collectedCount >= 50) {
+          bonusCoins += 1;
+          bonusDamPt += 2;
+          activeTitle = '森と川の祝福';
+        }
+        if (collectedCount >= 75) {
+          bonusDoubleWood += 0.10;
+          bonusCoins += 1;
+          activeTitle = '伝説のトレジャー王';
+        }
+        if (collectedCount >= 100) {
+          bonusDoubleWood += 0.05;
+          bonusCoins += 1;
+          bonusDamPt += 3;
+          activeTitle = 'もくもく川辺の守護神';
+        }
+
+        return {
+          collectedCount,
+          bonusDoubleWood,
+          bonusCoins,
+          bonusDamPt,
+          bonusFeedMood,
+          activeTitle
+        };
+      }
+
+      async openDailyTreasureChest() {
+        if (!this.isDailyChestAvailable()) {
+          this.showToast('本日の宝箱はすでに開封済みです！また明日お楽しみに♪');
+          this.updateDailyChestVisibility();
+          return;
+        }
+
+        const boxVisual = document.getElementById('daily-chest-box-visual');
+        if (boxVisual) {
+          boxVisual.classList.remove('chest-float-anim');
+          boxVisual.classList.add('chest-shake-anim');
+        }
+        this.sound.playPop(520);
+
+        await new Promise((resolve) => setTimeout(resolve, 420));
+
+        if (!this.state.dailyChest) {
+          this.state.dailyChest = { lastOpenedDate: '', collectedIds: [], itemCounts: {}, totalOpened: 0 };
+        }
+        const dc = this.state.dailyChest;
+        const ownedSet = new Set(dc.collectedIds || []);
+        const prevCount = ownedSet.size;
+
+        // 未所持アイテムが出やすい優しいおみくじ抽選（レア度重み付き）
+        const rarityWeights = { common: 10, rare: 6, super: 3, legend: 1.5 };
+        const pool = [];
+        this.collectionCatalog.forEach((item) => {
+          const isUnowned = !ownedSet.has(item.id);
+          const baseW = rarityWeights[item.rarity] || 5;
+          const weight = isUnowned ? baseW * 2.4 : baseW;
+          const tickets = Math.max(1, Math.round(weight * 2));
+          for (let i = 0; i < tickets; i++) {
+            pool.push(item);
+          }
+        });
+        const chosen = pool[Math.floor(Math.random() * pool.length)] || this.collectionCatalog[0];
+        const isNew = !ownedSet.has(chosen.id);
+
+        // おみくじ運勢と即時ボーナス
+        const fortunesByRarity = {
+          legend: { fortune: '超大吉！！', coins: 25, wood: 4, mood: 25 },
+          super:  { fortune: '大大吉！',   coins: 15, wood: 3, mood: 20 },
+          rare:   { fortune: '大吉',       coins: 10, wood: 2, mood: 15 },
+          common: { fortune: '中吉',       coins: 6,  wood: 1, mood: 10 }
+        };
+        const rewardInfo = fortunesByRarity[chosen.rarity] || fortunesByRarity.common;
+
+        dc.lastOpenedDate = this.getTodayDateKey();
+        dc.totalOpened = Number(dc.totalOpened || 0) + 1;
+        if (isNew) {
+          ownedSet.add(chosen.id);
+          dc.collectedIds = Array.from(ownedSet).sort((a, b) => a - b);
+        }
+        dc.itemCounts[chosen.id] = Number(dc.itemCounts[chosen.id] || 0) + 1;
+
+        this.state.user.coins = Number(this.state.user.coins || 0) + rewardInfo.coins;
+        this.state.user.wood = Number(this.state.user.wood || 0) + rewardInfo.wood;
+        this.state.beaver.mood = Math.min(100, Number(this.state.beaver.mood || 0) + rewardInfo.mood);
+
+        const newCount = dc.collectedIds.length;
+        const unlockedMilestone = isNew
+          ? this.collectionMilestones.find((m) => prevCount < m.count && newCount >= m.count)
+          : null;
+
+        this.addActivityLog(
+          `【今日の宝箱】${rewardInfo.fortune}！「${chosen.emoji} ${chosen.name}」${isNew ? '（初ゲット！）' : ''}を獲得（どんぐり+${rewardInfo.coins} / 流木+${rewardInfo.wood}）`,
+          '#ico-gift'
+        );
+        if (unlockedMilestone) {
+          this.addActivityLog(
+            `【お宝ご利益解放】コレクション${unlockedMilestone.count}種達成！「${unlockedMilestone.title}（${unlockedMilestone.desc}）」が発動！`,
+            '#ico-sparkle'
+          );
+        }
+
+        await this.storage.saveGameData(this.state);
+        this.updateDailyChestVisibility();
+        this.updateUI();
+        this.renderCollectionTab();
+
+        this.sound.playChime();
+        this.spawnParticles('sparkle', 10);
+        if (chosen.rarity === 'legend' || unlockedMilestone) {
+          this.triggerLevelUpFireworks(4000);
+        }
+
+        // 結果モーダルへ反映
+        const newBadge = document.getElementById('chest-result-new-badge');
+        const rarityBadge = document.getElementById('chest-result-rarity-badge');
+        const emojiEl = document.getElementById('chest-result-emoji');
+        const noEl = document.getElementById('chest-result-no');
+        const nameEl = document.getElementById('chest-result-name');
+        const descEl = document.getElementById('chest-result-desc');
+        const fortuneEl = document.getElementById('chest-result-fortune');
+        const rewardEl = document.getElementById('chest-result-reward-text');
+        const milestoneEl = document.getElementById('chest-result-milestone-text');
+        const totalEl = document.getElementById('chest-result-total-count');
+
+        if (newBadge) {
+          newBadge.textContent = isNew ? '✨ NEW! 初ゲット！' : `所持数 ×${dc.itemCounts[chosen.id]}`;
+          newBadge.className = isNew
+            ? 'px-3 py-0.5 rounded-full bg-rose-500 text-white text-xs font-extrabold shadow animate-bounce'
+            : 'px-3 py-0.5 rounded-full bg-sky-600 text-white text-xs font-extrabold shadow';
+        }
+        const rarityMeta = {
+          legend: { label: '★★★★★ 伝説', cls: 'px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-extrabold shadow' },
+          super:  { label: '★★★★ 超レア', cls: 'px-3 py-0.5 rounded-full bg-purple-600 text-white text-xs font-extrabold shadow' },
+          rare:   { label: '★★★ レア',   cls: 'px-3 py-0.5 rounded-full bg-amber-500 text-white text-xs font-extrabold shadow' },
+          common: { label: '★★ かわいい', cls: 'px-3 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold shadow' }
+        };
+        const rMeta = rarityMeta[chosen.rarity] || rarityMeta.common;
+        if (rarityBadge) {
+          rarityBadge.textContent = rMeta.label;
+          rarityBadge.className = rMeta.cls;
+        }
+        if (emojiEl) emojiEl.textContent = chosen.emoji;
+        if (noEl) noEl.textContent = `No.${String(chosen.id).padStart(3, '0')} / ${chosen.categoryLabel}カテゴリ`;
+        if (nameEl) nameEl.textContent = chosen.name;
+        if (descEl) descEl.textContent = chosen.desc;
+        if (fortuneEl) fortuneEl.textContent = rewardInfo.fortune;
+        if (rewardEl) {
+          rewardEl.textContent = `お宝発見ボーナス：どんぐり +${rewardInfo.coins}個 / 流木 +${rewardInfo.wood}本 / ごきげん +${rewardInfo.mood}`;
+        }
+        if (milestoneEl) {
+          if (unlockedMilestone) {
+            milestoneEl.textContent = `🎉 ${unlockedMilestone.count}種達成特典解放！「${unlockedMilestone.title}」→ ${unlockedMilestone.desc}`;
+            milestoneEl.classList.remove('hidden');
+          } else {
+            milestoneEl.classList.add('hidden');
+          }
+        }
+        if (totalEl) totalEl.textContent = `${newCount} / 100 種類`;
+
+        const modal = document.getElementById('chest-result-modal-overlay');
+        if (modal) modal.classList.remove('hidden');
+      }
+
+      renderCollectionTab() {
+        const badge = document.getElementById('ui-collection-badge');
+        const progText = document.getElementById('ui-collection-progress-text');
+        const tierLabel = document.getElementById('ui-collection-active-tier');
+        const tierListEl = document.getElementById('ui-collection-tier-list');
+        const gridEl = document.getElementById('collection-grid-container');
+        if (!this.state || !gridEl) return;
+
+        const dc = this.state.dailyChest || { collectedIds: [], itemCounts: {} };
+        const ownedSet = new Set(dc.collectedIds || []);
+        const count = ownedSet.size;
+        const pct = Math.floor((count / 100) * 100);
+
+        if (badge) badge.textContent = `${count}/100`;
+        if (progText) progText.textContent = `収集率: ${count} / 100種 (${pct}%)`;
+
+        const nextMilestone = this.collectionMilestones.find((m) => count < m.count);
+        if (tierLabel) {
+          tierLabel.textContent = nextMilestone
+            ? `次の特典（${nextMilestone.count}種）まであと ${nextMilestone.count - count}個`
+            : '👑 全100種コンプリート達成！';
+        }
+
+        if (tierListEl) {
+          tierListEl.innerHTML = '';
+          this.collectionMilestones.forEach((m) => {
+            const unlocked = count >= m.count;
+            const div = document.createElement('div');
+            div.className = unlocked
+              ? 'px-2.5 py-1.5 rounded-lg bg-emerald-100/90 border border-emerald-300 text-emerald-950 font-bold flex items-center justify-between gap-1'
+              : 'px-2.5 py-1.5 rounded-lg bg-stone-100/80 border border-stone-200 text-stone-500 font-bold flex items-center justify-between gap-1';
+            div.innerHTML = `
+              <span class="truncate">${unlocked ? '✅' : '🔒'} <strong>${m.count}種:</strong> ${m.desc}</span>
+            `;
+            tierListEl.appendChild(div);
+          });
+        }
+
+        const filter = this.collectionFilter || 'all';
+        const items = this.collectionCatalog.filter((item) => {
+          const isOwned = ownedSet.has(item.id);
+          if (filter === 'owned') return isOwned;
+          if (filter === 'unowned') return !isOwned;
+          if (['fortune', 'nature', 'sweets', 'craft', 'legend'].includes(filter)) {
+            return item.category === filter;
+          }
+          return true;
+        });
+
+        gridEl.innerHTML = '';
+        if (items.length === 0) {
+          gridEl.innerHTML = '<p class="col-span-full text-xs font-bold text-stone-500 p-3 text-center">該当するアイテムがありません。</p>';
+          return;
+        }
+
+        items.forEach((item) => {
+          const isOwned = ownedSet.has(item.id);
+          const qty = Number((dc.itemCounts && dc.itemCounts[item.id]) || 0);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = isOwned
+            ? 'flex flex-col items-center justify-between p-2.5 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-300 shadow-2xs text-center transition'
+            : 'flex flex-col items-center justify-between p-2.5 rounded-2xl bg-stone-100/80 border border-stone-200 text-stone-400 text-center opacity-75';
+
+          const rarityStars = item.rarity === 'legend' ? '★★★★★' : item.rarity === 'super' ? '★★★★' : item.rarity === 'rare' ? '★★★' : '★★';
+          card.innerHTML = `
+            <div class="w-full flex items-center justify-between text-[9px] font-extrabold">
+              <span class="${isOwned ? 'text-amber-700' : 'text-stone-400'}">No.${String(item.id).padStart(3, '0')}</span>
+              <span class="${isOwned ? 'text-amber-500' : 'text-stone-300'}">${rarityStars}</span>
+            </div>
+            <div class="text-2xl sm:text-3xl my-1 select-none">${isOwned ? item.emoji : '❓'}</div>
+            <div class="w-full text-[11px] font-extrabold leading-tight line-clamp-2 ${isOwned ? 'text-amber-950' : 'text-stone-400'}">
+              ${isOwned ? item.name : '？？？？？'}
+            </div>
+            <div class="mt-1 text-[9px] font-bold ${isOwned ? 'text-emerald-700' : 'text-stone-400'}">
+              ${isOwned ? `${item.categoryLabel} / ×${qty}` : '未発見'}
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            if (!isOwned) {
+              this.showToast(`No.${String(item.id).padStart(3, '0')} はまだ未発見です！毎日の宝箱から見つけよう`);
+              return;
+            }
+            this.sound.playPop(460);
+            this.showToast(`【No.${String(item.id).padStart(3, '0')} ${item.name}】${item.desc}`);
+          });
+          gridEl.appendChild(card);
+        });
       }
 
       async init() {
@@ -2771,6 +3409,8 @@
         this.renderNeighbors();
         this.renderFriendsTab();
         this.renderGuestbook();
+        this.renderCollectionTab();
+        this.updateDailyChestVisibility();
 
         setInterval(async () => {
           const recovered = this.updateStaminaRegen(Date.now(), true);
@@ -3348,39 +3988,41 @@
       }
 
       getMoodBonus(mood = this.state.beaver.mood) {
+        const col = this.getCollectionBonuses();
+        const colTag = col.collectedCount > 0 ? ` ＋お宝ご利益(${col.collectedCount}種)` : '';
         if (mood >= 80) {
           return {
-            doubleWoodChance: 0.65,
-            damProgressBonus: 6,
-            idleDamBonus: 2,
-            coinBonus: 1,
-            label: '★ ごきげん絶好調：流木2本率UP & 建築効率+6%'
+            doubleWoodChance: Math.min(0.95, 0.65 + col.bonusDoubleWood),
+            damProgressBonus: 6 + col.bonusDamPt,
+            idleDamBonus: 2 + (col.collectedCount >= 50 ? 1 : 0),
+            coinBonus: 1 + col.bonusCoins,
+            label: `★ ごきげん絶好調：流木2本率UP & 建築効率+${6 + col.bonusDamPt}%${colTag}`
           };
         }
         if (mood >= 50) {
           return {
-            doubleWoodChance: 0.4,
-            damProgressBonus: 3,
-            idleDamBonus: 1,
-            coinBonus: 0,
-            label: '♪ ごきげん良好：流木2本率少しUP & 建築効率+3%'
+            doubleWoodChance: Math.min(0.95, 0.4 + col.bonusDoubleWood),
+            damProgressBonus: 3 + col.bonusDamPt,
+            idleDamBonus: 1 + (col.collectedCount >= 50 ? 1 : 0),
+            coinBonus: col.bonusCoins,
+            label: `♪ ごきげん良好：流木2本率少しUP & 建築効率+${3 + col.bonusDamPt}%${colTag}`
           };
         }
         if (mood >= 25) {
           return {
-            doubleWoodChance: 0.25,
-            damProgressBonus: 0,
+            doubleWoodChance: Math.min(0.95, 0.25 + col.bonusDoubleWood),
+            damProgressBonus: col.bonusDamPt,
             idleDamBonus: 0,
-            coinBonus: 0,
-            label: '・ ごきげんふつう：標準ペースで活動中'
+            coinBonus: col.bonusCoins,
+            label: `・ ごきげんふつう：標準ペースで活動中${colTag}`
           };
         }
         return {
-          doubleWoodChance: 0.1,
-          damProgressBonus: -4,
+          doubleWoodChance: Math.min(0.95, 0.1 + col.bonusDoubleWood),
+          damProgressBonus: -4 + col.bonusDamPt,
           idleDamBonus: 0,
-          coinBonus: 0,
-          label: '！ ごきげん低下中：なでなでやエサで元気を出そう'
+          coinBonus: col.bonusCoins,
+          label: `！ ごきげん低下中：なでなでやエサで元気を出そう${colTag}`
         };
       }
 
@@ -3618,6 +4260,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.sound.playPop(460);
 
         this.syncStartScreenState();
+        this.updateDailyChestVisibility();
         if (this.state && this.state.registered) {
           this.updateUI();
         }
@@ -3930,18 +4573,19 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const prevFullness = 100 - this.state.beaver.hunger;
         const prevMood = this.state.beaver.mood;
 
+        const colFeedBonus = this.getCollectionBonuses().bonusFeedMood;
         this.beaverAnim.eatingItem = type === 'branch' ? 'branch' : 'apple';
         if (type === 'apple') {
           this.state.user.coins -= 5;
           this.state.beaver.hunger = Math.max(0, this.state.beaver.hunger - 25);
-          this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 10);
+          this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 10 + colFeedBonus);
           const newFullness = 100 - this.state.beaver.hunger;
           this.spawnParticles('apple', 5);
           this.addActivityLog(`りんごをあげた（ツヤツヤのどんぐり -5）：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-apple');
           this.showToast('りんごをモグモグ！（ツヤツヤのどんぐり -5 / まんぷく度 +25）');
         } else {
           this.state.beaver.hunger = Math.max(0, this.state.beaver.hunger - 12);
-          this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 3);
+          this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 3 + colFeedBonus);
           const newFullness = 100 - this.state.beaver.hunger;
           this.spawnParticles('branch', 4);
           this.addActivityLog(`枝葉をかじった：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-branch');
@@ -4621,6 +5265,36 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         on('tab-neighbors', 'click', () => this.switchTab('neighbors'));
         on('tab-friends', 'click', () => this.switchTab('friends'));
         on('tab-guestbook', 'click', () => this.switchTab('guestbook'));
+        on('tab-collection', 'click', () => this.switchTab('collection'));
+
+        on('btn-open-daily-chest', 'click', (e) => {
+          e.stopPropagation();
+          this.openDailyTreasureChest();
+        });
+        on('btn-close-chest-result', 'click', () => {
+          const m = document.getElementById('chest-result-modal-overlay');
+          if (m) m.classList.add('hidden');
+          this.sound.playPop(380);
+        });
+        on('btn-chest-open-collection', 'click', () => {
+          const m = document.getElementById('chest-result-modal-overlay');
+          if (m) m.classList.add('hidden');
+          this.switchTab('collection');
+          this.sound.playPop(440);
+        });
+        document.querySelectorAll('button[data-col-filter]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.collectionFilter = btn.getAttribute('data-col-filter') || 'all';
+            document.querySelectorAll('button[data-col-filter]').forEach((b) => {
+              const active = b.getAttribute('data-col-filter') === this.collectionFilter;
+              b.className = active
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition';
+            });
+            this.sound.playPop(400);
+            this.renderCollectionTab();
+          });
+        });
 
         on('btn-search-friend-id', 'click', () => {
           const val = document.getElementById('input-friend-search-id').value;
@@ -4704,6 +5378,25 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               await this.storage.saveGameData(this.state);
               this.updateUI();
               this.showToast(`名前を「${this.state.beaver.name}」に変えました！`);
+            }
+          });
+        });
+
+        on('btn-edit-owner-name', 'click', () => {
+          this.openModal({
+            title: '飼い主の名前を変更',
+            desc: '新しい飼い主の名前を入力してください（12文字まで）',
+            showInput: true,
+            defaultValue: this.state.user.ownerName,
+            onConfirm: async (newOwnerName) => {
+              const trimmed = (newOwnerName || '').trim();
+              if (!trimmed) return;
+              const prevOwner = this.state.user.ownerName;
+              this.state.user.ownerName = trimmed.slice(0, 12);
+              this.addActivityLog(`飼い主の名前を「${prevOwner}」から「${this.state.user.ownerName}」に変更しました`, '#ico-edit');
+              await this.storage.saveGameData(this.state);
+              this.updateUI();
+              this.showToast(`飼い主の名前を「${this.state.user.ownerName}」に変更しました！`);
             }
           });
         });
@@ -5023,6 +5716,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const homePanel = document.getElementById('panel-home-actions');
         const visitPanel = document.getElementById('panel-visit-actions');
         const editNameBtn = document.getElementById('btn-edit-name');
+        const editOwnerBtn = document.getElementById('btn-edit-owner-name');
         const visitFavBtn = document.getElementById('btn-visit-favorite');
         const myAccountControls = document.getElementById('ui-my-account-controls');
 
@@ -5030,8 +5724,11 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (homePanel) homePanel.classList.toggle('hidden', isVisit);
         if (visitPanel) visitPanel.classList.toggle('hidden', !isVisit);
         if (editNameBtn) editNameBtn.classList.toggle('hidden', isVisit);
+        if (editOwnerBtn) editOwnerBtn.classList.toggle('hidden', isVisit);
         if (visitFavBtn) visitFavBtn.classList.toggle('hidden', !isVisit);
         if (myAccountControls) myAccountControls.classList.toggle('hidden', isVisit);
+        this.updateDailyChestVisibility();
+        this.renderCollectionTab();
 
         if (isVisit) {
           setText('visit-owner-name', this.visitingTarget.ownerName);
@@ -5249,10 +5946,13 @@ renderGuestbook() {
         const isNeighbors = tabName === 'neighbors';
         const isFriends = tabName === 'friends';
         const isGuestbook = tabName === 'guestbook';
+        const isCollection = tabName === 'collection';
 
         document.getElementById('content-neighbors').classList.toggle('hidden', !isNeighbors);
         document.getElementById('content-friends').classList.toggle('hidden', !isFriends);
         document.getElementById('content-guestbook').classList.toggle('hidden', !isGuestbook);
+        const colContent = document.getElementById('content-collection');
+        if (colContent) colContent.classList.toggle('hidden', !isCollection);
 
         const activeCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition inline-flex items-center gap-1.5';
         const idleCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5';
@@ -5260,6 +5960,12 @@ renderGuestbook() {
         document.getElementById('tab-neighbors').className = isNeighbors ? activeCls : idleCls;
         document.getElementById('tab-friends').className = isFriends ? activeCls : idleCls;
         document.getElementById('tab-guestbook').className = isGuestbook ? activeCls : idleCls;
+        const colTab = document.getElementById('tab-collection');
+        if (colTab) colTab.className = isCollection ? activeCls : idleCls;
+
+        if (isCollection) {
+          this.renderCollectionTab();
+        }
       }
 
 
@@ -5411,6 +6117,21 @@ renderGuestbook() {
             this.updateTimeOfDayUI();
             this.startDamNap(480);
             this.showToast('ダム昼寝テストを発動しました！');
+          });
+        }
+
+        const btnPresetDailyChest = document.getElementById('mc-preset-daily-chest');
+        if (btnPresetDailyChest) {
+          btnPresetDailyChest.addEventListener('click', async () => {
+            if (mcOverlay) mcOverlay.classList.add('hidden');
+            if (!this.state.dailyChest) {
+              this.state.dailyChest = { lastOpenedDate: '', collectedIds: [], itemCounts: {}, totalOpened: 0 };
+            }
+            this.state.dailyChest.lastOpenedDate = '';
+            await this.storage.saveGameData(this.state);
+            this.updateDailyChestVisibility();
+            this.sound.playChime();
+            this.showToast('今日の宝箱を画面左上に再出現させました！');
           });
         }
 
