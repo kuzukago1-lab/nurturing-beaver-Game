@@ -6644,89 +6644,219 @@ renderGuestbook() {
         ctx.restore();
       }
 
+      drawDamFoliageCluster(ctx, fx, fy, scale = 1.0, flip = 1) {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(scale * flip, scale);
+
+        // 小枝（茎と枝分かれ）
+        ctx.strokeStyle = '#6b3416';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-10, 5);
+        ctx.quadraticCurveTo(-1, 0, 9, -6);
+        ctx.moveTo(-2, 1);
+        ctx.lineTo(-6, -5);
+        ctx.moveTo(3, -2);
+        ctx.lineTo(8, 1);
+        ctx.stroke();
+
+        // 葉っぱの房（重なりと葉脈）
+        const leaves = [
+          { x: -7, y: -6, rx: 5.2, ry: 2.7, rot: -0.65, color: '#16a34a' },
+          { x: 0,  y: -8, rx: 5.8, ry: 3.0, rot: -0.25, color: '#22c55e' },
+          { x: 8,  y: -7, rx: 5.0, ry: 2.6, rot: 0.25,  color: '#4ade80' },
+          { x: 7,  y: 1,  rx: 4.6, ry: 2.4, rot: 0.55,  color: '#15803d' },
+          { x: -4, y: 2,  rx: 4.4, ry: 2.3, rot: -0.35, color: '#22c55e' }
+        ];
+
+        leaves.forEach((lf) => {
+          ctx.save();
+          ctx.translate(lf.x, lf.y);
+          ctx.rotate(lf.rot);
+          ctx.fillStyle = lf.color;
+          ctx.strokeStyle = '#14532d';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, lf.rx, lf.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 葉脈
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(-lf.rx * 0.65, 0);
+          ctx.lineTo(lf.rx * 0.65, 0);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
       drawDam(ctx, baseX, baseY, level) {
         ctx.save();
-        const cappedLv = Math.min(8, level);
-        const damWidth = 85 + cappedLv * 12;
-        const damHeight = 32 + cappedLv * 8;
+        const cappedLv = Math.min(8, Math.max(1, level || 1));
+        const damWidth = 96 + cappedLv * 11;
+        const damHeight = 28 + cappedLv * 7;
 
-        const baseGrad = ctx.createLinearGradient(baseX, baseY - damHeight * 0.5, baseX, baseY + 14);
-        baseGrad.addColorStop(0, '#78350f');
-        baseGrad.addColorStop(1, '#451a03');
-        ctx.fillStyle = baseGrad;
+        // 毎フレームちらつかない固定疑似乱数
+        const rand = (seed) => {
+          const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+          return x - Math.floor(x);
+        };
+
+        // 横向きの長め丸太・枝木を描く補助関数
+        const drawHorizontalLog = (lx, ly, halfLen, thickness, tilt, seed) => {
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(tilt);
+
+          const curve = (rand(seed + 1) - 0.5) * 3.0;
+          const barkPalette = [
+            ['#92400e', '#5c2808'],
+            ['#7c3f1d', '#451a03'],
+            ['#a15c2f', '#5c2d0c'],
+            ['#78350f', '#3b1806']
+          ];
+          const [topCol, botCol] = barkPalette[Math.floor(rand(seed + 2) * barkPalette.length)];
+
+          // 影
+          ctx.strokeStyle = 'rgba(20, 9, 2, 0.42)';
+          ctx.lineWidth = thickness + 1.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-halfLen, 1.5);
+          ctx.quadraticCurveTo(0, curve + 1.5, halfLen, 1.5);
+          ctx.stroke();
+
+          // 丸太・枝木本体（横長で少ししなり・傾きあり）
+          const grad = ctx.createLinearGradient(0, -thickness * 0.6, 0, thickness * 0.6);
+          grad.addColorStop(0, topCol);
+          grad.addColorStop(1, botCol);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = thickness;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-halfLen, 0);
+          ctx.quadraticCurveTo(0, curve, halfLen, 0);
+          ctx.stroke();
+
+          // 樹皮のスジ・木目
+          ctx.strokeStyle = 'rgba(30, 13, 4, 0.45)';
+          ctx.lineWidth = Math.max(0.7, thickness * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(-halfLen * 0.72, -thickness * 0.18);
+          ctx.lineTo(halfLen * 0.68, -thickness * 0.18 + curve * 0.4);
+          ctx.moveTo(-halfLen * 0.6, thickness * 0.2);
+          ctx.lineTo(halfLen * 0.72, thickness * 0.2 + curve * 0.4);
+          ctx.stroke();
+
+          // 右端または左端に木口（切り株の切り口）を見せる
+          const showRightCap = rand(seed + 3) > 0.25;
+          const capX = showRightCap ? halfLen : -halfLen;
+          const capY = 0;
+          const capRx = Math.max(1.8, thickness * 0.34);
+          const capRy = Math.max(2.6, thickness * 0.52);
+
+          ctx.fillStyle = '#f5deb3';
+          ctx.strokeStyle = '#6b3410';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.ellipse(capX, capY, capRx, capRy, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (thickness >= 6.5) {
+            ctx.strokeStyle = 'rgba(146, 64, 14, 0.55)';
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.ellipse(capX, capY, capRx * 0.5, capRy * 0.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        };
+
+        // 1. 土台となる泥・川底の盛り上がり
+        const mudGrad = ctx.createLinearGradient(baseX, baseY - damHeight * 0.55, baseX, baseY + 14);
+        mudGrad.addColorStop(0, '#6b3e1e');
+        mudGrad.addColorStop(0.6, '#4a2912');
+        mudGrad.addColorStop(1, '#2c1709');
+        ctx.fillStyle = mudGrad;
         ctx.beginPath();
-        ctx.ellipse(baseX, baseY + 10, damWidth * 0.65, damHeight * 0.7, 0, Math.PI, 0);
+        ctx.ellipse(baseX, baseY + 8, damWidth * 0.64, damHeight * 0.68, 0, Math.PI, 0);
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(253, 230, 138, 0.16)';
-        ctx.lineWidth = 1.2;
-        for (let g = -2; g <= 2; g++) {
+        // 2. 草・枯れ草（緑を少なめにし、枯れ草・黄土色・くすみ色を中心にする）
+        const grassCount = 12 + cappedLv * 4;
+        const grassColors = ['#a16207', '#ca8a04', '#854d0e', '#713f12', '#65a30d', '#4d7c0f'];
+        for (let i = 0; i < grassCount; i++) {
+          const r1 = rand(i * 3 + 1);
+          const r2 = rand(i * 3 + 2);
+          const r3 = rand(i * 3 + 3);
+
+          const gx = baseX + (r1 - 0.5) * damWidth * 0.96;
+          const gy = baseY + 4 - r2 * damHeight * 0.7;
+          const angle = (r3 - 0.5) * 1.1;
+          const len = 8 + r1 * 10;
+
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(angle);
+          ctx.strokeStyle = grassColors[i % grassColors.length];
+          ctx.lineWidth = 1.5 + r2 * 0.9;
+          ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(baseX - damWidth * 0.45, baseY + 2 + g * 3);
-          ctx.lineTo(baseX + damWidth * 0.45, baseY + 2 + g * 3);
+          ctx.moveTo(-len * 0.5, 0);
+          ctx.quadraticCurveTo(0, (r3 - 0.5) * 5, len * 0.5, (r1 - 0.5) * 3);
           ctx.stroke();
+          ctx.restore();
         }
 
-        const logRows = 2 + Math.floor(cappedLv * 0.8);
-        for (let r = 0; r < logRows; r++) {
-          const cols = 3 + (r % 2);
-          for (let c = 0; c < cols; c++) {
-            const lx = baseX - damWidth * 0.42 + c * 24 + (r % 2) * 8;
-            const ly = baseY + 2 - r * 10;
-            ctx.save();
-            ctx.translate(lx, ly);
-            ctx.rotate(((c - 1) * 0.18) + (r % 2 === 0 ? 0.08 : -0.08));
+        // 3. 横向きで長めの丸太・枝木をランダムな太さとややランダムな角度で積み上げる
+        const logCount = 14 + cappedLv * 5;
+        for (let i = 0; i < logCount; i++) {
+          const s1 = rand(200 + i * 7 + 1);
+          const s2 = rand(200 + i * 7 + 2);
+          const s3 = rand(200 + i * 7 + 3);
+          const s4 = rand(200 + i * 7 + 4);
+          const s5 = rand(200 + i * 7 + 5);
 
-            const logGrad = ctx.createLinearGradient(0, -5, 0, 5);
-            if ((r + c) % 2 === 0) {
-              logGrad.addColorStop(0, '#b45309');
-              logGrad.addColorStop(0.5, '#92400e');
-              logGrad.addColorStop(1, '#5c2808');
-            } else {
-              logGrad.addColorStop(0, '#d97706');
-              logGrad.addColorStop(0.5, '#b45309');
-              logGrad.addColorStop(1, '#78350f');
-            }
-            ctx.fillStyle = logGrad;
-            ctx.beginPath();
-            ctx.roundRect(-18, -5, 36, 10, 5);
-            ctx.fill();
+          // 下から上へ段々と積み上がる高さ
+          const heightRatio = Math.pow(s2, 0.85);
+          const ly = baseY + 5 - heightRatio * damHeight * 0.86;
+          const spread = (1.0 - heightRatio * 0.28) * damWidth * 0.42;
+          const lx = baseX + (s1 - 0.5) * 2 * spread;
 
-            ctx.strokeStyle = 'rgba(41, 18, 6, 0.55)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(-13, -2);
-            ctx.lineTo(9, -2);
-            ctx.moveTo(-11, 2.2);
-            ctx.lineTo(11, 2.2);
-            ctx.stroke();
+          // 横向き基準（0 rad）から ±0.34 rad（約±19度）の範囲でややランダムに傾ける
+          const tilt = (s3 - 0.5) * 0.68;
+          // 長め（半幅 16〜30px → 全長 32〜60px）
+          const halfLen = 16 + s4 * 14;
+          // 太さもランダム（3.2〜8.8px）
+          const thickness = 3.2 + s5 * 5.6;
 
-            ctx.fillStyle = '#fde68a';
-            ctx.beginPath();
-            ctx.arc(16, 0, 4.2, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#b45309';
-            ctx.lineWidth = 0.85;
-            ctx.beginPath();
-            ctx.arc(16, 0, 2.2, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
+          drawHorizontalLog(lx, ly, halfLen, thickness, tilt, 400 + i * 13);
+        }
+
+        // 4. 緑の葉っぱ房は控えめに（レベル4以上で1〜2か所のみ）
+        if (level >= 4 && typeof this.drawDamFoliageCluster === 'function') {
+          const topY = baseY - damHeight * 0.68;
+          this.drawDamFoliageCluster(ctx, baseX - damWidth * 0.26, topY + 3, 0.75, 1);
+          if (level >= 6) {
+            this.drawDamFoliageCluster(ctx, baseX + damWidth * 0.26, topY + 5, 0.7, -1);
           }
         }
 
-        if (level >= 3) {
-          ctx.fillStyle = '#16a34a';
-          ctx.beginPath();
-          ctx.arc(baseX - 25, baseY - damHeight * 0.45, 9, 0, Math.PI * 2);
-          ctx.arc(baseX + 20, baseY - damHeight * 0.35, 8, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        // 5. レベル5以上の目印の旗
         if (level >= 5) {
-          const flagTopY = baseY - damHeight * 0.65 - 24;
+          const flagTopY = baseY - damHeight * 0.85 - 24;
           ctx.strokeStyle = '#fef3c7';
           ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.moveTo(baseX, baseY - damHeight * 0.5);
+          ctx.moveTo(baseX, baseY - damHeight * 0.65);
           ctx.lineTo(baseX, flagTopY);
           ctx.stroke();
 
@@ -6737,6 +6867,7 @@ renderGuestbook() {
           ctx.lineTo(baseX, flagTopY + 14);
           ctx.fill();
         }
+
         ctx.restore();
       }
 
