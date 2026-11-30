@@ -2341,20 +2341,32 @@
                     const docId = docSnap.id;
                     const existingEntry = map.get(docId) || {};
                     const d = docSnap.data() || {};
-                    const action = d.action || existingEntry.action || 'visit';
-                    const wAmt = action === 'gift_wood'
+                    const rawAction = d.action || existingEntry.action || 'visit';
+                    const rawMsg = d.message || existingEntry.message || '遊びに来たよ！';
+
+                    const resolvedMeta = this.resolveTreasureGiftMeta(
+                      d.treasureId || existingEntry.treasureId || 0,
+                      d.treasureName || existingEntry.treasureName || '',
+                      rawMsg,
+                      this.collectionCatalog || []
+                    );
+                    const tId = resolvedMeta.treasureId || null;
+                    const tName = resolvedMeta.treasureName || '';
+                    const action = (rawAction === 'gift_treasure' || (rawAction === 'gift_wood' && tId))
+                      ? 'gift_treasure'
+                      : rawAction;
+                    const isAnyGift = action === 'gift_wood' || action === 'gift_treasure';
+                    const wAmt = isAnyGift && !tId
                       ? Math.max(1, Number(d.woodAmount || existingEntry.woodAmount) || 1)
                       : 0;
-                    const isClaimed = action === 'gift_wood'
+                    const isClaimed = isAnyGift
                       ? Boolean(d.woodClaimed || d.claimed || existingEntry.claimed || claimedSet.has(docId))
                       : true;
 
-                    if (isClaimed && action === 'gift_wood') {
+                    if (isClaimed && isAnyGift) {
                       claimedSet.add(docId);
                     }
 
-                    const tId = Number(d.treasureId || existingEntry.treasureId || 0) || null;
-                    const tName = String(d.treasureName || existingEntry.treasureName || '');
                     const mergedEntry = {
                       id: docId,
                       visitorName: d.visitorName || existingEntry.visitorName || 'ななしの訪問者',
@@ -2362,7 +2374,7 @@
                       action,
                       woodAmount: tId ? 0 : wAmt,
                       claimed: isClaimed,
-                      message: d.message || existingEntry.message || '遊びに来たよ！',
+                      message: rawMsg,
                       timestamp: Number(d.timestamp || existingEntry.timestamp || Date.now())
                     };
                     if (tId) {
@@ -2568,11 +2580,46 @@
       }
 
 
+
+      resolveTreasureGiftMeta(rawTreasureId = 0, rawTreasureName = '', message = '', catalog = []) {
+        const catList = Array.isArray(catalog) ? catalog : [];
+        let tId = Number(rawTreasureId || 0) || 0;
+        let tName = String(rawTreasureName || '').trim();
+        const msg = String(message || '');
+
+        if (!tId && msg) {
+          const noMatch = msg.match(/(?:No\.?|お宝No\.?)\s*(\d+)/i);
+          if (noMatch) {
+            tId = Number(noMatch[1] || 0) || 0;
+          }
+        }
+        if (!tId && msg) {
+          const quoteMatch = msg.match(/お宝「([^」]+)」/);
+          if (quoteMatch && quoteMatch[1]) {
+            const qName = quoteMatch[1].trim();
+            const foundByName = catList.find((c) => String(c.name || '').trim() === qName);
+            if (foundByName) {
+              tId = Number(foundByName.id) || 0;
+            }
+            if (!tName) tName = qName;
+          }
+        }
+        if (tId > 0) {
+          const foundById = catList.find((c) => Number(c.id) === tId);
+          if (!tName) {
+            tName = foundById ? foundById.name : `お宝No.${tId}`;
+          }
+        }
+        return { treasureId: tId > 0 ? tId : 0, treasureName: tName };
+      }
+
       async sendVisitInteraction(neighborUid, actionType, senderName, woodAmount = 0, senderBeaverName = 'ビーバー', treasureMeta = null) {
         const fb = this.getFb();
         const tId = treasureMeta && treasureMeta.id ? Number(treasureMeta.id) : null;
         const tName = treasureMeta && treasureMeta.name ? String(treasureMeta.name) : '';
-        const safeWood = actionType === 'gift_wood' ? (tId ? 0 : Math.max(1, Number(woodAmount) || 1)) : 0;
+        const effectiveAction = (actionType === 'gift_wood' && tId) ? 'gift_treasure' : actionType;
+        const isAnyGift = effectiveAction === 'gift_wood' || effectiveAction === 'gift_treasure';
+        const safeWood = isAnyGift ? (tId ? 0 : Math.max(1, Number(woodAmount) || 1)) : 0;
 
         if (fb && this.onlineConnected && neighborUid && !String(neighborUid).startsWith('neighbor_')) {
           try {
@@ -2580,13 +2627,13 @@
               visitorUid: this.uid || 'anonymous',
               visitorName: senderName || '旅人',
               beaverName: senderBeaverName || 'ビーバー',
-              action: actionType,
+              action: effectiveAction,
               woodAmount: safeWood,
               woodClaimed: false,
               claimed: false,
-              message: actionType === 'gift_wood'
-                ? (tName
-                    ? `${senderName || '旅人'}さんがお宝「${tName}」をおすそわけしてくれました！`
+              message: isAnyGift
+                ? (tId
+                    ? `${senderName || '旅人'}さんがお宝「${tName || `お宝No.${tId}`}」(No.${String(tId).padStart(3, '0')})をおすそわけしてくれました！`
                     : `${senderName || '旅人'}さんが流木を${safeWood}本おすそわけしてくれました！`)
                 : `${senderName || '旅人'}さんがビーバーをなでなでしてくれました♪`,
               timestamp: Date.now(),
@@ -2597,14 +2644,14 @@
               payload.treasureName = tName;
             }
             await fb.addDoc(fb.collection(fb.db, 'players', neighborUid, 'guestbook'), payload);
-            return { success: true, online: true, neighborUid, actionType, senderName, woodAmount: safeWood, treasureId: tId, treasureName: tName };
+            return { success: true, online: true, neighborUid, actionType: effectiveAction, senderName, woodAmount: safeWood, treasureId: tId, treasureName: tName };
           } catch (err) {
             console.warn('訪問ログ・おすそわけ送信に失敗:', err);
-            return { success: false, online: true, error: err, neighborUid, actionType, senderName, woodAmount: safeWood };
+            return { success: false, online: true, error: err, neighborUid, actionType: effectiveAction, senderName, woodAmount: safeWood };
           }
         }
 
-        return { success: true, online: false, neighborUid, actionType, senderName, woodAmount: safeWood, treasureId: tId, treasureName: tName };
+        return { success: true, online: false, neighborUid, actionType: effectiveAction, senderName, woodAmount: safeWood, treasureId: tId, treasureName: tName };
       }
     }
 
@@ -3348,6 +3395,38 @@
         }
       }
 
+      resolveTreasureGiftMeta(rawTreasureId = 0, rawTreasureName = '', message = '', catalog = []) {
+        const catList = Array.isArray(catalog) ? catalog : [];
+        let tId = Number(rawTreasureId || 0) || 0;
+        let tName = String(rawTreasureName || '').trim();
+        const msg = String(message || '');
+
+        if (!tId && msg) {
+          const noMatch = msg.match(/(?:No\.?|お宝No\.?)\s*(\d+)/i);
+          if (noMatch) {
+            tId = Number(noMatch[1] || 0) || 0;
+          }
+        }
+        if (!tId && msg) {
+          const quoteMatch = msg.match(/お宝「([^」]+)」/);
+          if (quoteMatch && quoteMatch[1]) {
+            const qName = quoteMatch[1].trim();
+            const foundByName = catList.find((c) => String(c.name || '').trim() === qName);
+            if (foundByName) {
+              tId = Number(foundByName.id) || 0;
+            }
+            if (!tName) tName = qName;
+          }
+        }
+        if (tId > 0) {
+          const foundById = catList.find((c) => Number(c.id) === tId);
+          if (!tName) {
+            tName = foundById ? foundById.name : `お宝No.${tId}`;
+          }
+        }
+        return { treasureId: tId > 0 ? tId : 0, treasureName: tName };
+      }
+
       showGiftReceivedBanner(message = 'お裾分けを頂きました', durationMs = 3500) {
         const container = document.getElementById('toast-container');
         if (!container) return;
@@ -3362,6 +3441,7 @@
           setTimeout(() => banner.remove(), 300);
         }, durationMs);
       }
+
 
       async autoReceiveGiftsAndLogVisitors(notifyChanges = true) {
         if (!this.state) return false;
@@ -3389,13 +3469,30 @@
           const guestbookMap = new Map();
           this.state.guestbook.forEach((g) => {
             if (g && g.id) {
-              const isAlreadyClaimed = g.action === 'gift_wood'
+              const gMeta = this.resolveTreasureGiftMeta(g.treasureId, g.treasureName, g.message, this.collectionCatalog || []);
+              const gTid = gMeta.treasureId || 0;
+              const gTname = gMeta.treasureName || '';
+              const normAction = (g.action === 'gift_treasure' || (g.action === 'gift_wood' && gTid > 0))
+                ? 'gift_treasure'
+                : g.action;
+              const isGiftItem = normAction === 'gift_wood' || normAction === 'gift_treasure';
+              const isAlreadyClaimed = isGiftItem
                 ? Boolean(g.claimed || claimedSet.has(g.id))
                 : true;
-              if (isAlreadyClaimed && g.action === 'gift_wood') {
+              if (isAlreadyClaimed && isGiftItem) {
                 claimedSet.add(g.id);
               }
-              guestbookMap.set(g.id, { ...g, claimed: isAlreadyClaimed });
+              const nextG = {
+                ...g,
+                action: normAction,
+                woodAmount: gTid > 0 ? 0 : g.woodAmount,
+                claimed: isAlreadyClaimed
+              };
+              if (gTid > 0) {
+                nextG.treasureId = gTid;
+                nextG.treasureName = gTname;
+              }
+              guestbookMap.set(g.id, nextG);
             }
           });
 
@@ -3415,26 +3512,39 @@
                   const docId = docSnap.id;
                   const visitorName = d.visitorName || 'ななしの訪問者';
                   const beaverName = d.beaverName || 'ビーバー';
-                  const action = d.action || 'visit';
                   const ts = Number(d.timestamp || Date.now());
-                  const wAmt = action === 'gift_wood'
+                  const prevEntry = guestbookMap.get(docId);
+                  const rawMessage = d.message || (prevEntry && prevEntry.message) || '';
+                  const resolvedDocMeta = this.resolveTreasureGiftMeta(
+                    d.treasureId || (prevEntry && prevEntry.treasureId) || 0,
+                    d.treasureName || (prevEntry && prevEntry.treasureName) || '',
+                    rawMessage,
+                    this.collectionCatalog || []
+                  );
+                  const tId = resolvedDocMeta.treasureId || null;
+                  const tName = resolvedDocMeta.treasureName || '';
+                  const rawAction = d.action || (prevEntry && prevEntry.action) || 'visit';
+                  const action = (rawAction === 'gift_treasure' || (rawAction === 'gift_wood' && tId))
+                    ? 'gift_treasure'
+                    : rawAction;
+                  const isAnyGift = action === 'gift_wood' || action === 'gift_treasure';
+                  const wAmt = isAnyGift && !tId
                     ? Math.max(1, Number(d.woodAmount) || 1)
                     : 0;
-                  const message = d.message || (
-                    action === 'gift_wood'
-                      ? `${visitorName}さんが流木を${wAmt}本おすそわけしてくれました！`
+                  const message = rawMessage || (
+                    isAnyGift
+                      ? (tId
+                          ? `${visitorName}さんがお宝「${tName || `お宝No.${tId}`}」をおすそわけしてくれました！`
+                          : `${visitorName}さんが流木を${wAmt}本おすそわけしてくれました！`)
                       : `${visitorName}さんが川辺に遊びに来てくれました！`
                   );
 
-                  const prevEntry = guestbookMap.get(docId);
-                  const tId = Number(d.treasureId || (prevEntry && prevEntry.treasureId) || 0) || null;
-                  const tName = String(d.treasureName || (prevEntry && prevEntry.treasureName) || '');
                   const finalWoodAmt = tId ? 0 : wAmt;
-                  const isClaimed = action === 'gift_wood'
+                  const isClaimed = isAnyGift
                     ? Boolean(claimedSet.has(docId) || (prevEntry && prevEntry.claimed) || d.woodClaimed || d.claimed)
                     : true;
 
-                  if (isClaimed && action === 'gift_wood') {
+                  if (isClaimed && isAnyGift) {
                     claimedSet.add(docId);
                   }
 
@@ -3457,10 +3567,13 @@
                     changed = true;
                   } else if (
                     prevEntry.claimed !== isClaimed ||
+                    prevEntry.action !== action ||
+                    Number(prevEntry.woodAmount || 0) !== Number(finalWoodAmt || 0) ||
                     (tId && Number(prevEntry.treasureId || 0) !== tId)
                   ) {
                     const updatedGbEntry = {
                       ...prevEntry,
+                      action,
                       woodAmount: finalWoodAmt,
                       claimed: isClaimed
                     };
@@ -3483,12 +3596,15 @@
             const vName = entry.visitorName || 'ななしの訪問者';
             const bName = entry.beaverName || 'ビーバー';
             const ts = Number(entry.timestamp || Date.now());
-            const isGift = entry.action === 'gift_wood';
-            const entryTreasureId = Number(entry.treasureId || 0) || 0;
-            const entryTreasureCat = entryTreasureId > 0
-              ? (this.collectionCatalog || []).find((c) => Number(c.id) === entryTreasureId)
-              : null;
-            const entryTreasureName = entry.treasureName || (entryTreasureCat ? entryTreasureCat.name : (entryTreasureId > 0 ? `お宝No.${entryTreasureId}` : ''));
+            const entryMeta = this.resolveTreasureGiftMeta(
+              entry.treasureId,
+              entry.treasureName,
+              entry.message,
+              this.collectionCatalog || []
+            );
+            const entryTreasureId = entryMeta.treasureId || 0;
+            const entryTreasureName = entryMeta.treasureName || (entryTreasureId > 0 ? `お宝No.${entryTreasureId}` : '');
+            const isGift = entry.action === 'gift_wood' || entry.action === 'gift_treasure' || entryTreasureId > 0;
             const wAmt = isGift ? (entryTreasureId > 0 ? 0 : Math.max(1, Number(entry.woodAmount) || 1)) : 0;
             const isClaimed = isGift ? Boolean(entry.claimed || claimedSet.has(entryId)) : true;
 
@@ -3606,20 +3722,21 @@
           }
 
           const matchedLog = this.state.activityLogs.find((l) => l && (l.giftId === giftId || l.id === `visit_gb_${giftId}`));
-          let tId = Number((entry && entry.treasureId) || (matchedLog && matchedLog.treasureId) || 0) || 0;
-          let tName = String((entry && entry.treasureName) || (matchedLog && matchedLog.treasureName) || '');
-          let grantedWood = tId > 0 ? 0 : (entry ? Math.max(1, Number(entry.woodAmount) || 1) : 1);
+          const localMeta = this.resolveTreasureGiftMeta(
+            (entry && entry.treasureId) || (matchedLog && matchedLog.treasureId) || 0,
+            (entry && entry.treasureName) || (matchedLog && matchedLog.treasureName) || '',
+            (entry && entry.message) || (matchedLog && matchedLog.text) || '',
+            this.collectionCatalog || []
+          );
+          let tId = localMeta.treasureId || 0;
+          let tName = localMeta.treasureName || '';
+          let isTreasureGift = Boolean(
+            tId > 0 ||
+            (entry && entry.action === 'gift_treasure') ||
+            (matchedLog && matchedLog.action === 'gift_treasure')
+          );
+          let grantedWood = (tId > 0 || isTreasureGift) ? 0 : (entry ? Math.max(1, Number(entry.woodAmount) || 1) : 1);
           const visitorName = (entry && entry.visitorName) || (matchedLog && matchedLog.visitorName) || 'ななしの訪問者';
-
-          claimedSet.add(giftId);
-          this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
-          if (entry) {
-            entry.claimed = true;
-            entry.woodAmount = grantedWood;
-          }
-          this.markGiftLogClaimed(giftId, visitorName, grantedWood, tId, tName);
-          this.renderGuestbook();
-          this.renderActivityLogs();
 
           const fb = this.storage.getFb();
           const uid = this.storage.uid || (this.state.user && this.state.user.uid);
@@ -3630,27 +3747,41 @@
                 const txRes = await fb.runTransaction(fb.db, async (tx) => {
                   const snap = await tx.get(docRef);
                   if (!snap.exists()) {
-                    return { granted: grantedWood, treasureId: tId, treasureName: tName, already: false };
+                    return { granted: grantedWood, treasureId: tId, treasureName: tName, isTreasure: isTreasureGift, already: false };
                   }
                   const fd = snap.data() || {};
                   if (fd.woodClaimed || fd.claimed) {
-                    return { granted: 0, treasureId: 0, treasureName: '', already: true };
+                    return { granted: 0, treasureId: 0, treasureName: '', isTreasure: false, already: true };
                   }
-                  const remoteTid = Number(fd.treasureId || tId || 0) || 0;
-                  const remoteTname = String(fd.treasureName || tName || '');
-                  const amt = remoteTid > 0 ? 0 : Math.max(1, Number(fd.woodAmount || grantedWood) || 1);
+                  const remoteMeta = this.resolveTreasureGiftMeta(
+                    fd.treasureId || tId || 0,
+                    fd.treasureName || tName || '',
+                    fd.message || (entry && entry.message) || '',
+                    this.collectionCatalog || []
+                  );
+                  const remoteTid = remoteMeta.treasureId || 0;
+                  const remoteTname = remoteMeta.treasureName || '';
+                  const remoteIsTreasure = Boolean(remoteTid > 0 || fd.action === 'gift_treasure' || isTreasureGift);
+                  const amt = remoteIsTreasure ? 0 : Math.max(1, Number(fd.woodAmount || grantedWood) || 1);
                   tx.set(docRef, { woodClaimed: true, claimed: true }, { merge: true });
-                  return { granted: amt, treasureId: remoteTid, treasureName: remoteTname, already: false };
+                  return { granted: amt, treasureId: remoteTid, treasureName: remoteTname, isTreasure: remoteIsTreasure, already: false };
                 });
                 if (txRes && txRes.already) {
+                  claimedSet.add(giftId);
+                  this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
+                  if (entry) entry.claimed = true;
+                  this.markGiftLogClaimed(giftId);
+                  this.renderGuestbook();
+                  this.renderActivityLogs();
                   await this.storage.saveGameData(this.state);
                   this.showToast('このお裾分けはすでに受け取り済みです');
                   return false;
                 }
                 if (txRes) {
-                  if (txRes.treasureId > 0) {
-                    tId = txRes.treasureId;
+                  if (txRes.treasureId > 0 || txRes.isTreasure) {
+                    tId = txRes.treasureId || tId;
                     tName = txRes.treasureName || tName;
+                    isTreasureGift = true;
                     grantedWood = 0;
                   } else if (txRes.granted > 0) {
                     grantedWood = txRes.granted;
@@ -3660,9 +3791,16 @@
                 const snap = await fb.getDoc(docRef);
                 if (snap && snap.exists()) {
                   const fd = snap.data() || {};
-                  if (fd.treasureId) {
-                    tId = Number(fd.treasureId) || tId;
-                    tName = String(fd.treasureName || tName);
+                  const remoteMeta = this.resolveTreasureGiftMeta(
+                    fd.treasureId || tId || 0,
+                    fd.treasureName || tName || '',
+                    fd.message || (entry && entry.message) || '',
+                    this.collectionCatalog || []
+                  );
+                  if (remoteMeta.treasureId > 0 || fd.action === 'gift_treasure') {
+                    tId = remoteMeta.treasureId || tId;
+                    tName = remoteMeta.treasureName || tName;
+                    isTreasureGift = true;
                     grantedWood = 0;
                   }
                 }
@@ -3672,6 +3810,17 @@
               console.warn('お裾分け受取のFirestore更新に失敗（ローカル受取済みは維持）:', err);
             }
           }
+
+          claimedSet.add(giftId);
+          this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
+          if (entry) {
+            entry.claimed = true;
+            entry.woodAmount = grantedWood;
+            if (isTreasureGift) entry.action = 'gift_treasure';
+          }
+          this.markGiftLogClaimed(giftId, visitorName, grantedWood, tId, tName);
+          this.renderGuestbook();
+          this.renderActivityLogs();
 
           if (tId > 0) {
             if (!this.state.dailyChest) {
@@ -3882,14 +4031,19 @@
                 oldGbSnap.forEach((docSnap) => {
                   const d = docSnap.data() || {};
                   const docId = docSnap.id;
-                  const action = d.action || 'visit';
-                  const mTid = Number(d.treasureId || 0) || null;
-                  const mTname = String(d.treasureName || '');
-                  const wAmt = action === 'gift_wood' ? (mTid ? 0 : Math.max(1, Number(d.woodAmount) || 1)) : 0;
-                  const isClaimed = action === 'gift_wood'
+                  const mMeta = this.resolveTreasureGiftMeta(d.treasureId, d.treasureName, d.message, this.collectionCatalog || []);
+                  const mTid = mMeta.treasureId || null;
+                  const mTname = mMeta.treasureName || '';
+                  const rawMigAction = d.action || 'visit';
+                  const action = (rawMigAction === 'gift_treasure' || (rawMigAction === 'gift_wood' && mTid))
+                    ? 'gift_treasure'
+                    : rawMigAction;
+                  const isAnyGift = action === 'gift_wood' || action === 'gift_treasure';
+                  const wAmt = isAnyGift ? (mTid ? 0 : Math.max(1, Number(d.woodAmount) || 1)) : 0;
+                  const isClaimed = isAnyGift
                     ? Boolean(d.woodClaimed || d.claimed || claimedSet.has(docId))
                     : true;
-                  if (isClaimed && action === 'gift_wood') claimedSet.add(docId);
+                  if (isClaimed && isAnyGift) claimedSet.add(docId);
                   const migratedGb = {
                     id: docId,
                     visitorName: d.visitorName || 'ななしの訪問者',
@@ -4834,9 +4988,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         const sendRes = await this.storage.sendVisitInteraction(
           this.visitingTarget.uid,
-          'gift_wood',
+          'gift_treasure',
           senderName,
-          1,
+          0,
           senderBeaverName,
           { id: Number(treasureId), name: treasureName }
         );
@@ -5977,7 +6131,12 @@ renderGuestbook() {
         const container = document.getElementById('content-guestbook');
         const badge = document.getElementById('ui-guestbook-badge');
         const claimedSet = new Set(Array.isArray(this.state && this.state.claimedGiftIds) ? this.state.claimedGiftIds : []);
-        const giftEntries = (this.state.guestbook || []).filter((g) => g && g.action === 'gift_wood');
+        const giftEntries = (this.state.guestbook || []).filter((g) => {
+          if (!g) return false;
+          if (g.action === 'gift_wood' || g.action === 'gift_treasure') return true;
+          const m = this.resolveTreasureGiftMeta(g.treasureId, g.treasureName, g.message, this.collectionCatalog || []);
+          return m.treasureId > 0;
+        });
         const unclaimedGiftCount = giftEntries.filter(
           (g) => !(g.claimed || claimedSet.has(g.id))
         ).length;
@@ -5990,9 +6149,9 @@ renderGuestbook() {
           const minsAgo = Math.max(1, Math.floor((Date.now() - entry.timestamp) / 60000));
           const timeLabel = minsAgo >= 60 ? `${Math.floor(minsAgo / 60)}時間前` : `${minsAgo}分前`;
           const isGift = true;
-          const entryTid = Number(entry.treasureId || 0) || 0;
-          const entryTcat = entryTid > 0 ? (this.collectionCatalog || []).find((c) => Number(c.id) === entryTid) : null;
-          const entryTname = entry.treasureName || (entryTcat ? entryTcat.name : (entryTid > 0 ? `お宝No.${entryTid}` : ''));
+          const entryMeta = this.resolveTreasureGiftMeta(entry.treasureId, entry.treasureName, entry.message, this.collectionCatalog || []);
+          const entryTid = entryMeta.treasureId || 0;
+          const entryTname = entryMeta.treasureName || (entryTid > 0 ? `お宝No.${entryTid}` : '');
           const iconId = entryTid > 0 ? '#ico-sparkle' : '#ico-gift';
           const isClaimed = Boolean(entry.claimed || claimedSet.has(entry.id));
           const woodAmt = entryTid > 0 ? 0 : Math.max(1, Number(entry.woodAmount) || 1);
