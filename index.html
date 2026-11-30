@@ -5084,7 +5084,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       startDamNap(durationFrames = 480) {
         const tod = this.getTimeOfDayInfo(this.state && this.state.gameClock ? this.state.gameClock.hour : 12);
         if (tod.period !== 'morning' && tod.period !== 'day') return false;
-        this.beaverAnim.targetXRatio = 0.76;
+        this.beaverAnim.targetXRatio = 0.78;
         this.beaverAnim.facing = this.beaverAnim.targetXRatio >= this.beaverAnim.xRatio ? 1 : -1;
         this.beaverAnim.frontLookTimer = 0;
         this.beaverAnim.action = 'sleep';
@@ -6450,24 +6450,33 @@ renderGuestbook() {
           this.beaverAnim.xRatio += dx * 0.018;
         }
 
+        // xRatio 移動の後
         let isOnDamTop = false;
-        if (this.beaverAnim.action === 'sleep' && Math.abs(this.beaverAnim.xRatio - 0.76) < 0.025) {
-          const activeDamLv = this.visitingTarget ? this.visitingTarget.damLevel : this.state.beaver.damLevel;
-          const cappedLv = Math.min(8, activeDamLv);
-          const damHeight = 32 + cappedLv * 8;
-          const logRows = 2 + Math.floor(cappedLv * 0.8);
-          const topLogOffset = -2 - (logRows - 1) * 10 - 14;
-          this.beaverAnim.targetYOffset = Math.min(-18, topLogOffset - damHeight * 0.12);
-          if (Math.abs(this.beaverAnim.targetYOffset - this.beaverAnim.yOffset) < 2.5) {
+        if (this.beaverAnim.action === 'sleep') {
+          const lv = this.visitingTarget ? this.visitingTarget.damLevel : this.state.beaver.damLevel;
+          const c = Math.min(8, Math.max(1, lv || 1));
+          const dh = 28 + c * 7;
+          const sc = this.getGrowthStage(lv).scale;
+          const baseH = this.height || 300;
+          const wy = baseH * 0.56;
+
+          if (Math.abs(this.beaverAnim.xRatio - 0.78) < 0.03) {
+            this.beaverAnim.targetYOffset = (wy + 6 - dh * 0.82 - 4 * sc) - (wy + 12);
+          } else {
+            this.beaverAnim.targetYOffset = 0;
+          }
+
+          this.beaverAnim.yOffset += (this.beaverAnim.targetYOffset - this.beaverAnim.yOffset) * 0.08;
+
+          if (
+            Math.abs(this.beaverAnim.xRatio - 0.78) < 0.03 &&
+            Math.abs(this.beaverAnim.targetYOffset - this.beaverAnim.yOffset) < 6
+          ) {
             isOnDamTop = true;
           }
-        } else if (this.beaverAnim.action !== 'sleep') {
+        } else {
           this.beaverAnim.targetYOffset = 0;
-        }
-
-        const dy = this.beaverAnim.targetYOffset - this.beaverAnim.yOffset;
-        if (Math.abs(dy) > 0.1) {
-          this.beaverAnim.yOffset += dy * 0.05;
+          this.beaverAnim.yOffset += (0 - this.beaverAnim.yOffset) * 0.12;
         }
 
         if (this.beaverAnim.action === 'sleep') {
