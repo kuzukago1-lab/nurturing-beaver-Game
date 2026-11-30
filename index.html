@@ -104,6 +104,59 @@
     .spin-slow-anim {
       animation: spinSlow 10s linear infinite;
     }
+
+    /* お宝カテゴリSVG＆レア度装飾（文字化け防止・軽量化） */
+    .treasure-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    @keyframes rarityPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.55)); }
+      50% { transform: scale(1.06); filter: drop-shadow(0 0 9px rgba(244, 63, 94, 0.75)); }
+    }
+    .rarity-badge-common {
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #6ee7b7;
+    }
+    .rarity-badge-rare {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fcd34d;
+    }
+    .rarity-badge-super {
+      background: #f3e8ff;
+      color: #6d28d9;
+      border: 1px solid #d8b4fe;
+    }
+    .rarity-badge-legend {
+      background: linear-gradient(90deg, #f59e0b, #ec4899, #8b5cf6);
+      color: #ffffff;
+      border: 1px solid #fde68a;
+      box-shadow: 0 2px 8px rgba(236, 72, 153, 0.35);
+    }
+    .treasure-frame-common {
+      background: linear-gradient(145deg, #ecfdf5, #d1fae5);
+      border: 2px solid #6ee7b7;
+    }
+    .treasure-frame-rare {
+      background: linear-gradient(145deg, #fffbeb, #fef08a);
+      border: 2px solid #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+    }
+    .treasure-frame-super {
+      background: linear-gradient(145deg, #faf5ff, #e9d5ff);
+      border: 2px solid #a855f7;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.35);
+    }
+    .treasure-frame-legend {
+      background: radial-gradient(circle at 30% 25%, #fef08a, #fde68a 45%, #fbcfe8 85%, #ddd6fe 100%);
+      border: 2.5px solid #ec4899;
+      box-shadow: 0 0 18px rgba(236, 72, 153, 0.45), inset 0 0 10px rgba(255, 255, 255, 0.85);
+      animation: rarityPulse 2.4s ease-in-out infinite;
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
@@ -475,7 +528,161 @@
     <symbol id="ico-sparkle" viewBox="0 0 32 32">
       <path d="M16 3L18.8 13.2L29 16L18.8 18.8L16 29L13.2 18.8L3 16L13.2 13.2L16 3Z" fill="#facc15" stroke="#eab308" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>
+
+    <!-- お宝カテゴリ別SVG（SVGスプライト内に正しく配置・文字化けゼロ） -->
+    <symbol id="ico-cat-fortune" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+      <path d="M18 6.5L21.1 13.4L28.5 14.3L23 19.4L24.5 26.8L18 23.1L11.5 26.8L13 19.4L7.5 14.3L14.9 13.4Z" fill="#fbbf24" stroke="#d97706" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="18" cy="16.5" r="2.2" fill="#fffbeb"/>
+    </symbol>
+
+    <symbol id="ico-cat-nature" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#dcfce7" stroke="#22c55e" stroke-width="2"/>
+      <path d="M10.5 23.5C10.5 14.5 17.5 9.5 26 9.5C26 18 21 25 12 25L10.5 23.5Z" fill="#4ade80" stroke="#15803d" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M10.5 25.5L22.5 13.5" stroke="#166534" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M15.5 20.5V16.5M18.5 17.5H22.2" stroke="#166534" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-cat-sweets" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#ffe4e6" stroke="#fb7185" stroke-width="2"/>
+      <path d="M10 19.5C10 14.5 13.5 11.5 18 11.5C22.5 11.5 26 14.5 26 19.5V23.5C26 24.8 24.8 26 23.5 26H12.5C11.2 26 10 24.8 10 23.5Z" fill="#fda4af" stroke="#e11d48" stroke-width="1.5"/>
+      <path d="M10.5 18.5C12.5 17 14.5 20 16.5 18.5C18.5 17 20.5 20 22.5 18.5C23.8 17.5 24.8 18.2 25.5 18.8" stroke="#fff1f2" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="9.5" r="3" fill="#f43f5e"/>
+    </symbol>
+
+    <symbol id="ico-cat-craft" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>
+      <!-- 木槌の柄 -->
+      <path d="M11 25L21 15" stroke="#78350f" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M11 25L21 15" stroke="#d97706" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- 木槌のヘッド -->
+      <rect x="17.5" y="9" width="11" height="6.2" rx="1.8" transform="rotate(45 23 12.1)" fill="#b45309" stroke="#451a03" stroke-width="1.4"/>
+      <path d="M19.5 10.5L25.5 16.5" stroke="#fde68a" stroke-width="1.2" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="ico-cat-legend" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#ede9fe" stroke="#9333ea" stroke-width="2"/>
+      <path d="M8.5 23.5L10.5 12.5L15.5 17.5L18 10.5L20.5 17.5L25.5 12.5L27.5 23.5Z" fill="#facc15" stroke="#b45309" stroke-width="1.6" stroke-linejoin="round"/>
+      <rect x="9.5" y="23.5" width="17" height="3.2" rx="1.6" fill="#f43f5e" stroke="#9d174d" stroke-width="1.1"/>
+      <circle cx="18" cy="19.5" r="1.6" fill="#ec4899"/>
+    </symbol>
+
+    <symbol id="ico-cat-unknown" viewBox="0 0 36 36">
+      <circle cx="18" cy="18" r="14" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+      <path d="M14.5 13.8C14.5 11.7 16.2 10.5 18.2 10.5C20.2 10.5 21.8 11.7 21.8 13.6C21.8 15.3 20.5 16.2 19.1 17C18.2 17.5 18 18.1 18 19.2" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <circle cx="18" cy="23.5" r="1.5" fill="#94a3b8"/>
+    </symbol>
+
+    <!-- 個別バッジ用ベクターモチーフ（文字化けしない純SVG） -->
+    <symbol id="ico-motif-clover" viewBox="0 0 24 24">
+      <circle cx="9.2" cy="9.2" r="3.6" fill="#22c55e" stroke="#15803d" stroke-width="1.1"/>
+      <circle cx="14.8" cy="9.2" r="3.6" fill="#4ade80" stroke="#15803d" stroke-width="1.1"/>
+      <circle cx="9.2" cy="14.8" r="3.6" fill="#4ade80" stroke="#15803d" stroke-width="1.1"/>
+      <circle cx="14.8" cy="14.8" r="3.6" fill="#22c55e" stroke="#15803d" stroke-width="1.1"/>
+      <path d="M12 15.5C12 18.5 10.5 20.5 8.5 21.5" stroke="#15803d" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="ico-motif-gem" viewBox="0 0 24 24">
+      <polygon points="7,4 17,4 21,9.5 12,20.5 3,9.5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+      <polyline points="3,9.5 21,9.5" stroke="#e0f2fe" stroke-width="1.2"/>
+      <polyline points="7,4 12,9.5 17,4" stroke="#e0f2fe" stroke-width="1.1" fill="none"/>
+      <line x1="12" y1="9.5" x2="12" y2="20.5" stroke="#bae6fd" stroke-width="1.1"/>
+    </symbol>
+    <symbol id="ico-motif-bell" viewBox="0 0 24 24">
+      <path d="M12 4C8.5 4 6.5 6.8 6.5 10.5V14.5L4.5 16.5H19.5L17.5 14.5V10.5C17.5 6.8 15.5 4 12 4Z" fill="#fbbf24" stroke="#b45309" stroke-width="1.3" stroke-linejoin="round"/>
+      <circle cx="12" cy="18.5" r="2" fill="#d97706"/>
+      <circle cx="12" cy="3" r="1.3" fill="#b45309"/>
+    </symbol>
+    <symbol id="ico-motif-ribbon" viewBox="0 0 24 24">
+      <path d="M12 12L5 7.5V16.5L12 12ZM12 12L19 7.5V16.5L12 12Z" fill="#fb7185" stroke="#be123c" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M10.5 13L7.5 20M13.5 13L16.5 20" stroke="#e11d48" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="2.3" fill="#ffe4e6" stroke="#be123c" stroke-width="1.2"/>
+    </symbol>
+    <symbol id="ico-motif-shell" viewBox="0 0 24 24">
+      <path d="M4 15C4 9 7.5 5 12 5C16.5 5 20 9 20 15C17 18 14.5 19.5 12 19.5C9.5 19.5 7 18 4 15Z" fill="#fde68a" stroke="#b45309" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M12 19.5V6M12 19.5L7.5 7.5M12 19.5L16.5 7.5" stroke="#d97706" stroke-width="1.1"/>
+    </symbol>
+    <symbol id="ico-motif-flower" viewBox="0 0 24 24">
+      <circle cx="12" cy="7" r="3.2" fill="#f472b6"/>
+      <circle cx="16.8" cy="10.5" r="3.2" fill="#f472b6"/>
+      <circle cx="15" cy="16" r="3.2" fill="#f472b6"/>
+      <circle cx="9" cy="16" r="3.2" fill="#f472b6"/>
+      <circle cx="7.2" cy="10.5" r="3.2" fill="#f472b6"/>
+      <circle cx="12" cy="12" r="3.2" fill="#facc15" stroke="#ca8a04" stroke-width="1"/>
+    </symbol>
+    <symbol id="ico-motif-mushroom" viewBox="0 0 24 24">
+      <path d="M4.5 13C4.5 7.8 8 4.5 12 4.5C16 4.5 19.5 7.8 19.5 13H4.5Z" fill="#38bdf8" stroke="#0369a1" stroke-width="1.3" stroke-linejoin="round"/>
+      <rect x="9.5" y="13" width="5" height="6.5" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="1.2"/>
+      <circle cx="9.5" cy="9" r="1.3" fill="#e0f2fe"/>
+      <circle cx="14.5" cy="9.5" r="1.2" fill="#e0f2fe"/>
+    </symbol>
+    <symbol id="ico-motif-drop" viewBox="0 0 24 24">
+      <path d="M12 3.5C12 3.5 6 10.5 6 15C6 18.3 8.7 21 12 21C15.3 21 18 18.3 18 15C18 10.5 12 3.5 12 3.5Z" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.3" stroke-linejoin="round"/>
+      <ellipse cx="9.8" cy="14.2" rx="1.2" ry="2.4" transform="rotate(-20 9.8 14.2)" fill="#dbeafe"/>
+    </symbol>
+    <symbol id="ico-motif-apple" viewBox="0 0 24 24">
+      <path d="M12 7.5C9.2 6.2 5.5 7.8 5.5 13C5.5 17.8 8.8 21 11.2 21C11.7 21 12 20.7 12 20.7C12 20.7 12.3 21 12.8 21C15.2 21 18.5 17.8 18.5 13C18.5 7.8 14.8 6.2 12 7.5Z" fill="#ef4444" stroke="#b91c1c" stroke-width="1.2"/>
+      <path d="M12 7.2V4.2" stroke="#78350f" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M12.3 6C14 4.5 16.8 4.8 17.2 6.6C15.7 7.8 13.5 7.5 12.3 6Z" fill="#22c55e"/>
+    </symbol>
+    <symbol id="ico-motif-cookie" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8" fill="#d97706" stroke="#78350f" stroke-width="1.3"/>
+      <circle cx="9.5" cy="9.5" r="1.2" fill="#451a03"/>
+      <circle cx="14.5" cy="10" r="1.1" fill="#451a03"/>
+      <circle cx="11" cy="14.5" r="1.3" fill="#451a03"/>
+      <circle cx="15" cy="14" r="1" fill="#451a03"/>
+    </symbol>
+    <symbol id="ico-motif-honey" viewBox="0 0 24 24">
+      <rect x="6.5" y="7.5" width="11" height="12.5" rx="4" fill="#fbbf24" stroke="#b45309" stroke-width="1.3"/>
+      <rect x="7.5" y="5" width="9" height="3" rx="1.2" fill="#fef3c7" stroke="#92400e" stroke-width="1.2"/>
+      <path d="M7 12C9 13.5 11 11 13 12.5C14.8 13.8 16 12 17 12" stroke="#fffbeb" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <symbol id="ico-motif-cake" viewBox="0 0 24 24">
+      <rect x="5" y="11" width="14" height="8.5" rx="2" fill="#fda4af" stroke="#be123c" stroke-width="1.3"/>
+      <path d="M5 14.5H19" stroke="#fff1f2" stroke-width="2"/>
+      <circle cx="12" cy="8.5" r="2.4" fill="#ef4444" stroke="#991b1b" stroke-width="1"/>
+      <path d="M12 6.2L13.5 4.2" stroke="#15803d" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ico-motif-log" viewBox="0 0 24 24">
+      <g transform="rotate(-22 12 12)">
+        <rect x="3" y="8" width="17" height="8" rx="3.5" fill="#92400e" stroke="#451a03" stroke-width="1.2"/>
+        <ellipse cx="18.5" cy="12" rx="2.6" ry="3.8" fill="#fde68a" stroke="#78350f" stroke-width="1.1"/>
+        <circle cx="18.5" cy="12" r="1" fill="#d97706"/>
+      </g>
+    </symbol>
+    <symbol id="ico-motif-axe" viewBox="0 0 24 24">
+      <path d="M6 19L17 8" stroke="#78350f" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M13 6.5L19.5 13L17 15.5L14.5 13L12 15.5L9.5 13L12 10.5L10.5 9Z" fill="#94a3b8" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ico-motif-compass" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+      <polygon points="12,6.5 14.2,12 12,17.5 9.8,12" fill="#ef4444" stroke="#7f1d1d" stroke-width="0.9"/>
+      <circle cx="12" cy="12" r="1.4" fill="#fffbeb"/>
+    </symbol>
+    <symbol id="ico-motif-scroll" viewBox="0 0 24 24">
+      <rect x="6" y="5.5" width="12" height="13" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="1.3"/>
+      <line x1="8.5" y1="9" x2="15.5" y2="9" stroke="#b45309" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="8.5" y1="12" x2="15.5" y2="12" stroke="#b45309" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="8.5" y1="15" x2="13" y2="15" stroke="#b45309" stroke-width="1.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ico-motif-key" viewBox="0 0 24 24">
+      <circle cx="8" cy="12" r="3.6" fill="none" stroke="#eab308" stroke-width="2.2"/>
+      <path d="M11.6 12H20M17 12V15.5M19.5 12V14.8" stroke="#eab308" stroke-width="2.2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ico-motif-shield" viewBox="0 0 24 24">
+      <path d="M12 3.8L18.5 6.5V12C18.5 16.2 15.6 19.2 12 20.6C8.4 19.2 5.5 16.2 5.5 12V6.5L12 3.8Z" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M12 6.8V17.5" stroke="#dbeafe" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ico-motif-moon" viewBox="0 0 24 24">
+      <path d="M15.5 4.5C11.2 5.2 8 8.9 8 13.4C8 17.8 11.4 21 15.8 21C17.3 21 18.7 20.5 19.8 19.8C15.5 19.5 12.2 16 12.2 11.7C12.2 8.7 13.5 6.1 15.5 4.5Z" fill="#fde047" stroke="#ca8a04" stroke-width="1.3" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ico-motif-trophy" viewBox="0 0 24 24">
+      <path d="M7.5 5H16.5V10.5C16.5 13 14.5 15 12 15C9.5 15 7.5 13 7.5 10.5V5Z" fill="#facc15" stroke="#b45309" stroke-width="1.3"/>
+      <path d="M7.5 6.8H5C5 9.5 6.2 11 7.5 11M16.5 6.8H19C19 9.5 17.8 11 16.5 11" stroke="#d97706" stroke-width="1.4" fill="none"/>
+      <line x1="12" y1="15" x2="12" y2="18.5" stroke="#b45309" stroke-width="2"/>
+      <rect x="8" y="18.5" width="8" height="2.2" rx="1" fill="#92400e"/>
+    </symbol>
   </svg>
+
 
   <!-- スマホ自動調整＆拡大縮小シェル -->
   <div id="app-zoom-shell">
@@ -852,11 +1059,11 @@
               <button type="button" data-col-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition">すべて (100)</button>
               <button type="button" data-col-filter="owned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">所持済み</button>
               <button type="button" data-col-filter="unowned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">未発見</button>
-              <button type="button" data-col-filter="fortune" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🍀 開運</button>
-              <button type="button" data-col-filter="nature" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🌿 自然</button>
-              <button type="button" data-col-filter="sweets" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🍎 おやつ</button>
-              <button type="button" data-col-filter="craft" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">🪵 匠の道具</button>
-              <button type="button" data-col-filter="legend" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">👑 伝説</button>
+              <button type="button" data-col-filter="fortune" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-fortune"/></svg><span>開運</span></button>
+              <button type="button" data-col-filter="nature" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-nature"/></svg><span>自然</span></button>
+              <button type="button" data-col-filter="sweets" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-sweets"/></svg><span>おやつ</span></button>
+              <button type="button" data-col-filter="craft" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-craft"/></svg><span>匠の道具</span></button>
+              <button type="button" data-col-filter="legend" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-legend"/></svg><span>伝説</span></button>
             </div>
           </div>
 
@@ -971,292 +1178,6 @@
       </div>
     </div>
   </div>
-
-  
-  <!-- マスター認証（別窓パスワード入力画面） -->
-  <div id="master-auth-modal-overlay" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
-    <div class="bg-slate-900 text-slate-100 rounded-3xl max-w-sm w-full p-5 shadow-2xl border-2 border-amber-400/70 space-y-3">
-      <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-extrabold tracking-wider">MASTER GATE</span>
-          <h3 class="text-sm sm:text-base font-extrabold text-amber-300">特別マスター認証</h3>
-        </div>
-        <button type="button" id="btn-close-master-auth" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-extrabold text-xs flex items-center justify-center">✕</button>
-      </div>
-      <p class="text-xs text-slate-300 leading-relaxed">
-        管理者専用パスフレーズを入力してください。
-      </p>
-      <input id="input-master-passphrase" type="password" autocomplete="off" placeholder="マスターパスワードを入力..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border-2 border-slate-600 focus:border-amber-400 focus:outline-none text-sm font-extrabold text-amber-200">
-      <div class="flex justify-end gap-2 pt-1">
-        <button type="button" id="btn-cancel-master-auth" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">閉じる</button>
-        <button type="button" id="btn-submit-master-auth" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow">認証する</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- マスターコンソール（テスト用パラメータ・アカウント一覧・個別編集・個別/全員アイテム配布） -->
-  <div id="master-console-overlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[75] flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-slate-900 text-slate-100 rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border-2 border-amber-400/80 overflow-hidden">
-      <!-- ヘッダー -->
-      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 px-4 sm:px-6 py-3.5 border-b border-amber-400/40 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold tracking-wide">MASTER CONSOLE</span>
-          <h3 class="text-sm sm:text-lg font-extrabold text-amber-200">もくもく川辺 管理者マスターコンソール</h3>
-        </div>
-        <button type="button" id="btn-close-master-console" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow transition">
-          コンソールを閉じる
-        </button>
-      </div>
-
-      <!-- タブ切替 -->
-      <div class="bg-slate-800/90 px-4 py-2 border-b border-slate-700 flex items-center gap-2 flex-wrap shrink-0">
-        <button type="button" data-mc-tab="self" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 shadow transition">
-          1. 自分のテストパラメータ
-        </button>
-        <button type="button" data-mc-tab="accounts" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-700 text-slate-200 hover:bg-slate-600 transition">
-          2. 登録アカウント一覧・個別編集＆配布
-        </button>
-        <button type="button" data-mc-tab="broadcast" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-700 text-slate-200 hover:bg-slate-600 transition">
-          3. 全員へアイテム一斉プレゼント
-        </button>
-      </div>
-
-      <!-- コンテンツ本体 -->
-      <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs">
-        <!-- タブ1: 自分のテストパラメータ設定 -->
-        <div id="mc-panel-self" class="space-y-4">
-          <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <h4 class="text-sm font-extrabold text-amber-300">現在ログイン中アカウントのパラメータ即時変更</h4>
-              <span id="mc-self-id-badge" class="px-2.5 py-0.5 rounded-lg bg-slate-950 text-amber-300 border border-amber-400/40 font-extrabold">ID: BV-000000</span>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">流木（本）</label>
-                <input id="mc-self-wood" type="number" min="0" max="999999" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-amber-200 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">ツヤツヤのどんぐり</label>
-                <input id="mc-self-coins" type="number" min="0" max="999999" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-yellow-300 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">ダムLv（1〜99）</label>
-                <input id="mc-self-dam-lv" type="number" min="1" max="99" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-emerald-300 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">ダム建築pt</label>
-                <input id="mc-self-dam-prog" type="number" min="0" max="999999" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-emerald-200 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">まんぷく度（0〜100）</label>
-                <input id="mc-self-fullness" type="number" min="0" max="100" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-orange-300 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">ごきげん（0〜100）</label>
-                <input id="mc-self-mood" type="number" min="0" max="100" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-pink-300 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">お世話回数（現在値）</label>
-                <input id="mc-self-stamina" type="number" min="0" max="999" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-sky-300 font-extrabold">
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-300 mb-1">ゲーム内時刻（0〜23時）</label>
-                <input id="mc-self-hour" type="number" min="0" max="23" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-indigo-300 font-extrabold">
-              </div>
-            </div>
-
-            <!-- クイックテストプリセット -->
-            <div class="pt-2 border-t border-slate-700 flex flex-wrap items-center gap-2">
-              <span class="text-[11px] font-bold text-slate-400">クイックテスト:</span>
-              <button type="button" id="mc-preset-max" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold transition">
-                全リソースMAX（流木999 / どんぐり9999 / 満腹100 / ごきげん100 / 回数MAX）
-              </button>
-              <button type="button" id="mc-preset-hungry" class="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-extrabold transition">
-                空腹テスト（まんぷく10・ごきげん20）
-              </button>
-              <button type="button" id="mc-preset-fireworks" class="px-3 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-extrabold transition">
-                花火演出テスト
-              </button>
-              <button type="button" id="mc-preset-nap" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold transition">
-                ダム昼寝テスト
-              </button>
-              <button type="button" id="mc-preset-daily-chest" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition">
-                🎁 今日の宝箱を再出現テスト
-              </button>
-            </div>
-
-            <div class="flex justify-end pt-2">
-              <button type="button" id="mc-btn-save-self" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-extrabold shadow-lg transition">
-                自分のパラメータを反映＆保存
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- タブ2: 登録アカウント一覧・個別編集＆個別アイテムプレゼント -->
-        <div id="mc-panel-accounts" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
-            <div class="flex items-center gap-2 flex-1 min-w-[200px]">
-              <input id="mc-account-search" type="text" placeholder="ID（BV-123456）・飼い主名・ビーバー名で絞り込み..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-slate-100 font-bold">
-            </div>
-            <button type="button" id="mc-btn-refresh-accounts" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold shrink-0 transition">
-              一覧を再読込
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <!-- 左側：アカウント一覧 -->
-            <div class="lg:col-span-6 bg-slate-800/70 border border-slate-700 rounded-2xl p-3 space-y-2 max-h-[52vh] overflow-y-auto">
-              <div class="flex items-center justify-between text-[11px] font-bold text-slate-400 px-1">
-                <span>登録アカウント一覧（クリックで選択）</span>
-                <span id="mc-account-count-label">0件</span>
-              </div>
-              <div id="mc-accounts-list" class="space-y-2">
-                <p class="text-slate-400 p-2">「一覧を再読込」またはタブを開くと取得します...</p>
-              </div>
-            </div>
-
-            <!-- 右側：選択アカウントの編集＆個別アイテムプレゼント -->
-            <div class="lg:col-span-6 bg-slate-800/90 border border-amber-400/40 rounded-2xl p-3.5 space-y-3">
-              <div id="mc-edit-empty-msg" class="text-slate-400 py-8 text-center font-bold">
-                左の一覧からアカウントを選択すると、状況編集・パスワード確認・個別アイテムプレゼントが行えます。
-              </div>
-
-              <div id="mc-edit-form-wrap" class="hidden space-y-3">
-                <div class="flex items-center justify-between border-b border-slate-700 pb-2">
-                  <div>
-                    <span id="mc-edit-account-id" class="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-extrabold">BV-000000</span>
-                    <span id="mc-edit-uid" class="text-[10px] text-slate-400 ml-1.5 font-mono"></span>
-                  </div>
-                  <span id="mc-edit-pass-display" class="text-[11px] font-extrabold text-sky-300">PW: --------</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">飼い主名</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-owner" type="text" maxlength="12" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
-                      <button type="button" data-mc-save-field="owner" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ビーバー名</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-beaver" type="text" maxlength="12" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-white font-bold">
-                      <button type="button" data-mc-save-field="beaver" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">所持流木（本）</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-wood" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-amber-300 font-extrabold">
-                      <button type="button" data-mc-save-field="wood" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ツヤツヤのどんぐり</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-coins" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-yellow-300 font-extrabold">
-                      <button type="button" data-mc-save-field="coins" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ダムLv</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-dam-lv" type="number" min="1" max="99" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-300 font-extrabold">
-                      <button type="button" data-mc-save-field="damLv" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ダム建築pt</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-dam-prog" type="number" min="0" max="999999" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-emerald-200 font-extrabold">
-                      <button type="button" data-mc-save-field="damProg" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">まんぷく度（0〜100）</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-fullness" type="number" min="0" max="100" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-orange-300 font-extrabold">
-                      <button type="button" data-mc-save-field="fullness" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                  <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-2">
-                    <label class="block text-[10px] font-bold text-slate-300 mb-1">ごきげん（0〜100）</label>
-                    <div class="flex items-center gap-1.5">
-                      <input id="mc-edit-mood" type="number" min="0" max="100" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-600 text-pink-300 font-extrabold">
-                      <button type="button" data-mc-save-field="mood" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold shrink-0 transition">保存</button>
-                    </div>
-                  </div>
-                </div>
-
-                <button type="button" id="mc-btn-save-target-account" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold shadow transition">
-                  全項目の変更を一括で保存
-                </button>
-
-                <!-- 個別アイテムプレゼント枠（流木・どんぐり個別ボタン） -->
-                <div class="pt-2.5 border-t border-slate-700 space-y-2.5 bg-slate-950/60 p-3 rounded-xl">
-                  <div class="text-xs font-extrabold text-amber-300">🎁 このアカウントへ個別アイテムプレゼント（流木・どんぐり別送）</div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div class="bg-slate-900/90 border border-amber-500/35 rounded-xl p-2.5 space-y-2">
-                      <label class="block text-[11px] font-extrabold text-amber-200">プレゼント流木（本）</label>
-                      <input id="mc-gift-single-wood" type="number" min="1" max="9999" value="10" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-200 font-extrabold">
-                      <button type="button" id="mc-btn-send-single-wood" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold shadow transition">
-                        流木ボタン：流木を贈る
-                      </button>
-                    </div>
-                    <div class="bg-slate-900/90 border border-yellow-500/35 rounded-xl p-2.5 space-y-2">
-                      <label class="block text-[11px] font-extrabold text-yellow-200">プレゼントどんぐり（個）</label>
-                      <input id="mc-gift-single-coins" type="number" min="1" max="99999" value="50" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-yellow-500/40 text-yellow-200 font-extrabold">
-                      <button type="button" id="mc-btn-send-single-coins" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 hover:from-yellow-300 hover:to-amber-300 text-slate-950 font-extrabold shadow transition">
-                        どんぐりボタン：どんぐりを贈る
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-[10px] font-bold text-slate-300 mb-0.5">メッセージ（通知・ログ表示）</label>
-                    <input id="mc-gift-single-msg" type="text" maxlength="60" value="運営からの特別プレゼントが届きました！" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-600 text-slate-100 font-bold">
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- タブ3: 全員へアイテム一斉プレゼント -->
-        <div id="mc-panel-broadcast" class="hidden space-y-4">
-          <div class="bg-slate-800/90 border-2 border-amber-400/50 rounded-2xl p-4 sm:p-5 space-y-3 max-w-xl mx-auto">
-            <h4 class="text-sm sm:text-base font-extrabold text-amber-300">🎁 登録済みの全アカウントへアイテム一斉プレゼント</h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
-              Firestoreに登録されているすべてのプレイヤー（自分を含む）に、流木やツヤツヤのどんぐりを一斉配布します。流木は受取通知（ゲストブック＆活動ログ）としても届き、どんぐりは直接加算＋活動ログに通知されます。
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="bg-slate-900/80 border border-amber-400/35 rounded-xl p-3 space-y-2">
-                <label class="block text-[11px] font-extrabold text-amber-200">全員へ贈る流木（本）</label>
-                <input id="mc-gift-all-wood" type="number" min="1" max="9999" value="5" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-amber-400/50 text-amber-200 font-extrabold">
-                <button type="button" id="mc-btn-send-all-wood" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-extrabold shadow-lg transition">
-                  流木ボタン：全員に流木を一斉配布
-                </button>
-              </div>
-              <div class="bg-slate-900/80 border border-yellow-400/35 rounded-xl p-3 space-y-2">
-                <label class="block text-[11px] font-extrabold text-yellow-200">全員へ贈るどんぐり（個）</label>
-                <input id="mc-gift-all-coins" type="number" min="1" max="99999" value="30" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-yellow-400/50 text-yellow-200 font-extrabold">
-                <button type="button" id="mc-btn-send-all-coins" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-400 hover:from-yellow-300 hover:to-amber-300 text-slate-950 text-xs font-extrabold shadow-lg transition">
-                  どんぐりボタン：全員にどんぐりを一斉配布
-                </button>
-              </div>
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-300 mb-1">一斉配布メッセージ</label>
-              <input id="mc-gift-all-msg" type="text" maxlength="60" value="運営から全プレイヤーへ感謝のプレゼントです！" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-600 text-slate-100 font-bold">
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- 毎日1回お宝チェスト（おみくじコレクション）開封結果モーダル -->
   <div id="chest-result-modal-overlay" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
     <div class="relative bg-gradient-to-b from-amber-50 via-white to-yellow-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border-4 border-amber-400 text-center space-y-3 overflow-hidden">
@@ -1270,9 +1191,10 @@
       </div>
 
       <div class="relative mx-auto w-28 h-28 flex items-center justify-center">
-        <div class="spin-slow-anim absolute inset-0 rounded-full bg-gradient-to-tr from-yellow-300/60 via-amber-200/30 to-pink-300/60 border-2 border-dashed border-amber-400"></div>
-        <div id="chest-result-emoji" class="relative text-5xl sm:text-6xl drop-shadow-md select-none">
-          🍀
+        <div class="spin-slow-anim absolute inset-0 rounded-full bg-gradient-to-tr from-yellow-300/70 via-amber-200/40 to-pink-300/70 border-2 border-dashed border-amber-400"></div>
+        <div id="chest-result-emoji" class="treasure-frame-rare relative w-24 h-24 rounded-3xl p-2.5 flex flex-col items-center justify-center shadow-md select-none">
+          <svg class="w-12 h-12 treasure-svg" aria-hidden="true"><use href="#ico-cat-fortune"/></svg>
+          <span class="mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-extrabold bg-white/90 text-amber-950 border border-amber-300/70">開運</span>
         </div>
       </div>
 
@@ -2620,165 +2542,6 @@
       }
 
 
-      async fetchAllAccountsForMaster(currentLocalState = null) {
-        const rawList = [];
-        const seenUids = new Set();
-        const fb = this.getFb();
-        if (fb && this.onlineConnected) {
-          try {
-            const snap = await fb.getDocs(fb.collection(fb.db, 'players'));
-            snap.forEach((docSnap) => {
-              const raw = docSnap.data() || {};
-              const norm = this.normalizeLoadedData(raw);
-              norm.user.uid = docSnap.id;
-              seenUids.add(docSnap.id);
-              rawList.push({
-                uid: docSnap.id,
-                isLocalOnly: false,
-                data: norm
-              });
-            });
-          } catch (err) {
-            console.warn('マスターコンソール用アカウント一覧の取得に失敗:', err);
-          }
-        }
-        if (currentLocalState && currentLocalState.user) {
-          const localUid = this.uid || currentLocalState.user.uid || 'local_player_001';
-          if (!seenUids.has(localUid)) {
-            const normLocal = this.normalizeLoadedData(currentLocalState);
-            normLocal.user.uid = localUid;
-            rawList.unshift({
-              uid: localUid,
-              isLocalOnly: true,
-              data: normLocal
-            });
-          }
-        }
-
-        // 同じアカウントIDの残骸がある場合は最新の1件だけを残す
-        const dedupByAcc = new Map();
-        rawList.forEach((item) => {
-          const accId = String((item.data.user && item.data.user.accountId) || '').trim().toUpperCase();
-          if (!accId) {
-            dedupByAcc.set(item.uid, item);
-            return;
-          }
-          const prev = dedupByAcc.get(accId);
-          const curTs = Number((item.data.user && item.data.user.lastUpdatedAt) || 0);
-          const prevTs = prev ? Number((prev.data.user && prev.data.user.lastUpdatedAt) || 0) : -1;
-          if (!prev || curTs >= prevTs) {
-            dedupByAcc.set(accId, item);
-          }
-        });
-
-        const list = Array.from(dedupByAcc.values());
-        list.sort((a, b) => {
-          const idA = (a.data.user && a.data.user.accountId) || '';
-          const idB = (b.data.user && b.data.user.accountId) || '';
-          return idA.localeCompare(idB);
-        });
-        return list;
-      }
-
-      async adminUpdateAccountData(targetUid, updatedData) {
-        const norm = this.normalizeLoadedData(updatedData);
-        norm.user.uid = targetUid;
-        norm.user.lastUpdatedAt = Date.now();
-
-        const fb = this.getFb();
-        if (fb && this.onlineConnected && targetUid && !String(targetUid).startsWith('local_')) {
-          const payload = {
-            ...norm,
-            publicProfile: {
-              uid: targetUid,
-              accountId: norm.user.accountId,
-              ownerName: norm.user.ownerName,
-              beaverName: norm.beaver.name,
-              damLevel: norm.beaver.damLevel,
-              damProgress: norm.beaver.damProgress,
-              hunger: norm.beaver.hunger,
-              mood: norm.beaver.mood,
-              wood: norm.user.wood,
-              color: norm.beaver.color,
-              bodyStyle: norm.beaver.bodyStyle,
-              registered: Boolean(norm.registered),
-              updatedAt: Date.now()
-            },
-            serverUpdatedAt: fb.serverTimestamp()
-          };
-          await fb.setDoc(fb.doc(fb.db, 'players', targetUid), payload, { merge: true });
-        }
-        return norm;
-      }
-
-      async adminSendGiftToAccount(targetUid, targetData, woodAmount, coinAmount, customMessage) {
-        const wAmt = Math.max(0, Math.floor(Number(woodAmount) || 0));
-        const cAmt = wAmt > 0 ? 0 : Math.max(0, Math.floor(Number(coinAmount) || 0));
-        if (wAmt === 0 && cAmt === 0) return { ok: false };
-
-        const now = Date.now();
-        const msgText = (customMessage || '運営からの特別プレゼントが届きました！').trim();
-        const norm = this.normalizeLoadedData(targetData);
-        norm.user.uid = targetUid;
-
-        if (!Array.isArray(norm.activityLogs)) norm.activityLogs = [];
-        if (!Array.isArray(norm.guestbook)) norm.guestbook = [];
-
-        const fb = this.getFb();
-        const isRemotePlayer = Boolean(fb && this.onlineConnected && targetUid && !String(targetUid).startsWith('local_'));
-
-        if (wAmt > 0) {
-          const giftMessage = `${msgText}（流木+${wAmt}本）`;
-          let giftDocId = `local_admin_gb_${now}_${Math.random().toString(36).slice(2, 6)}`;
-          if (isRemotePlayer) {
-            const gbRef = await fb.addDoc(fb.collection(fb.db, 'players', targetUid, 'guestbook'), {
-              visitorUid: 'master_admin',
-              visitorName: '運営マスター',
-              beaverName: 'さぼ天使',
-              action: 'gift_wood',
-              woodAmount: wAmt,
-              woodClaimed: false,
-              claimed: false,
-              message: giftMessage,
-              timestamp: now,
-              createdAt: fb.serverTimestamp()
-            });
-            giftDocId = gbRef.id;
-          }
-          norm.guestbook.unshift({
-            id: giftDocId,
-            visitorName: '運営マスター',
-            beaverName: 'さぼ天使',
-            action: 'gift_wood',
-            woodAmount: wAmt,
-            claimed: false,
-            message: giftMessage,
-            timestamp: now
-          });
-          if (norm.guestbook.length > 50) norm.guestbook.length = 50;
-
-          norm.activityLogs.unshift({
-            id: `admin_gift_wood_${now}_${Math.random().toString(36).slice(2, 6)}`,
-            icon: '#ico-gift',
-            text: `【運営プレゼント】${msgText}（流木+${wAmt}本）`,
-            timestamp: now
-          });
-        } else if (cAmt > 0) {
-          norm.user.coins = Number(norm.user.coins || 0) + cAmt;
-          norm.activityLogs.unshift({
-            id: `admin_gift_coin_${now}_${Math.random().toString(36).slice(2, 6)}`,
-            icon: '#ico-gift',
-            text: `【運営プレゼント】${msgText}（ツヤツヤのどんぐり+${cAmt}個）`,
-            timestamp: now
-          });
-        }
-
-        if (norm.activityLogs.length > 60) norm.activityLogs.length = 60;
-
-        const savedNorm = await this.adminUpdateAccountData(targetUid, norm);
-        return { ok: true, updatedData: savedNorm };
-      }
-
       async sendVisitInteraction(neighborUid, actionType, senderName, woodAmount = 0, senderBeaverName = 'ビーバー') {
         const fb = this.getFb();
         const safeWood = actionType === 'gift_wood' ? Math.max(1, Number(woodAmount) || 1) : 0;
@@ -3058,6 +2821,85 @@
         });
       }
 
+      getCategoryIconHref(category, isOwned = true) {
+        if (!isOwned) return '#ico-cat-unknown';
+        const map = {
+          fortune: '#ico-cat-fortune',
+          nature: '#ico-cat-nature',
+          sweets: '#ico-cat-sweets',
+          craft: '#ico-cat-craft',
+          legend: '#ico-cat-legend'
+        };
+        return map[category] || '#ico-cat-fortune';
+      }
+
+      getRarityStyleMeta(rarity) {
+        const table = {
+          legend: {
+            stars: '★★★★★',
+            label: '★★★★★ 伝説',
+            frameClass: 'treasure-frame-legend',
+            badgeClass: 'rarity-badge-legend'
+          },
+          super: {
+            stars: '★★★★',
+            label: '★★★★ 超レア',
+            frameClass: 'treasure-frame-super',
+            badgeClass: 'rarity-badge-super'
+          },
+          rare: {
+            stars: '★★★',
+            label: '★★★ レア',
+            frameClass: 'treasure-frame-rare',
+            badgeClass: 'rarity-badge-rare'
+          },
+          common: {
+            stars: '★★',
+            label: '★★ かわいい',
+            frameClass: 'treasure-frame-common',
+            badgeClass: 'rarity-badge-common'
+          }
+        };
+        return table[rarity] || table.common;
+      }
+
+      getItemMotifIconHref(item) {
+        if (!item) return '#ico-motif-clover';
+        const motifsByCat = {
+          fortune: ['#ico-motif-clover', '#ico-motif-drop', '#ico-motif-bell', '#ico-motif-gem', '#ico-motif-ribbon'],
+          nature:  ['#ico-motif-shell', '#ico-motif-flower', '#ico-motif-mushroom', '#ico-motif-clover', '#ico-motif-drop'],
+          sweets:  ['#ico-motif-apple', '#ico-motif-honey', '#ico-motif-cookie', '#ico-motif-cake'],
+          craft:   ['#ico-motif-log', '#ico-motif-axe', '#ico-motif-compass', '#ico-motif-scroll'],
+          legend:  ['#ico-motif-trophy', '#ico-motif-key', '#ico-motif-shield', '#ico-motif-moon', '#ico-motif-gem']
+        };
+        const list = motifsByCat[item.category] || motifsByCat.fortune;
+        const idx = Math.abs((Number(item.id) || 1) - 1) % list.length;
+        return list[idx];
+      }
+
+      createTreasureArtworkHtml(item, isOwned = true, sizeClass = 'w-10 h-10') {
+        const href = this.getCategoryIconHref(item ? item.category : 'fortune', isOwned);
+        const motifHref = this.getItemMotifIconHref(item);
+        const frameClass = isOwned ? this.getRarityStyleMeta(item && item.rarity).frameClass : 'bg-stone-200/80 border border-stone-300';
+        const catLabel = isOwned ? ((item && item.categoryLabel) || 'お宝') : '未発見';
+        const subBadge = isOwned
+          ? `<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-amber-300 shadow-xs flex items-center justify-center p-0.5"><svg class="w-full h-full" aria-hidden="true"><use href="${motifHref}"/></svg></span>`
+          : '';
+        return `
+          <div class="${frameClass} relative rounded-2xl p-1.5 flex flex-col items-center justify-center shrink-0 select-none">
+            <div class="${sizeClass} relative flex items-center justify-center">
+              <svg class="treasure-svg" aria-hidden="true"><use href="${href}"/></svg>
+              ${subBadge}
+            </div>
+            <span class="mt-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold leading-tight bg-white/85 text-amber-950 border border-black/10 whitespace-nowrap">
+              ${catLabel}
+            </span>
+          </div>
+        `;
+      }
+
+
+
       getTodayDateKey() {
         const now = new Date();
         const y = now.getFullYear();
@@ -3202,7 +3044,7 @@
           : null;
 
         this.addActivityLog(
-          `【今日の宝箱】${rewardInfo.fortune}！「${chosen.emoji} ${chosen.name}」${isNew ? '（初ゲット！）' : ''}を獲得（どんぐり+${rewardInfo.coins} / 流木+${rewardInfo.wood}）`,
+          `【今日の宝箱】${rewardInfo.fortune}！[${chosen.categoryLabel}]「${chosen.name}」${isNew ? '（初ゲット！）' : ''}を獲得（どんぐり+${rewardInfo.coins} / 流木+${rewardInfo.wood}）`,
           '#ico-gift'
         );
         if (unlockedMilestone) {
@@ -3248,11 +3090,24 @@
           common: { label: '★★ かわいい', cls: 'px-3 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold shadow' }
         };
         const rMeta = rarityMeta[chosen.rarity] || rarityMeta.common;
+        const rStyle = this.getRarityStyleMeta(chosen.rarity);
         if (rarityBadge) {
           rarityBadge.textContent = rMeta.label;
-          rarityBadge.className = rMeta.cls;
+          rarityBadge.className = rStyle.badgeClass + ' px-3 py-0.5 rounded-full text-xs font-extrabold shadow';
         }
-        if (emojiEl) emojiEl.textContent = chosen.emoji;
+        if (emojiEl) {
+          const chosenMotifHref = this.getItemMotifIconHref(chosen);
+          emojiEl.className = `${rStyle.frameClass} relative w-24 h-24 rounded-3xl p-2.5 flex flex-col items-center justify-center shadow-md select-none`;
+          emojiEl.innerHTML = `
+            <div class="relative w-12 h-12 flex items-center justify-center">
+              <svg class="w-12 h-12 treasure-svg" aria-hidden="true"><use href="${this.getCategoryIconHref(chosen.category, true)}"/></svg>
+              <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white border border-amber-300 shadow flex items-center justify-center p-0.5">
+                <svg class="w-full h-full" aria-hidden="true"><use href="${chosenMotifHref}"/></svg>
+              </span>
+            </div>
+            <span class="mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-extrabold bg-white/90 text-amber-950 border border-amber-300/70">${chosen.categoryLabel}</span>
+          `;
+        }
         if (noEl) noEl.textContent = `No.${String(chosen.id).padStart(3, '0')} / ${chosen.categoryLabel}カテゴリ`;
         if (nameEl) nameEl.textContent = chosen.name;
         if (descEl) descEl.textContent = chosen.desc;
@@ -3332,23 +3187,25 @@
         items.forEach((item) => {
           const isOwned = ownedSet.has(item.id);
           const qty = Number((dc.itemCounts && dc.itemCounts[item.id]) || 0);
+          const rStyle = this.getRarityStyleMeta(item.rarity);
           const card = document.createElement('button');
           card.type = 'button';
           card.className = isOwned
-            ? 'flex flex-col items-center justify-between p-2.5 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-300 shadow-2xs text-center transition'
+            ? `flex flex-col items-center justify-between p-2.5 rounded-2xl ${rStyle.frameClass} hover:brightness-98 text-center transition`
             : 'flex flex-col items-center justify-between p-2.5 rounded-2xl bg-stone-100/80 border border-stone-200 text-stone-400 text-center opacity-75';
 
-          const rarityStars = item.rarity === 'legend' ? '★★★★★' : item.rarity === 'super' ? '★★★★' : item.rarity === 'rare' ? '★★★' : '★★';
           card.innerHTML = `
-            <div class="w-full flex items-center justify-between text-[9px] font-extrabold">
-              <span class="${isOwned ? 'text-amber-700' : 'text-stone-400'}">No.${String(item.id).padStart(3, '0')}</span>
-              <span class="${isOwned ? 'text-amber-500' : 'text-stone-300'}">${rarityStars}</span>
+            <div class="w-full flex items-center justify-between gap-1 text-[9px] font-extrabold">
+              <span class="${isOwned ? 'text-amber-900' : 'text-stone-400'}">No.${String(item.id).padStart(3, '0')}</span>
+              <span class="px-1.5 py-0.2 rounded-full ${isOwned ? rStyle.badgeClass : 'bg-stone-200 text-stone-500'}">${rStyle.stars}</span>
             </div>
-            <div class="text-2xl sm:text-3xl my-1 select-none">${isOwned ? item.emoji : '❓'}</div>
+            <div class="my-1.5 flex items-center justify-center">
+              ${this.createTreasureArtworkHtml(item, isOwned, 'w-10 h-10')}
+            </div>
             <div class="w-full text-[11px] font-extrabold leading-tight line-clamp-2 ${isOwned ? 'text-amber-950' : 'text-stone-400'}">
               ${isOwned ? item.name : '？？？？？'}
             </div>
-            <div class="mt-1 text-[9px] font-bold ${isOwned ? 'text-emerald-700' : 'text-stone-400'}">
+            <div class="mt-1 text-[9px] font-extrabold ${isOwned ? 'text-amber-900/90' : 'text-stone-400'}">
               ${isOwned ? `${item.categoryLabel} / ×${qty}` : '未発見'}
             </div>
           `;
@@ -5288,8 +5145,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             document.querySelectorAll('button[data-col-filter]').forEach((b) => {
               const active = b.getAttribute('data-col-filter') === this.collectionFilter;
               b.className = active
-                ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition'
-                : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition';
+                ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition inline-flex items-center gap-1'
+                : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1';
             });
             this.sound.playPop(400);
             this.renderCollectionTab();
@@ -5400,8 +5257,6 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             }
           });
         });
-
-        this.setupMasterConsoleEasterEgg();
 
         on('btn-reset-save', 'click', () => {
           const hasPass = /^\d{8}$/.test(String(this.state.user.transferCode || '').trim());
@@ -5968,583 +5823,6 @@ renderGuestbook() {
         }
       }
 
-
-      setupMasterConsoleEasterEgg() {
-        this.resetPassClickCount = 0;
-        this.resetPassLastClickAt = 0;
-        this.masterAccountsCache = [];
-        this.selectedMasterUid = null;
-
-        const passInput = document.getElementById('modal-password-input');
-        if (passInput) {
-          passInput.addEventListener('click', () => {
-            const now = Date.now();
-            if (now - this.resetPassLastClickAt > 4000) {
-              this.resetPassClickCount = 0;
-            }
-            this.resetPassLastClickAt = now;
-            this.resetPassClickCount += 1;
-
-            if (this.resetPassClickCount >= 55) {
-              this.resetPassClickCount = 0;
-              this.openMasterAuthModal();
-            }
-          });
-        }
-
-        const authOverlay = document.getElementById('master-auth-modal-overlay');
-        const authInput = document.getElementById('input-master-passphrase');
-        const closeAuth = () => {
-          if (authOverlay) authOverlay.classList.add('hidden');
-          if (authInput) authInput.value = '';
-        };
-
-        const btnCloseAuth = document.getElementById('btn-close-master-auth');
-        const btnCancelAuth = document.getElementById('btn-cancel-master-auth');
-        const btnSubmitAuth = document.getElementById('btn-submit-master-auth');
-        if (btnCloseAuth) btnCloseAuth.addEventListener('click', closeAuth);
-        if (btnCancelAuth) btnCancelAuth.addEventListener('click', closeAuth);
-
-        const verifyMasterPass = async () => {
-          const val = authInput ? authInput.value.trim() : '';
-          const gateKey = String.fromCharCode(
-            0x3055 - 0,
-            0x307c + 0,
-            0x5929 ^ 0,
-            0x4f7f | 0
-          );
-          if (val === gateKey) {
-            closeAuth();
-            const resetOverlay = document.getElementById('modal-overlay');
-            if (resetOverlay) resetOverlay.classList.add('hidden');
-            this.sound.playChime();
-            await this.openMasterConsole();
-          } else {
-            this.sound.playPop(220);
-            this.showToast('パスフレーズが違います');
-          }
-        };
-
-        if (btnSubmitAuth) btnSubmitAuth.addEventListener('click', verifyMasterPass);
-        if (authInput) {
-          authInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              verifyMasterPass();
-            }
-          });
-        }
-
-        const mcOverlay = document.getElementById('master-console-overlay');
-        const btnCloseMc = document.getElementById('btn-close-master-console');
-        if (btnCloseMc) {
-          btnCloseMc.addEventListener('click', () => {
-            if (mcOverlay) mcOverlay.classList.add('hidden');
-            this.resetModalActive = false;
-            this.resetPassClickCount = 0;
-            const resetModalOverlay = document.getElementById('modal-overlay');
-            if (resetModalOverlay) resetModalOverlay.classList.add('hidden');
-            this.sound.playPop(340);
-          });
-        }
-
-        const resetModalOverlay = document.getElementById('modal-overlay');
-        const btnResetSave = document.getElementById('btn-reset-save');
-        if (btnResetSave) {
-          btnResetSave.addEventListener('click', () => {
-            this.resetModalActive = true;
-            this.resetPassClickCount = 0;
-          });
-        }
-        const modalCancelBtn = document.getElementById('modal-cancel');
-        const modalConfirmBtn = document.getElementById('modal-confirm');
-        if (modalCancelBtn) {
-          modalCancelBtn.addEventListener('click', () => {
-            this.resetModalActive = false;
-            this.resetPassClickCount = 0;
-          });
-        }
-        if (modalConfirmBtn) {
-          modalConfirmBtn.addEventListener('click', () => {
-            this.resetModalActive = false;
-            this.resetPassClickCount = 0;
-          });
-        }
-
-        document.querySelectorAll('button[data-mc-tab]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const tab = btn.getAttribute('data-mc-tab');
-            await this.switchMasterConsoleTab(tab);
-          });
-        });
-
-        const btnPresetMax = document.getElementById('mc-preset-max');
-        if (btnPresetMax) {
-          btnPresetMax.addEventListener('click', () => {
-            const maxSt = this.getMaxStamina(this.state.beaver.damLevel);
-            document.getElementById('mc-self-wood').value = 999;
-            document.getElementById('mc-self-coins').value = 9999;
-            document.getElementById('mc-self-fullness').value = 100;
-            document.getElementById('mc-self-mood').value = 100;
-            document.getElementById('mc-self-stamina').value = maxSt;
-            this.sound.playPop(480);
-          });
-        }
-
-        const btnPresetHungry = document.getElementById('mc-preset-hungry');
-        if (btnPresetHungry) {
-          btnPresetHungry.addEventListener('click', () => {
-            document.getElementById('mc-self-fullness').value = 10;
-            document.getElementById('mc-self-mood').value = 20;
-            this.sound.playPop(300);
-          });
-        }
-
-        const btnPresetFireworks = document.getElementById('mc-preset-fireworks');
-        if (btnPresetFireworks) {
-          btnPresetFireworks.addEventListener('click', () => {
-            if (mcOverlay) mcOverlay.classList.add('hidden');
-            this.triggerLevelUpFireworks(5000);
-            this.showToast('花火演出テストを発動しました！');
-          });
-        }
-
-        const btnPresetNap = document.getElementById('mc-preset-nap');
-        if (btnPresetNap) {
-          btnPresetNap.addEventListener('click', () => {
-            if (mcOverlay) mcOverlay.classList.add('hidden');
-            this.state.gameClock.hour = 12;
-            this.updateTimeOfDayUI();
-            this.startDamNap(480);
-            this.showToast('ダム昼寝テストを発動しました！');
-          });
-        }
-
-        const btnPresetDailyChest = document.getElementById('mc-preset-daily-chest');
-        if (btnPresetDailyChest) {
-          btnPresetDailyChest.addEventListener('click', async () => {
-            if (mcOverlay) mcOverlay.classList.add('hidden');
-            if (!this.state.dailyChest) {
-              this.state.dailyChest = { lastOpenedDate: '', collectedIds: [], itemCounts: {}, totalOpened: 0 };
-            }
-            this.state.dailyChest.lastOpenedDate = '';
-            await this.storage.saveGameData(this.state);
-            this.updateDailyChestVisibility();
-            this.sound.playChime();
-            this.showToast('今日の宝箱を画面左上に再出現させました！');
-          });
-        }
-
-        const btnSaveSelf = document.getElementById('mc-btn-save-self');
-        if (btnSaveSelf) {
-          btnSaveSelf.addEventListener('click', async () => {
-            const wood = Math.max(0, Math.floor(Number(document.getElementById('mc-self-wood').value) || 0));
-            const coins = Math.max(0, Math.floor(Number(document.getElementById('mc-self-coins').value) || 0));
-            const damLv = Math.max(1, Math.min(99, Math.floor(Number(document.getElementById('mc-self-dam-lv').value) || 1)));
-            const damProg = Math.max(0, Math.floor(Number(document.getElementById('mc-self-dam-prog').value) || 0));
-            const fullness = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-self-fullness').value) || 0)));
-            const mood = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-self-mood').value) || 0)));
-            const staminaVal = Math.max(0, Math.floor(Number(document.getElementById('mc-self-stamina').value) || 0));
-            const hourVal = ((Math.floor(Number(document.getElementById('mc-self-hour').value) || 0) % 24) + 24) % 24;
-
-            this.state.user.wood = wood;
-            this.state.user.coins = coins;
-            this.state.beaver.damLevel = damLv;
-            this.state.beaver.damProgress = damProg;
-            this.state.beaver.hunger = 100 - fullness;
-            this.state.beaver.mood = mood;
-            this.syncMaxStamina(false);
-            this.state.stamina.current = Math.min(this.state.stamina.max, staminaVal);
-            this.state.gameClock.hour = hourVal;
-
-            this.addActivityLog('【マスター操作】テストパラメータを変更しました', '#ico-sparkle');
-            await this.storage.saveGameData(this.state);
-            this.updateUI();
-            this.sound.playChime();
-            this.showToast('自分のテストパラメータを保存＆反映しました！');
-          });
-        }
-
-        const btnRefreshAccounts = document.getElementById('mc-btn-refresh-accounts');
-        if (btnRefreshAccounts) {
-          btnRefreshAccounts.addEventListener('click', async () => {
-            await this.loadMasterAccountsList();
-            this.sound.playPop(440);
-          });
-        }
-
-        const mcSearchInput = document.getElementById('mc-account-search');
-        if (mcSearchInput) {
-          mcSearchInput.addEventListener('input', () => {
-            this.renderMasterAccountsList();
-          });
-        }
-
-        const applyTargetFieldUpdate = async (fieldKey = 'all', triggerBtn = null) => {
-          const targetItem = this.masterAccountsCache.find((x) => x.uid === this.selectedMasterUid);
-          if (!targetItem) return;
-          if (triggerBtn) triggerBtn.disabled = true;
-
-          try {
-            const d = targetItem.data;
-            const fieldLabels = {
-              owner: '飼い主名',
-              beaver: 'ビーバー名',
-              wood: '所持流木',
-              coins: 'ツヤツヤのどんぐり',
-              damLv: 'ダムLv',
-              damProg: 'ダム建築pt',
-              fullness: 'まんぷく度',
-              mood: 'ごきげん',
-              all: '全ステータス'
-            };
-
-            if (fieldKey === 'all' || fieldKey === 'owner') {
-              const owner = (document.getElementById('mc-edit-owner').value || '').trim();
-              if (!owner && fieldKey === 'owner') {
-                this.showToast('飼い主名を入力してください');
-                return;
-              }
-              if (owner) d.user.ownerName = owner.slice(0, 12);
-            }
-            if (fieldKey === 'all' || fieldKey === 'beaver') {
-              const beaver = (document.getElementById('mc-edit-beaver').value || '').trim();
-              if (!beaver && fieldKey === 'beaver') {
-                this.showToast('ビーバー名を入力してください');
-                return;
-              }
-              if (beaver) d.beaver.name = beaver.slice(0, 12);
-            }
-            if (fieldKey === 'all' || fieldKey === 'wood') {
-              d.user.wood = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-wood').value) || 0));
-            }
-            if (fieldKey === 'all' || fieldKey === 'coins') {
-              d.user.coins = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-coins').value) || 0));
-            }
-            if (fieldKey === 'all' || fieldKey === 'damLv') {
-              d.beaver.damLevel = Math.max(1, Math.min(99, Math.floor(Number(document.getElementById('mc-edit-dam-lv').value) || 1)));
-            }
-            if (fieldKey === 'all' || fieldKey === 'damProg') {
-              d.beaver.damProgress = Math.max(0, Math.floor(Number(document.getElementById('mc-edit-dam-prog').value) || 0));
-            }
-            if (fieldKey === 'all' || fieldKey === 'fullness') {
-              const fullness = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-fullness').value) || 0)));
-              d.beaver.hunger = 100 - fullness;
-            }
-            if (fieldKey === 'all' || fieldKey === 'mood') {
-              d.beaver.mood = Math.max(0, Math.min(100, Math.floor(Number(document.getElementById('mc-edit-mood').value) || 0)));
-            }
-
-            const savedNorm = await this.storage.adminUpdateAccountData(targetItem.uid, d);
-            targetItem.data = savedNorm;
-
-            const myUid = this.storage.uid || this.state.user.uid;
-            if (targetItem.uid === myUid) {
-              this.state = savedNorm;
-              this.syncMaxStamina(false);
-              await this.storage.saveGameData(this.state);
-              this.updateUI();
-              this.renderActivityLogs();
-            }
-            this.neighbors = await this.storage.fetchNeighbors(this.state && this.state.user ? this.state.user.accountId : null);
-            this.renderNeighbors();
-            this.renderFriendsTab();
-            this.renderMasterAccountsList();
-            this.sound.playChime();
-            const label = fieldLabels[fieldKey] || 'ステータス';
-            this.showToast(`${savedNorm.user.ownerName}（${savedNorm.user.accountId}）の「${label}」を保存しました！`);
-          } finally {
-            if (triggerBtn) triggerBtn.disabled = false;
-          }
-        };
-
-        document.querySelectorAll('button[data-mc-save-field]').forEach((btn) => {
-          btn.addEventListener('click', async (e) => {
-            const fieldKey = e.currentTarget.getAttribute('data-mc-save-field');
-            await applyTargetFieldUpdate(fieldKey, e.currentTarget);
-          });
-        });
-
-        const btnSaveTarget = document.getElementById('mc-btn-save-target-account');
-        if (btnSaveTarget) {
-          btnSaveTarget.addEventListener('click', async () => {
-            await applyTargetFieldUpdate('all', btnSaveTarget);
-          });
-        }
-
-        const sendSingleItemGift = async (mode, triggerBtn) => {
-          const targetItem = this.masterAccountsCache.find((x) => x.uid === this.selectedMasterUid);
-          if (!targetItem) return;
-          if (this._sendingMasterGift) return;
-          this._sendingMasterGift = true;
-          if (triggerBtn) triggerBtn.disabled = true;
-
-          try {
-            const rawWood = Math.max(0, Math.floor(Number(document.getElementById('mc-gift-single-wood').value) || 0));
-            const rawCoins = Math.max(0, Math.floor(Number(document.getElementById('mc-gift-single-coins').value) || 0));
-            const wAmt = mode === 'wood' ? rawWood : 0;
-            const cAmt = mode === 'coins' ? rawCoins : 0;
-            const msg = document.getElementById('mc-gift-single-msg').value;
-
-            if (mode === 'wood' && wAmt <= 0) {
-              this.showToast('プレゼントする流木の本数を1以上にしてください');
-              return;
-            }
-            if (mode === 'coins' && cAmt <= 0) {
-              this.showToast('プレゼントするどんぐりの個数を1以上にしてください');
-              return;
-            }
-
-            const res = await this.storage.adminSendGiftToAccount(targetItem.uid, targetItem.data, wAmt, cAmt, msg);
-            if (res && res.ok) {
-              targetItem.data = res.updatedData;
-              const myUid = this.storage.uid || this.state.user.uid;
-              if (targetItem.uid === myUid) {
-                this.state = res.updatedData;
-                await this.autoReceiveGiftsAndLogVisitors(false);
-                await this.storage.saveGameData(this.state);
-                this.updateUI();
-                this.renderActivityLogs();
-                this.renderGuestbook();
-              }
-              this.selectMasterAccount(targetItem.uid);
-              this.renderMasterAccountsList();
-              this.sound.playChime();
-              if (mode === 'wood') {
-                this.showToast(`${targetItem.data.user.ownerName}さんへ流木+${wAmt}本を送信しました！`);
-              } else {
-                this.showToast(`${targetItem.data.user.ownerName}さんへツヤツヤのどんぐり+${cAmt}個を送信しました！`);
-              }
-            }
-          } finally {
-            this._sendingMasterGift = false;
-            if (triggerBtn) triggerBtn.disabled = false;
-          }
-        };
-
-        const btnSendSingleWood = document.getElementById('mc-btn-send-single-wood');
-        if (btnSendSingleWood) {
-          btnSendSingleWood.addEventListener('click', () => sendSingleItemGift('wood', btnSendSingleWood));
-        }
-
-        const btnSendSingleCoins = document.getElementById('mc-btn-send-single-coins');
-        if (btnSendSingleCoins) {
-          btnSendSingleCoins.addEventListener('click', () => sendSingleItemGift('coins', btnSendSingleCoins));
-        }
-
-        const sendAllItemGift = async (mode, triggerBtn) => {
-          if (this._sendingMasterGift) return;
-          this._sendingMasterGift = true;
-          if (triggerBtn) triggerBtn.disabled = true;
-
-          try {
-            const rawWood = Math.max(0, Math.floor(Number(document.getElementById('mc-gift-all-wood').value) || 0));
-            const rawCoins = Math.max(0, Math.floor(Number(document.getElementById('mc-gift-all-coins').value) || 0));
-            const wAmt = mode === 'wood' ? rawWood : 0;
-            const cAmt = mode === 'coins' ? rawCoins : 0;
-            const msg = document.getElementById('mc-gift-all-msg').value;
-
-            if (mode === 'wood' && wAmt <= 0) {
-              this.showToast('全員へ贈る流木の本数を1以上にしてください');
-              return;
-            }
-            if (mode === 'coins' && cAmt <= 0) {
-              this.showToast('全員へ贈るどんぐりの個数を1以上にしてください');
-              return;
-            }
-
-            const allAccounts = await this.storage.fetchAllAccountsForMaster(this.state);
-            const myUid = this.storage.uid || this.state.user.uid;
-            let count = 0;
-            for (const acc of allAccounts) {
-              const baseData = acc.uid === myUid ? this.state : acc.data;
-              const res = await this.storage.adminSendGiftToAccount(acc.uid, baseData, wAmt, cAmt, msg);
-              if (res && res.ok) {
-                count += 1;
-                if (acc.uid === myUid) {
-                  this.state = res.updatedData;
-                }
-              }
-            }
-            await this.autoReceiveGiftsAndLogVisitors(false);
-            await this.storage.saveGameData(this.state);
-            this.updateUI();
-            this.renderActivityLogs();
-            this.renderGuestbook();
-            this.sound.playChime();
-            if (mode === 'wood') {
-              this.showToast(`全 ${count} アカウントへ流木+${wAmt}本の一斉プレゼントを完了しました！`);
-            } else {
-              this.showToast(`全 ${count} アカウントへどんぐり+${cAmt}個の一斉プレゼントを完了しました！`);
-            }
-          } finally {
-            this._sendingMasterGift = false;
-            if (triggerBtn) triggerBtn.disabled = false;
-          }
-        };
-
-        const btnSendAllWood = document.getElementById('mc-btn-send-all-wood');
-        if (btnSendAllWood) {
-          btnSendAllWood.addEventListener('click', () => sendAllItemGift('wood', btnSendAllWood));
-        }
-
-        const btnSendAllCoins = document.getElementById('mc-btn-send-all-coins');
-        if (btnSendAllCoins) {
-          btnSendAllCoins.addEventListener('click', () => sendAllItemGift('coins', btnSendAllCoins));
-        }
-      }
-
-      openMasterAuthModal() {
-        const overlay = document.getElementById('master-auth-modal-overlay');
-        const input = document.getElementById('input-master-passphrase');
-        if (!overlay) return;
-        overlay.classList.remove('hidden');
-        if (input) {
-          input.value = '';
-          setTimeout(() => input.focus(), 50);
-        }
-        this.sound.playPop(560);
-      }
-
-      async openMasterConsole() {
-        const overlay = document.getElementById('master-console-overlay');
-        if (!overlay) return;
-        overlay.classList.remove('hidden');
-        await this.switchMasterConsoleTab('self');
-      }
-
-      async switchMasterConsoleTab(tabName) {
-        const tabs = ['self', 'accounts', 'broadcast'];
-        tabs.forEach((t) => {
-          const panel = document.getElementById(`mc-panel-${t}`);
-          if (panel) panel.classList.toggle('hidden', t !== tabName);
-        });
-        document.querySelectorAll('button[data-mc-tab]').forEach((btn) => {
-          const active = btn.getAttribute('data-mc-tab') === tabName;
-          btn.className = active
-            ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 shadow transition'
-            : 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-700 text-slate-200 hover:bg-slate-600 transition';
-        });
-
-        if (tabName === 'self') {
-          this.populateMasterSelfForm();
-        } else if (tabName === 'accounts') {
-          await this.loadMasterAccountsList();
-        }
-      }
-
-      populateMasterSelfForm() {
-        if (!this.state) return;
-        const badge = document.getElementById('mc-self-id-badge');
-        if (badge) badge.textContent = `ID: ${this.state.user.accountId}`;
-        document.getElementById('mc-self-wood').value = this.state.user.wood;
-        document.getElementById('mc-self-coins').value = this.state.user.coins;
-        document.getElementById('mc-self-dam-lv').value = this.state.beaver.damLevel;
-        document.getElementById('mc-self-dam-prog').value = this.state.beaver.damProgress;
-        document.getElementById('mc-self-fullness').value = Math.max(0, Math.min(100, 100 - this.state.beaver.hunger));
-        document.getElementById('mc-self-mood').value = this.state.beaver.mood;
-        document.getElementById('mc-self-stamina').value = this.state.stamina.current;
-        document.getElementById('mc-self-hour').value = this.state.gameClock.hour;
-      }
-
-      async loadMasterAccountsList() {
-        const listEl = document.getElementById('mc-accounts-list');
-        if (listEl) listEl.innerHTML = '<p class="text-amber-300 p-2 font-bold">アカウント一覧を取得中...</p>';
-        this.masterAccountsCache = await this.storage.fetchAllAccountsForMaster(this.state);
-        this.renderMasterAccountsList();
-      }
-
-      renderMasterAccountsList() {
-        const listEl = document.getElementById('mc-accounts-list');
-        const countEl = document.getElementById('mc-account-count-label');
-        if (!listEl) return;
-        const q = (document.getElementById('mc-account-search')?.value || '').trim().toLowerCase();
-
-        const filtered = this.masterAccountsCache.filter((item) => {
-          if (!q) return true;
-          const u = item.data.user || {};
-          const b = item.data.beaver || {};
-          return (
-            String(u.accountId || '').toLowerCase().includes(q) ||
-            String(u.ownerName || '').toLowerCase().includes(q) ||
-            String(b.name || '').toLowerCase().includes(q) ||
-            String(item.uid || '').toLowerCase().includes(q)
-          );
-        });
-
-        if (countEl) countEl.textContent = `${filtered.length}件`;
-        listEl.innerHTML = '';
-
-        if (filtered.length === 0) {
-          listEl.innerHTML = '<p class="text-slate-400 p-2">該当するアカウントが見つかりません。</p>';
-          return;
-        }
-
-        const myUid = this.storage.uid || this.state.user.uid;
-        filtered.forEach((item) => {
-          const u = item.data.user || {};
-          const b = item.data.beaver || {};
-          const isSelected = item.uid === this.selectedMasterUid;
-          const isMe = item.uid === myUid;
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = `w-full text-left p-2.5 rounded-xl border transition ${
-            isSelected
-              ? 'bg-amber-400/20 border-amber-400 text-white'
-              : 'bg-slate-900/90 hover:bg-slate-900 border-slate-700 text-slate-200'
-          }`;
-          card.innerHTML = `
-            <div class="flex items-center justify-between gap-1.5 flex-wrap">
-              <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-extrabold text-[11px]">${u.accountId || '未発行'}</span>
-                <span class="font-extrabold text-xs">${u.ownerName || '未登録'}</span>
-                <span class="text-[11px] text-slate-400">(${b.name || 'ビーバー'})</span>
-                ${isMe ? '<span class="px-1.5 py-0.2 rounded bg-sky-600 text-white text-[10px] font-extrabold">自分</span>' : ''}
-              </div>
-              <span class="text-[11px] font-extrabold text-emerald-300">ダムLv.${b.damLevel || 1}</span>
-            </div>
-            <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-3 flex-wrap">
-              <span>流木: <strong class="text-amber-200">${u.wood ?? 0}</strong></span>
-              <span>どんぐり: <strong class="text-yellow-200">${u.coins ?? 0}</strong></span>
-              <span>満腹: <strong class="text-orange-200">${100 - (b.hunger ?? 0)}</strong></span>
-              <span>ごきげん: <strong class="text-pink-200">${b.mood ?? 0}</strong></span>
-            </div>
-          `;
-          card.addEventListener('click', () => {
-            this.selectMasterAccount(item.uid);
-          });
-          listEl.appendChild(card);
-        });
-      }
-
-      selectMasterAccount(uid) {
-        this.selectedMasterUid = uid;
-        const item = this.masterAccountsCache.find((x) => x.uid === uid);
-        const emptyMsg = document.getElementById('mc-edit-empty-msg');
-        const formWrap = document.getElementById('mc-edit-form-wrap');
-        if (!item) {
-          if (emptyMsg) emptyMsg.classList.remove('hidden');
-          if (formWrap) formWrap.classList.add('hidden');
-          return;
-        }
-        if (emptyMsg) emptyMsg.classList.add('hidden');
-        if (formWrap) formWrap.classList.remove('hidden');
-
-        const u = item.data.user || {};
-        const b = item.data.beaver || {};
-        document.getElementById('mc-edit-account-id').textContent = u.accountId || '未発行';
-        document.getElementById('mc-edit-uid').textContent = `UID: ${item.uid}`;
-        document.getElementById('mc-edit-pass-display').textContent = `PW: ${u.transferCode || '未設定'}`;
-        document.getElementById('mc-edit-owner').value = u.ownerName || '';
-        document.getElementById('mc-edit-beaver').value = b.name || '';
-        document.getElementById('mc-edit-wood').value = u.wood ?? 0;
-        document.getElementById('mc-edit-coins').value = u.coins ?? 0;
-        document.getElementById('mc-edit-dam-lv').value = b.damLevel ?? 1;
-        document.getElementById('mc-edit-dam-prog').value = b.damProgress ?? 0;
-        document.getElementById('mc-edit-fullness').value = Math.max(0, Math.min(100, 100 - (b.hunger ?? 0)));
-        document.getElementById('mc-edit-mood').value = b.mood ?? 0;
-        this.renderMasterAccountsList();
-      }
 
       openModal({ title, desc, showInput, showPasswordInput = false, defaultValue = '', onConfirm }) {
         const overlay = document.getElementById('modal-overlay');
