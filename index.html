@@ -795,8 +795,8 @@
             <div class="w-full h-3 bg-pink-100 rounded-full overflow-hidden border border-pink-200">
               <div id="ui-mood-bar" class="h-full bg-gradient-to-r from-pink-400 to-rose-400 rounded-full transition-all duration-300" style="width: 85%;"></div>
             </div>
-            <div id="ui-mood-bonus-label" class="text-xs sm:text-sm font-normal text-pink-700 mt-1 text-right tracking-normal">
-              ★ ごきげん絶好調：流木2本率UP &amp; 建築効率+6%
+            <div id="ui-mood-bonus-label" class="text-[11px] sm:text-xs font-bold text-pink-700 mt-1 text-right leading-snug break-keep">
+              ★ ごきげん絶好調：流木2本率UP ＆ 建築効率+6%
             </div>
           </div>
         </div>
@@ -1061,7 +1061,10 @@
                   <p class="text-[11px] text-amber-800 font-bold">毎日1回の初回立ち上げで出現する宝箱から可愛いお宝を集めよう！</p>
                 </div>
               </div>
-              <div class="text-right">
+              <div class="flex flex-col items-end gap-1 text-right">
+                <span id="ui-collection-title-badge" class="px-3 py-0.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[11px] font-extrabold shadow-2xs">
+                  称号: なし（まずは今日の宝箱を開けよう！）
+                </span>
                 <span id="ui-collection-progress-text" class="px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-extrabold shadow-xs">
                   収集率: 0 / 100種 (0%)
                 </span>
@@ -3232,6 +3235,7 @@
 
       renderCollectionTab() {
         const badge = document.getElementById('ui-collection-badge');
+        const titleBadge = document.getElementById('ui-collection-title-badge');
         const progText = document.getElementById('ui-collection-progress-text');
         const tierLabel = document.getElementById('ui-collection-active-tier');
         const tierListEl = document.getElementById('ui-collection-tier-list');
@@ -3242,8 +3246,12 @@
         const ownedSet = new Set(dc.collectedIds || []);
         const count = ownedSet.size;
         const pct = Math.floor((count / 100) * 100);
+        const colBonuses = this.getCollectionBonuses();
 
         if (badge) badge.textContent = `${count}/100`;
+        if (titleBadge) {
+          titleBadge.textContent = `🏅 現在の称号：${colBonuses.activeTitle}`;
+        }
         if (progText) progText.textContent = `収集率: ${count} / 100種 (${pct}%)`;
 
         const nextMilestone = this.collectionMilestones.find((m) => count < m.count);
@@ -3259,10 +3267,14 @@
             const unlocked = count >= m.count;
             const div = document.createElement('div');
             div.className = unlocked
-              ? 'px-2.5 py-1.5 rounded-lg bg-emerald-100/90 border border-emerald-300 text-emerald-950 font-bold flex items-center justify-between gap-1'
-              : 'px-2.5 py-1.5 rounded-lg bg-stone-100/80 border border-stone-200 text-stone-500 font-bold flex items-center justify-between gap-1';
+              ? 'px-2.5 py-1.5 rounded-lg bg-emerald-100/90 border border-emerald-300 text-emerald-950 font-bold leading-snug break-words'
+              : 'px-2.5 py-1.5 rounded-lg bg-stone-100/80 border border-stone-200 text-stone-500 font-bold leading-snug break-words';
             div.innerHTML = `
-              <span class="truncate">${unlocked ? '✅' : '🔒'} <strong>${m.count}種:</strong> ${m.desc}</span>
+              <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                <span>${unlocked ? '✅' : '🔒'} <strong>${m.count}種達成</strong></span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-extrabold ${unlocked ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-600'}">🏅 ${m.title}</span>
+              </div>
+              <div class="mt-0.5 text-[11px] leading-snug">${m.desc}</div>
             `;
             tierListEl.appendChild(div);
           });
@@ -4161,14 +4173,14 @@
 
       getMoodBonus(mood = this.state.beaver.mood) {
         const col = this.getCollectionBonuses();
-        const colTag = col.collectedCount > 0 ? ` ＋お宝ご利益(${col.collectedCount}種)` : '';
+        const colTag = col.collectedCount > 0 ? ` ／ 🏅${col.activeTitle}(${col.collectedCount}種)` : '';
         if (mood >= 80) {
           return {
             doubleWoodChance: Math.min(0.95, 0.65 + col.bonusDoubleWood),
             damProgressBonus: 6 + col.bonusDamPt,
             idleDamBonus: 2 + (col.collectedCount >= 50 ? 1 : 0),
             coinBonus: 1 + col.bonusCoins,
-            label: `★ ごきげん絶好調：流木2本率UP & 建築効率+${6 + col.bonusDamPt}%${colTag}`
+            label: `★ ごきげん絶好調：流木2本率UP ＆ 建築効率+${6 + col.bonusDamPt}%${colTag}`
           };
         }
         if (mood >= 50) {
@@ -4177,7 +4189,7 @@
             damProgressBonus: 3 + col.bonusDamPt,
             idleDamBonus: 1 + (col.collectedCount >= 50 ? 1 : 0),
             coinBonus: col.bonusCoins,
-            label: `♪ ごきげん良好：流木2本率少しUP & 建築効率+${3 + col.bonusDamPt}%${colTag}`
+            label: `♪ ごきげん良好：流木2本率UP ＆ 建築効率+${3 + col.bonusDamPt}%${colTag}`
           };
         }
         if (mood >= 25) {
@@ -4194,7 +4206,7 @@
           damProgressBonus: -4 + col.bonusDamPt,
           idleDamBonus: 0,
           coinBonus: col.bonusCoins,
-          label: `！ ごきげん低下中：なでなでやエサで元気を出そう${colTag}`
+          label: `！ ごきげん低下中：エサやなでなでで回復${colTag}`
         };
       }
 
