@@ -4567,7 +4567,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       isRealtimeMode() {
         // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
-        return true;
+        return false;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
@@ -6594,6 +6594,22 @@ renderGuestbook() {
 
         pCtx.restore();
       }
+
+      getDamTopMetrics(damLevel) {
+        const lv = Math.min(30, Math.max(1, Math.floor(Number(damLevel) || 1)));
+        const ratio = (lv - 1) / 29;
+        const damWidth = 92 + ratio * 68;
+        const damHeight = 26 + ratio * 38;
+        const baseH = this.height || 300;
+        const baseW = this.width || 480;
+        const waterY = baseH * 0.56;
+        const damBaseY = waterY + 6;
+        const damCenterX = baseW * 0.78;
+        const topY = damBaseY - damHeight * 0.82;
+        const halfSpanX = damWidth * 0.34;
+        return { lv, damWidth, damHeight, damCenterX, topY, halfSpanX };
+      }
+
       updateAnimations() {
         if (this.beaverAnim.blinkTimer > 0) {
           this.beaverAnim.blinkTimer -= 1;
@@ -6622,22 +6638,26 @@ renderGuestbook() {
         let isOnDamTop = false;
         if (this.beaverAnim.action === 'sleep') {
           const lv = this.visitingTarget ? this.visitingTarget.damLevel : this.state.beaver.damLevel;
-          const c = Math.min(8, Math.max(1, lv || 1));
-          const dh = 28 + c * 7;
+          const metrics = this.getDamTopMetrics(lv);
           const sc = this.getGrowthStage(lv).scale;
+          const bodyMetrics = this.getBodyMetrics(
+            this.visitingTarget ? this.visitingTarget.bodyStyle : this.state.beaver.bodyStyle
+          );
           const baseH = this.height || 300;
+          const baseW = this.width || 480;
           const wy = baseH * 0.56;
+          const restingY = wy + 12;
 
-          if (Math.abs(this.beaverAnim.xRatio - 0.78) < 0.03) {
-            this.beaverAnim.targetYOffset = (wy + 6 - dh * 0.82 - 4 * sc) - (wy + 12);
-          } else {
-            this.beaverAnim.targetYOffset = 0;
-          }
+          const footOffset = 13 * sc * bodyMetrics.waistScaleY;
+          const desiredYOffset = (metrics.topY - footOffset) - restingY;
+          const desiredXRatio = Math.max(0.2, Math.min(0.92, metrics.damCenterX / Math.max(1, baseW)));
 
+          this.beaverAnim.targetXRatio = desiredXRatio;
+          this.beaverAnim.targetYOffset = desiredYOffset;
           this.beaverAnim.yOffset += (this.beaverAnim.targetYOffset - this.beaverAnim.yOffset) * 0.08;
 
           if (
-            Math.abs(this.beaverAnim.xRatio - 0.78) < 0.03 &&
+            Math.abs(this.beaverAnim.xRatio - this.beaverAnim.targetXRatio) < 0.03 &&
             Math.abs(this.beaverAnim.targetYOffset - this.beaverAnim.yOffset) < 6
           ) {
             isOnDamTop = true;
@@ -7283,9 +7303,12 @@ renderGuestbook() {
 
       drawDam(ctx, baseX, baseY, level) {
         ctx.save();
-        const cappedLv = Math.min(8, Math.max(1, level || 1));
-        const damWidth = 96 + cappedLv * 11;
-        const damHeight = 28 + cappedLv * 7;
+        const lv = Math.min(30, Math.max(1, Math.floor(Number(level) || 1)));
+        const ratio = (lv - 1) / 29;
+
+        // レベル1〜30で段階的に大きくする
+        const damWidth = 92 + ratio * 68;
+        const damHeight = 26 + ratio * 38;
 
         // 毎フレームちらつかない固定疑似乱数
         const rand = (seed) => {
@@ -7317,7 +7340,7 @@ renderGuestbook() {
           ctx.quadraticCurveTo(0, curve + 1.5, halfLen, 1.5);
           ctx.stroke();
 
-          // 丸太・枝木本体（横長で少ししなり・傾きあり）
+          // 丸太・枝木本体
           const grad = ctx.createLinearGradient(0, -thickness * 0.6, 0, thickness * 0.6);
           grad.addColorStop(0, topCol);
           grad.addColorStop(1, botCol);
@@ -7339,7 +7362,7 @@ renderGuestbook() {
           ctx.lineTo(halfLen * 0.72, thickness * 0.2 + curve * 0.4);
           ctx.stroke();
 
-          // 右端または左端に木口（切り株の切り口）を見せる
+          // 右端または左端に木口を見せる
           const showRightCap = rand(seed + 3) > 0.25;
           const capX = showRightCap ? halfLen : -halfLen;
           const capY = 0;
@@ -7375,8 +7398,8 @@ renderGuestbook() {
         ctx.ellipse(baseX, baseY + 8, damWidth * 0.64, damHeight * 0.68, 0, Math.PI, 0);
         ctx.fill();
 
-        // 2. 草・枯れ草（緑を少なめにし、枯れ草・黄土色・くすみ色を中心にする）
-        const grassCount = 12 + cappedLv * 4;
+        // 2. 草・枯れ草
+        const grassCount = 12 + Math.round(ratio * 24);
         const grassColors = ['#a16207', '#ca8a04', '#854d0e', '#713f12', '#65a30d', '#4d7c0f'];
         for (let i = 0; i < grassCount; i++) {
           const r1 = rand(i * 3 + 1);
@@ -7401,8 +7424,8 @@ renderGuestbook() {
           ctx.restore();
         }
 
-        // 3. 横向きで長めの丸太・枝木をランダムな太さとややランダムな角度で積み上げる
-        const logCount = 14 + cappedLv * 5;
+        // 3. 横向きで長めの丸太・枝木を積み上げる
+        const logCount = 14 + Math.round(ratio * 34);
         for (let i = 0; i < logCount; i++) {
           const s1 = rand(200 + i * 7 + 1);
           const s2 = rand(200 + i * 7 + 2);
@@ -7410,33 +7433,29 @@ renderGuestbook() {
           const s4 = rand(200 + i * 7 + 4);
           const s5 = rand(200 + i * 7 + 5);
 
-          // 下から上へ段々と積み上がる高さ
           const heightRatio = Math.pow(s2, 0.85);
           const ly = baseY + 5 - heightRatio * damHeight * 0.86;
           const spread = (1.0 - heightRatio * 0.28) * damWidth * 0.42;
           const lx = baseX + (s1 - 0.5) * 2 * spread;
 
-          // 横向き基準（0 rad）から ±0.34 rad（約±19度）の範囲でややランダムに傾ける
           const tilt = (s3 - 0.5) * 0.68;
-          // 長め（半幅 16〜30px → 全長 32〜60px）
-          const halfLen = 16 + s4 * 14;
-          // 太さもランダム（3.2〜8.8px）
-          const thickness = 3.2 + s5 * 5.6;
+          const halfLen = 16 + s4 * 15;
+          const thickness = 3.2 + s5 * 5.8;
 
           drawHorizontalLog(lx, ly, halfLen, thickness, tilt, 400 + i * 13);
         }
 
-        // 4. 緑の葉っぱ房は控えめに（レベル4以上で1〜2か所のみ）
-        if (level >= 4 && typeof this.drawDamFoliageCluster === 'function') {
+        // 4. 緑の葉っぱ房はレベル4以上で控えめに追加
+        if (lv >= 4 && typeof this.drawDamFoliageCluster === 'function') {
           const topY = baseY - damHeight * 0.68;
           this.drawDamFoliageCluster(ctx, baseX - damWidth * 0.26, topY + 3, 0.75, 1);
-          if (level >= 6) {
-            this.drawDamFoliageCluster(ctx, baseX + damWidth * 0.26, topY + 5, 0.7, -1);
+          if (lv >= 10) {
+            this.drawDamFoliageCluster(ctx, baseX + damWidth * 0.26, topY + 5, 0.75, -1);
           }
         }
 
-        // 5. レベル5以上の目印の旗
-        if (level >= 5) {
+        // 5. レベル30の目印の旗
+        if (lv >= 30) {
           const flagTopY = baseY - damHeight * 0.85 - 24;
           ctx.strokeStyle = '#fef3c7';
           ctx.lineWidth = 3;
