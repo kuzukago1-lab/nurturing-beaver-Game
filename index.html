@@ -854,7 +854,7 @@
             </span>
 
             <div class="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
-              <button type="button" id="btn-toggle-time-mode" role="switch" aria-checked="false" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-900/85 hover:bg-emerald-950 text-emerald-50 text-[11px] font-extrabold shadow-sm border border-emerald-300/40 backdrop-blur transition" title="本番モード（リアルタイム時刻）とテストモード（短縮時間＆1時間経過テスト）を切り替えます">
+              <button type="button" id="btn-toggle-time-mode" role="switch" aria-checked="false" aria-hidden="true" tabindex="-1" disabled class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-900/85 hover:bg-emerald-950 text-emerald-50 text-[11px] font-extrabold shadow-sm border border-emerald-300/40 backdrop-blur transition" title="本番モード（リアルタイム時刻）とテストモード（短縮時間＆1時間経過テスト）を切り替えます">
                 <span id="ui-time-mode-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
                 <span id="ui-time-mode-label">本番: リアルタイム</span>
                 <span class="px-1.5 py-0.2 rounded-full bg-white/15 text-[9px] font-bold">切替</span>
@@ -862,7 +862,7 @@
               <span id="ui-game-time-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-900/80 backdrop-blur text-[11px] font-extrabold text-amber-100 shadow-sm border border-white/25">
                 ☀️ 昼（12:00）
               </span>
-              <button id="btn-sim-time" class="hidden px-2.5 py-1 rounded-full bg-amber-900/80 hover:bg-amber-900 text-amber-100 text-[11px] font-bold shadow-sm backdrop-blur transition" title="時間経過とお留守番中の変化をテストします">
+              <button id="btn-sim-time" disabled class="hidden px-2.5 py-1 rounded-full bg-amber-900/80 hover:bg-amber-900 text-amber-100 text-[11px] font-bold shadow-sm backdrop-blur transition" title="時間経過とお留守番中の変化をテストします">
                 ▶▶ 1時間経過テスト
               </button>
             </div>
@@ -4566,40 +4566,29 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
       isRealtimeMode() {
-        return !(this.state && this.state.gameClock && this.state.gameClock.mode === 'test');
+        // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
+        return true;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
         const h = ((Math.floor(Number(hour)) % 24) + 24) % 24;
-        if (this.isRealtimeMode()) {
-          // 本番モード: 現実の24時間時計に合わせた時間帯（朝5〜9時 / 昼10〜15時 / 夕方16〜18時 / 夜19〜4時）
-          if (h >= 5 && h < 10) {
-            return { period: 'morning', label: '朝', icon: '🌅', skyTop: '#fed7aa', skyBottom: '#e0f2fe', hillBack: '#86efac', hillFront: '#4ade80', waterTop: '#7dd3fc', waterMid: '#0284c7', waterBottom: '#0369a1' };
-          }
-          if (h >= 10 && h < 16) {
-            return { period: 'day', label: '昼', icon: '☀️', skyTop: '#bae6fd', skyBottom: '#e0f2fe', hillBack: '#a7f3d0', hillFront: '#22c55e', waterTop: '#38bdf8', waterMid: '#0284c7', waterBottom: '#0369a1' };
-          }
-          if (h >= 16 && h < 19) {
-            return { period: 'evening', label: '夕方', icon: '🌇', skyTop: '#fb923c', skyBottom: '#fde68a', hillBack: '#fdba74', hillFront: '#15803d', waterTop: '#f59e0b', waterMid: '#b45309', waterBottom: '#451a03' };
-          }
-          return { period: 'night', label: '夜', icon: '🌙', skyTop: '#0f172a', skyBottom: '#1e293b', hillBack: '#1e3a3a', hillFront: '#14532d', waterTop: '#1d4ed8', waterMid: '#1e3a8a', waterBottom: '#090d16' };
-        }
-        // テストモード: 1時間進むごとに 朝 → 昼 → 夕方 → 夜 を順番に確認できるサイクル
-        const cycleIdx = h % 4;
-        if (cycleIdx === 0) {
+        if (h >= 5 && h < 10) {
           return { period: 'morning', label: '朝', icon: '🌅', skyTop: '#fed7aa', skyBottom: '#e0f2fe', hillBack: '#86efac', hillFront: '#4ade80', waterTop: '#7dd3fc', waterMid: '#0284c7', waterBottom: '#0369a1' };
         }
-        if (cycleIdx === 1) {
+        if (h >= 10 && h < 16) {
           return { period: 'day', label: '昼', icon: '☀️', skyTop: '#bae6fd', skyBottom: '#e0f2fe', hillBack: '#a7f3d0', hillFront: '#22c55e', waterTop: '#38bdf8', waterMid: '#0284c7', waterBottom: '#0369a1' };
         }
-        if (cycleIdx === 2) {
+        if (h >= 16 && h < 19) {
           return { period: 'evening', label: '夕方', icon: '🌇', skyTop: '#fb923c', skyBottom: '#fde68a', hillBack: '#fdba74', hillFront: '#15803d', waterTop: '#f59e0b', waterMid: '#b45309', waterBottom: '#451a03' };
         }
         return { period: 'night', label: '夜', icon: '🌙', skyTop: '#0f172a', skyBottom: '#1e293b', hillBack: '#1e3a3a', hillFront: '#14532d', waterTop: '#1d4ed8', waterMid: '#1e3a8a', waterBottom: '#090d16' };
       }
 
       syncRealtimeClock(notifyToast = false) {
-        if (!this.state || !this.state.gameClock) return false;
+        if (!this.state) return false;
+        if (!this.state.gameClock || typeof this.state.gameClock !== 'object') {
+          this.state.gameClock = { mode: 'realtime', hour: new Date().getHours(), minute: new Date().getMinutes(), lastTickAt: Date.now() };
+        }
         const gc = this.state.gameClock;
         const now = new Date();
         const realHour = now.getHours();
@@ -4608,6 +4597,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const prevMinute = typeof gc.minute === 'number' && !Number.isNaN(gc.minute) ? gc.minute : realMinute;
         const prevInfo = this.getTimeOfDayInfo(prevHour);
 
+        gc.mode = 'realtime';
         gc.hour = realHour;
         gc.minute = realMinute;
         gc.lastTickAt = now.getTime();
@@ -4628,118 +4618,122 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       async toggleTimeMode() {
         if (!this.state) return;
-        if (!this.state.gameClock) {
-          this.state.gameClock = { mode: 'realtime', hour: new Date().getHours(), minute: new Date().getMinutes(), lastTickAt: Date.now() };
-        }
-        const nextMode = this.isRealtimeMode() ? 'test' : 'realtime';
-        this.state.gameClock.mode = nextMode;
-        this.state.gameClock.lastTickAt = Date.now();
-
-        if (nextMode === 'realtime') {
+        if (this.isRealtimeMode()) {
           this.syncRealtimeClock(false);
-          const info = this.getTimeOfDayInfo(this.state.gameClock.hour);
           this.updateTimeOfDayUI();
           await this.storage.saveGameData(this.state);
-          this.sound.playPop(460);
-          this.showToast(`本番モード（リアルタイム時刻：${info.icon} ${info.label}）に切り替えました`);
-        } else {
-          this.state.gameClock.hour = 12;
-          this.state.gameClock.minute = 0;
-          this.updateTimeOfDayUI();
-          await this.storage.saveGameData(this.state);
-          this.sound.playPop(340);
-          this.showToast('テストモード（2分で1時間進行＆「1時間経過テスト」有効）に切り替えました');
+          this.showToast('本番リアルタイムモード固定です（isRealtimeMode() = true）');
+          return;
         }
+        this.updateTimeOfDayUI();
+        await this.storage.saveGameData(this.state);
+        this.showToast('テストモード有効中です（「▶▶ 1時間経過テスト」が使えます）');
       }
 
       advanceGameHours(hoursCount = 1, notifyToast = false) {
         if (!this.state || !this.state.gameClock) return;
-        const addH = Math.max(0, Math.floor(Number(hoursCount) || 0));
-        if (addH <= 0) return;
-        const prevInfo = this.getTimeOfDayInfo(this.state.gameClock.hour);
-        this.state.gameClock.hour = (this.state.gameClock.hour + addH) % 24;
-        const nextInfo = this.getTimeOfDayInfo(this.state.gameClock.hour);
-        this.updateTimeOfDayUI();
-
-        const isDayOrMorning = nextInfo.period === 'morning' || nextInfo.period === 'day';
-        if (isDayOrMorning && this.beaverAnim.action === 'idle' && Math.random() < 0.55) {
-          this.startDamNap();
-        } else if (!isDayOrMorning && this.beaverAnim.action === 'sleep') {
-          this.wakeBeaverFromDam(false);
+        if (this.isRealtimeMode()) {
+          this.syncRealtimeClock(notifyToast);
+          this.updateTimeOfDayUI();
+          return;
         }
+        const gc = this.state.gameClock;
+        const addHours = Math.max(0, Math.floor(Number(hoursCount) || 0));
+        const curHour = ((Math.floor(Number(gc.hour)) % 24) + 24) % 24;
+        const curMin = ((Math.floor(Number(gc.minute)) % 60) + 60) % 60;
+        const prevInfo = this.getTimeOfDayInfo(curHour);
 
+        const nextHour = (curHour + addHours) % 24;
+        gc.mode = 'test';
+        gc.hour = nextHour;
+        gc.minute = curMin;
+        gc.lastTickAt = Date.now();
+
+        const nextInfo = this.getTimeOfDayInfo(nextHour);
         if (notifyToast && prevInfo.period !== nextInfo.period) {
-          this.showToast(`${nextInfo.icon} ゲーム内時間が1時間進み「${nextInfo.label}」になりました！`);
+          this.showToast(`${nextInfo.icon} 「${nextInfo.label}」の時間帯になりました！`);
         }
+        this.updateTimeOfDayUI();
       }
 
       advanceGameClockByRealElapsed(elapsedMs, notifyToast = false) {
-        if (!this.state || !this.state.gameClock) return false;
+        if (!this.state) return false;
         if (this.isRealtimeMode()) {
           return this.syncRealtimeClock(notifyToast);
         }
+        if (!this.state.gameClock || typeof this.state.gameClock !== 'object') {
+          this.state.gameClock = { mode: 'test', hour: 12, minute: 0, lastTickAt: Date.now() };
+        }
         const gc = this.state.gameClock;
-        if (typeof gc.hour !== 'number' || Number.isNaN(gc.hour)) gc.hour = 12;
-        if (typeof gc.lastTickAt !== 'number' || Number.isNaN(gc.lastTickAt)) gc.lastTickAt = Date.now();
+        gc.mode = 'test';
         const safeMs = Math.max(0, Number(elapsedMs) || 0);
-        const gainedHours = Math.floor(safeMs / this.GAME_HOUR_MS);
-        if (gainedHours <= 0) return false;
-        this.advanceGameHours(gainedHours, notifyToast);
+        const addMinutes = Math.floor(safeMs / 1000);
+        if (addMinutes <= 0) {
+          gc.lastTickAt = Date.now();
+          return false;
+        }
+        const prevHour = ((Math.floor(Number(gc.hour)) % 24) + 24) % 24;
+        const prevMinute = ((Math.floor(Number(gc.minute)) % 60) + 60) % 60;
+        const prevInfo = this.getTimeOfDayInfo(prevHour);
+
+        const totalMinutes = prevHour * 60 + prevMinute + addMinutes;
+        const nextHour = Math.floor(totalMinutes / 60) % 24;
+        const nextMinute = totalMinutes % 60;
+        gc.hour = nextHour;
+        gc.minute = nextMinute;
         gc.lastTickAt = Date.now();
-        return true;
+
+        const nextInfo = this.getTimeOfDayInfo(nextHour);
+        if (notifyToast && prevHour !== nextHour && prevInfo.period !== nextInfo.period) {
+          this.showToast(`${nextInfo.icon} 「${nextInfo.label}」の時間帯になりました！`);
+        }
+        return prevHour !== nextHour || prevMinute !== nextMinute;
       }
 
       updateTimeOfDayUI() {
-        const badge = document.getElementById('ui-game-time-badge');
+        if (!this.state) return;
+        const isRealtime = this.isRealtimeMode();
+        if (isRealtime) {
+          this.syncRealtimeClock(false);
+        } else if (!this.state.gameClock || typeof this.state.gameClock !== 'object') {
+          this.state.gameClock = { mode: 'test', hour: 12, minute: 0, lastTickAt: Date.now() };
+        }
+
         const modeBtn = document.getElementById('btn-toggle-time-mode');
-        const modeDot = document.getElementById('ui-time-mode-dot');
         const modeLabel = document.getElementById('ui-time-mode-label');
         const simBtn = document.getElementById('btn-sim-time');
-        if (!this.state || !this.state.gameClock) return;
-
-        const isReal = this.isRealtimeMode();
-        if (isReal) {
-          const now = new Date();
-          this.state.gameClock.hour = now.getHours();
-          this.state.gameClock.minute = now.getMinutes();
-        }
 
         if (modeBtn) {
-          modeBtn.setAttribute('aria-checked', String(!isReal));
-          modeBtn.className = isReal
-            ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-900/85 hover:bg-emerald-950 text-emerald-50 text-[11px] font-extrabold shadow-sm border border-emerald-300/40 backdrop-blur transition'
-            : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-900/90 hover:bg-amber-950 text-amber-100 text-[11px] font-extrabold shadow-sm border border-amber-300/50 backdrop-blur transition';
-        }
-        if (modeDot) {
-          modeDot.className = isReal
-            ? 'w-2 h-2 rounded-full bg-emerald-400'
-            : 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          modeBtn.classList.toggle('hidden', isRealtime);
+          modeBtn.disabled = isRealtime;
+          modeBtn.setAttribute('aria-hidden', String(isRealtime));
         }
         if (modeLabel) {
-          modeLabel.textContent = isReal ? '本番: リアルタイム' : 'テストモード中';
+          modeLabel.textContent = isRealtime ? '本番: リアルタイム' : 'テスト: 時間経過有効';
         }
         if (simBtn) {
-          simBtn.classList.toggle('hidden', isReal);
+          simBtn.classList.toggle('hidden', isRealtime);
+          simBtn.disabled = isRealtime;
         }
 
-        if (!badge) return;
         const h = ((Math.floor(Number(this.state.gameClock.hour)) % 24) + 24) % 24;
-        const m = isReal ? ((Math.floor(Number(this.state.gameClock.minute ?? new Date().getMinutes())) % 60) + 60) % 60 : 0;
+        const m = ((Math.floor(Number(this.state.gameClock.minute)) % 60) + 60) % 60;
         const info = this.getTimeOfDayInfo(h);
         const hh = String(h).padStart(2, '0');
         const mm = String(m).padStart(2, '0');
-        badge.textContent = `${info.icon} ${info.label}（${hh}:${mm}）`;
-        if (info.period === 'night') {
-          badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/90 backdrop-blur text-[11px] font-extrabold text-indigo-100 shadow-sm border border-indigo-400/40';
-        } else if (info.period === 'evening') {
-          badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-900/85 backdrop-blur text-[11px] font-extrabold text-amber-100 shadow-sm border border-orange-300/40';
-        } else if (info.period === 'morning') {
-          badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-800/80 backdrop-blur text-[11px] font-extrabold text-amber-50 shadow-sm border border-amber-200/40';
-        } else {
-          badge.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-900/80 backdrop-blur text-[11px] font-extrabold text-amber-100 shadow-sm border border-white/25';
+
+        const iconEl = document.getElementById('ui-tod-icon');
+        const labelEl = document.getElementById('ui-tod-label');
+        const clockEl = document.getElementById('ui-tod-clock');
+        if (iconEl) iconEl.textContent = info.icon;
+        if (labelEl) labelEl.textContent = info.label;
+        if (clockEl) clockEl.textContent = `${hh}:${mm}`;
+
+        const badge = document.getElementById('ui-game-time-badge') || document.getElementById('ui-time-of-day-badge');
+        if (badge && !iconEl && !labelEl && !clockEl) {
+          badge.textContent = `${info.icon} ${info.label}（${hh}:${mm}）`;
         }
       }
-
       handleSearchFriendById(rawQuery) {
         const digitsOnly = (rawQuery || '').replace(/[^0-9]/g, '').slice(0, 6);
         const searchInput = document.getElementById('input-friend-search-id');
