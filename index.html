@@ -4560,8 +4560,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
       getRequiredDamPoints(level = 1) {
-        const safeLv = Math.max(1, Math.floor(Number(level) || 1));
-        return Math.round(100 * Math.pow(1.5, safeLv - 1));
+        const maxLv = 30;
+        const safeLv = Math.max(1, Math.min(maxLv, Math.floor(Number(level) || 1)));
+        return Math.round(80 + 20 * Math.pow(safeLv - 1, 1.35) + 12 * (safeLv - 1));
       }
 
       isRealtimeMode() {
@@ -5001,16 +5002,27 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       addDamProgress(amount, grantReward = true) {
         if (!Number.isFinite(amount) || amount <= 0) return false;
+        const maxLv = 30;
+        if (this.state.beaver.damLevel >= maxLv) {
+          this.state.beaver.damLevel = maxLv;
+          this.state.beaver.damProgress = 0;
+          return false;
+        }
         this.state.beaver.damProgress += amount;
         let leveledUp = false;
         let required = this.getRequiredDamPoints(this.state.beaver.damLevel);
-        while (this.state.beaver.damProgress >= required) {
+        while (this.state.beaver.damLevel < maxLv && this.state.beaver.damProgress >= required) {
           this.state.beaver.damProgress -= required;
           this.state.beaver.damLevel += 1;
           leveledUp = true;
           this.syncMaxStamina(true);
           if (grantReward) {
             this.state.user.coins += 15;
+          }
+          if (this.state.beaver.damLevel >= maxLv) {
+            this.state.beaver.damLevel = maxLv;
+            this.state.beaver.damProgress = 0;
+            break;
           }
           required = this.getRequiredDamPoints(this.state.beaver.damLevel);
         }
@@ -5299,14 +5311,17 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
       getGrowthStage(damLevel) {
-        const lv = Math.max(1, Number(damLevel) || 1);
-        if (lv >= 6) {
+        const lv = Math.max(1, Math.min(30, Number(damLevel) || 1));
+        if (lv >= 30) {
+          return { label: '伝説の川辺マスター', scale: 1.30, badgeColor: 'bg-gradient-to-r from-amber-500 to-rose-500' };
+        }
+        if (lv >= 20) {
           return { label: '親方ビーバー', scale: 1.24, badgeColor: 'bg-amber-600' };
         }
-        if (lv >= 4) {
+        if (lv >= 10) {
           return { label: 'おとな', scale: 1.12, badgeColor: 'bg-indigo-500' };
         }
-        if (lv >= 2) {
+        if (lv >= 4) {
           return { label: '子ども', scale: 1.0, badgeColor: 'bg-sky-500' };
         }
         return { label: '赤ちゃん', scale: 0.88, badgeColor: 'bg-emerald-500' };
@@ -6099,9 +6114,15 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           badge.className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white shadow-sm ${stage.badgeColor}`;
         }
 
-        setText('ui-dam-level', activeBeaver.damLevel);
-        const reqDamPoints = this.getRequiredDamPoints(activeBeaver.damLevel);
-        setText('ui-dam-progress', `${activeBeaver.damProgress} / ${reqDamPoints}pt`);
+        if (activeBeaver.damLevel >= 30) {
+          activeBeaver.damLevel = 30;
+          setText('ui-dam-level', '30 (MAX)');
+          setText('ui-dam-progress', 'MAX');
+        } else {
+          setText('ui-dam-level', activeBeaver.damLevel);
+          const reqDamPoints = this.getRequiredDamPoints(activeBeaver.damLevel);
+          setText('ui-dam-progress', `${activeBeaver.damProgress} / ${reqDamPoints}pt`);
+        }
 
         setText('ui-wood-count', this.state.user.wood);
         setText('ui-coin-count', this.state.user.coins);
