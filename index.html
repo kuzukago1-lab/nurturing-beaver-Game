@@ -2983,17 +2983,34 @@
 
       createTreasureArtworkHtml(item, isOwned = true, sizeClass = 'w-10 h-10') {
         const href = this.getCategoryIconHref(item ? item.category : 'fortune', isOwned);
-        const motifHref = this.getItemMotifIconHref(item);
         const frameClass = isOwned ? this.getRarityStyleMeta(item && item.rarity).frameClass : 'bg-stone-200/80 border border-stone-300';
         const catLabel = isOwned ? ((item && item.categoryLabel) || 'お宝') : '未発見';
-        const subBadge = isOwned
-          ? `<span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-amber-300 shadow-xs flex items-center justify-center p-0.5"><svg class="w-full h-full" aria-hidden="true"><use href="${motifHref}"/></svg></span>`
-          : '';
+
+        const numId = Math.max(1, Math.min(100, Math.floor(Number(item && item.id) || 1)));
+        const fileName = `${String(numId).padStart(3, '0')}.png`;
+        const imgSrc = `./assets/treasures/${fileName}`;
+        const safeAlt = String((item && item.name) || `お宝No.${numId}`).replace(/"/g, '&quot;');
+        const safeClass = String(sizeClass || 'w-10 h-10').replace(/"/g, '&quot;');
+
+        const fallbackSvg = `<svg class="treasure-svg" aria-hidden="true"><use href="${href}"/></svg>`;
+        const artworkInner = isOwned
+          ? `
+            <img
+              src="${imgSrc}"
+              alt="${safeAlt}"
+              loading="lazy"
+              decoding="async"
+              class="${safeClass} object-contain drop-shadow-xs"
+              onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';"
+            />
+            <span class="${safeClass} items-center justify-center" style="display:none;">${fallbackSvg}</span>
+          `
+          : fallbackSvg;
+
         return `
           <div class="${frameClass} relative rounded-2xl p-1.5 flex flex-col items-center justify-center shrink-0 select-none">
             <div class="${sizeClass} relative flex items-center justify-center">
-              <svg class="treasure-svg" aria-hidden="true"><use href="${href}"/></svg>
-              ${subBadge}
+              ${artworkInner}
             </div>
             <span class="mt-0.5 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold leading-tight bg-white/85 text-amber-950 border border-black/10 whitespace-nowrap">
               ${catLabel}
