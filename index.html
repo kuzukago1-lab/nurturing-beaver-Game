@@ -4167,6 +4167,7 @@
               entry.treasureName = tName;
               entry.woodAmount = 0;
             }
+            this.syncMaxStamina(true);
             this.markGiftLogClaimed(giftId, visitorName, 0, tId, tName);
             bannerMsg = wasNewTreasure
               ? `${visitorName}さんからのお宝「${tName}」を受け取り、お宝図鑑に穴埋めされました！`
@@ -4617,13 +4618,13 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
           getMaxStamina(level = this.state ? this.state.beaver.damLevel : 1) {
-            const safeLv = Math.max(1, Math.floor(Number(level) || 1));
-            const baseMax = 10 + (safeLv - 1) * 1;
-            const colStamina = typeof this.getCollectionStaminaBonus === 'function'
-              ? this.getCollectionStaminaBonus().totalBonus
-              : 0;
-            return baseMax + colStamina;
-          }
+        const safeLv = Math.max(1, Math.floor(Number(level) || 1));
+        const baseMax = 10 + (safeLv - 1) * 1;
+        const colBonus = typeof this.getCollectionBonuses === 'function'
+          ? Number(this.getCollectionBonuses().bonusStamina || 0)
+          : 0;
+        return baseMax + colBonus;
+      }
 
       syncMaxStamina(refillToMax = true) {
         if (!this.state || !this.state.stamina) return 0;
@@ -4637,6 +4638,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           st.lastRegenAt = Date.now();
         } else if (st.current > newMax) {
           st.current = newMax;
+        }
+        if (typeof this.updateStaminaUI === 'function') {
+          this.updateStaminaUI();
         }
         return diff;
       }
