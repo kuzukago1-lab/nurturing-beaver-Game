@@ -3374,17 +3374,8 @@
           rarityBadge.className = rStyle.badgeClass + ' px-3 py-0.5 rounded-full text-xs font-extrabold shadow';
         }
         if (emojiEl) {
-          const chosenMotifHref = this.getItemMotifIconHref(chosen);
-          emojiEl.className = `${rStyle.frameClass} relative w-24 h-24 rounded-3xl p-2.5 flex flex-col items-center justify-center shadow-md select-none`;
-          emojiEl.innerHTML = `
-            <div class="relative w-12 h-12 flex items-center justify-center">
-              <svg class="w-12 h-12 treasure-svg" aria-hidden="true"><use href="${this.getCategoryIconHref(chosen.category, true)}"/></svg>
-              <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white border border-amber-300 shadow flex items-center justify-center p-0.5">
-                <svg class="w-full h-full" aria-hidden="true"><use href="${chosenMotifHref}"/></svg>
-              </span>
-            </div>
-            <span class="mt-0.5 px-2 py-0.2 rounded-full text-[10px] font-extrabold bg-white/90 text-amber-950 border border-amber-300/70">${chosen.categoryLabel}</span>
-          `;
+          emojiEl.className = `${rStyle.frameClass} relative w-24 h-24 rounded-3xl p-2 flex flex-col items-center justify-center shadow-md select-none`;
+          emojiEl.innerHTML = this.createTreasureArtworkHtml(chosen, true, 'w-12 h-12');
         }
         if (noEl) noEl.textContent = `No.${String(chosen.id).padStart(3, '0')} / ${chosen.categoryLabel}カテゴリ`;
         if (nameEl) nameEl.textContent = chosen.name;
@@ -8463,5 +8454,6 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
