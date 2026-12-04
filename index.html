@@ -2764,6 +2764,98 @@
           { count: 75,  title: '伝説のトレジャー王', desc: '流木2本獲得率 +20% & どんぐり獲得 +3個' },
           { count: 100, title: 'もくもく川辺の守護神', desc: '全ご利益MAX（流木2本率+25% / どんぐり+4個 / 建築+8pt）' }
         ];
+        this.initWriteBatcher();
+      }
+
+      initWriteBatcher() {
+        this._saveTimer = null;
+        this._saveInFlight = false;
+        this._pendingSaveDirty = false;
+        this._pendingGiftClaims = new Map();
+        this._flushDelayMs = 800;
+
+        const flushOnHide = () => {
+          this.flushWriteBatch(true);
+        };
+        window.addEventListener('pagehide', flushOnHide);
+        window.addEventListener('beforeunload', flushOnHide);
+      }
+
+      scheduleBatchSave(delayMs = this._flushDelayMs) {
+        if (!this.state) return;
+        this._pendingSaveDirty = true;
+        if (this._saveTimer) {
+          clearTimeout(this._saveTimer);
+        }
+        this._saveTimer = setTimeout(() => {
+          this._saveTimer = null;
+          this.flushWriteBatch(false);
+        }, delayMs);
+      }
+
+      enqueueGiftClaimWrite(giftId, payload = { woodClaimed: true, claimed: true }) {
+        const fb = this.storage && typeof this.storage.getFb === 'function' ? this.storage.getFb() : null;
+        const uid = (this.storage && this.storage.uid) || (this.state && this.state.user && this.state.user.uid);
+        if (!fb || !uid || !this.storage.onlineConnected || !giftId) return;
+
+        this._pendingGiftClaims.set(giftId, { uid, giftId, payload });
+        this.scheduleBatchSave(this._flushDelayMs);
+      }
+
+      async flushWriteBatch(forceImmediate = false) {
+        if (this._saveTimer) {
+          clearTimeout(this._saveTimer);
+          this._saveTimer = null;
+        }
+        if (this._saveInFlight) {
+          if (forceImmediate) this._pendingSaveDirty = true;
+          return;
+        }
+
+        const needSave = this._pendingSaveDirty && Boolean(this.state);
+        const giftBatch = Array.from(this._pendingGiftClaims.values());
+        if (!needSave && giftBatch.length === 0) return;
+
+        this._saveInFlight = true;
+        this._pendingSaveDirty = false;
+        this._pendingGiftClaims.clear();
+
+        try {
+          const fb = this.storage && typeof this.storage.getFb === 'function' ? this.storage.getFb() : null;
+          if (fb && this.storage.onlineConnected && giftBatch.length > 0) {
+            if (typeof fb.writeBatch === 'function' && typeof fb.doc === 'function') {
+              const batch = fb.writeBatch(fb.db);
+              giftBatch.forEach((item) => {
+                const ref = fb.doc(fb.db, 'players', item.uid, 'guestbook', item.giftId);
+                batch.set(ref, item.payload, { merge: true });
+              });
+              await batch.commit();
+            } else if (typeof fb.setDoc === 'function' && typeof fb.doc === 'function') {
+              await Promise.all(
+                giftBatch.map((item) =>
+                  fb.setDoc(fb.doc(fb.db, 'players', item.uid, 'guestbook', item.giftId), item.payload, { merge: true })
+                )
+              );
+            }
+          }
+
+          if (needSave && this.storage && typeof this.storage.saveGameData === 'function') {
+            await this.storage.saveGameData(this.state);
+          }
+        } catch (err) {
+          console.warn('バッチ書き込みに失敗しました:', err);
+          if (needSave) this._pendingSaveDirty = true;
+          giftBatch.forEach((item) => {
+            if (!this._pendingGiftClaims.has(item.giftId)) {
+              this._pendingGiftClaims.set(item.giftId, item);
+            }
+          });
+        } finally {
+          this._saveInFlight = false;
+          if (this._pendingSaveDirty || this._pendingGiftClaims.size > 0) {
+            this.scheduleBatchSave(this._flushDelayMs);
+          }
+        }
       }
 
       buildCollectionCatalog() {
@@ -3439,8 +3531,8 @@
         this.applyResponsiveZoom();
         this.setupCanvas();
         this.bindEvents();
+        this.initWriteBatcher(); // ★ ここに追加
         this.syncStartScreenState();
-        this.syncTopPageState();
         await this.autoReceiveGiftsAndLogVisitors(true);
         await this.storage.saveGameData(this.state);
 
@@ -3969,6 +4061,142 @@
           this.spawnParticles('wood', Math.min(8, grantedWood + 3));
           this.showGiftReceivedBanner(`${visitorName}さんからの流木+${grantedWood}本を受け取りました！`, 3400);
           return true;
+        } finally {
+          this._claimingGiftId = null;
+        }
+      }
+
+      async claimGiftById(giftId) {
+        if (!this.state || !giftId) return false;
+        if (this._claimingGiftId === giftId) return false;
+        this._claimingGiftId = giftId;
+
+        const snapshot = {
+          wood: Number(this.state.user.wood || 0),
+          coins: Number(this.state.user.coins || 0),
+          claimedGiftIds: Array.isArray(this.state.claimedGiftIds) ? [...this.state.claimedGiftIds] : [],
+          guestbook: Array.isArray(this.state.guestbook) ? JSON.parse(JSON.stringify(this.state.guestbook)) : [],
+          activityLogs: Array.isArray(this.state.activityLogs) ? JSON.parse(JSON.stringify(this.state.activityLogs)) : [],
+          dailyChest: this.state.dailyChest ? JSON.parse(JSON.stringify(this.state.dailyChest)) : null
+        };
+
+        try {
+          if (!Array.isArray(this.state.guestbook)) this.state.guestbook = [];
+          if (!Array.isArray(this.state.claimedGiftIds)) this.state.claimedGiftIds = [];
+          if (!Array.isArray(this.state.activityLogs)) this.state.activityLogs = [];
+
+          const claimedSet = new Set(this.state.claimedGiftIds);
+          const entry = this.state.guestbook.find((g) => g && g.id === giftId) || null;
+
+          if (claimedSet.has(giftId) || (entry && entry.claimed)) {
+            claimedSet.add(giftId);
+            this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
+            if (entry) entry.claimed = true;
+            this.markGiftLogClaimed(giftId);
+            this.renderGuestbook();
+            this.renderActivityLogs();
+            this.showToast('このお裾分けはすでに受け取り済みです');
+            return false;
+          }
+
+          const matchedLog = this.state.activityLogs.find(
+            (l) => l && (l.giftId === giftId || l.id === `visit_gb_${giftId}`)
+          );
+          const localMeta = this.resolveTreasureGiftMeta(
+            (entry && entry.treasureId) || (matchedLog && matchedLog.treasureId) || 0,
+            (entry && entry.treasureName) || (matchedLog && matchedLog.treasureName) || '',
+            (entry && entry.message) || (matchedLog && matchedLog.text) || '',
+            this.collectionCatalog || []
+          );
+
+          const tId = localMeta.treasureId || 0;
+          let tName = localMeta.treasureName || '';
+          const isTreasureGift = Boolean(
+            tId > 0 ||
+            (entry && entry.action === 'gift_treasure') ||
+            (matchedLog && matchedLog.action === 'gift_treasure')
+          );
+          const grantedWood = (tId > 0 || isTreasureGift)
+            ? 0
+            : (entry ? Math.max(1, Number(entry.woodAmount) || 1) : 1);
+          const visitorName = (entry && entry.visitorName) || (matchedLog && matchedLog.visitorName) || 'ななしの訪問者';
+
+          claimedSet.add(giftId);
+          this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
+          if (entry) {
+            entry.claimed = true;
+            entry.woodAmount = grantedWood;
+            if (isTreasureGift) entry.action = 'gift_treasure';
+          }
+
+          let bannerMsg = '';
+          let wasNewTreasure = false;
+
+          if (tId > 0) {
+            if (!this.state.dailyChest) {
+              this.state.dailyChest = { lastOpenedDate: '', collectedIds: [], itemCounts: {}, totalOpened: 0 };
+            }
+            const dc = this.state.dailyChest;
+            if (!dc.itemCounts || typeof dc.itemCounts !== 'object') dc.itemCounts = {};
+            const cSet = new Set(Array.isArray(dc.collectedIds) ? dc.collectedIds.map(Number) : []);
+            wasNewTreasure = !cSet.has(tId);
+            cSet.add(tId);
+            dc.collectedIds = Array.from(cSet).sort((a, b) => a - b);
+            dc.itemCounts[tId] = Math.max(0, Number(dc.itemCounts[tId] || 0)) + 1;
+
+            const cItem = (this.collectionCatalog || []).find((c) => Number(c.id) === tId);
+            tName = tName || (cItem ? cItem.name : `No.${tId}`);
+            if (entry) {
+              entry.treasureId = tId;
+              entry.treasureName = tName;
+              entry.woodAmount = 0;
+            }
+            this.markGiftLogClaimed(giftId, visitorName, 0, tId, tName);
+            bannerMsg = wasNewTreasure
+              ? `${visitorName}さんからのお宝「${tName}」を受け取り、お宝図鑑に穴埋めされました！`
+              : `${visitorName}さんからのお宝「${tName}」を受け取りました！（所持数+1）`;
+          } else {
+            this.state.user.wood = Number(this.state.user.wood || 0) + grantedWood;
+            this.markGiftLogClaimed(giftId, visitorName, grantedWood, 0, '');
+            bannerMsg = `${visitorName}さんからの流木+${grantedWood}本を受け取りました！`;
+          }
+
+          this.updateUI();
+          this.renderGuestbook();
+          this.renderActivityLogs();
+          if (tId > 0) {
+            this.renderCollectionTab();
+            this.sound.playChime();
+            this.spawnParticles('sparkle', 8);
+          } else {
+            this.sound.playChime();
+            this.spawnParticles('wood', Math.min(8, grantedWood + 3));
+          }
+          this.showGiftReceivedBanner(bannerMsg, 3500);
+
+          if (typeof this.enqueueGiftClaimWrite === 'function') {
+            this.enqueueGiftClaimWrite(giftId, { woodClaimed: true, claimed: true });
+          }
+          if (typeof this.scheduleBatchSave === 'function') {
+            this.scheduleBatchSave(this._flushDelayMs || 800);
+          }
+          return true;
+        } catch (err) {
+          console.warn('受け取り処理でエラーが発生したためロールバックします:', err);
+          this.state.user.wood = snapshot.wood;
+          this.state.user.coins = snapshot.coins;
+          this.state.claimedGiftIds = snapshot.claimedGiftIds;
+          this.state.guestbook = snapshot.guestbook;
+          this.state.activityLogs = snapshot.activityLogs;
+          if (snapshot.dailyChest) {
+            this.state.dailyChest = snapshot.dailyChest;
+          }
+          this.updateUI();
+          this.renderGuestbook();
+          this.renderActivityLogs();
+          this.renderCollectionTab();
+          this.showToast('受け取りの反映に失敗したため元の状態に戻しました');
+          return false;
         } finally {
           this._claimingGiftId = null;
         }
