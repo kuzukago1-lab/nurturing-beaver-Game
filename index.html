@@ -1162,30 +1162,7 @@
         </div>
       </div>
 
-      <!-- 他の端末・アカウントからID＋8桁パスワードでログイン -->
-      <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 space-y-2.5">
-        <div class="text-xs font-extrabold text-sky-950">別の端末・アカウントへログイン（ID + 8桁パス）</div>
-        <p class="text-[11px] text-sky-800 leading-relaxed">
-          ログインしたいアカウントID（6桁数字）と設定済みの8桁パスワードを入力してください。同一アカウントが他端末で稼働中の場合は二重ログインを防止します。
-        </p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div>
-            <label for="input-modal-transfer-id" class="block text-[11px] font-bold text-sky-900 mb-0.5">アカウントID</label>
-            <div class="flex items-center rounded-xl border border-sky-300 bg-white overflow-hidden">
-              <span class="px-2 py-1.5 bg-sky-100 text-sky-900 font-extrabold text-xs border-r border-sky-200">BV-</span>
-              <input id="input-modal-transfer-id" type="text" inputmode="numeric" maxlength="6" placeholder="123456" class="w-full px-2.5 py-1.5 text-xs font-extrabold text-sky-950 focus:outline-none">
-            </div>
-          </div>
-          <div>
-            <label for="input-modal-transfer-code" class="block text-[11px] font-bold text-sky-900 mb-0.5">パスワード（8桁）</label>
-            <input id="input-modal-transfer-code" type="password" inputmode="numeric" maxlength="8" placeholder="12345678" class="w-full px-2.5 py-1.5 rounded-xl border border-sky-300 bg-white text-xs font-extrabold text-sky-950 focus:outline-none">
-          </div>
-        </div>
-        <button type="button" id="btn-exec-modal-transfer" class="btn-game w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-extrabold shadow transition">
-          このIDと8桁パスワードでログイン
-        </button>
       </div>
-    </div>
   </div>
 
   <!-- 名前変更・初期化パスワード確認用カスタムモーダル -->
@@ -3025,6 +3002,11 @@
       }
 
       openTreasurePreviewModal(treasureId) {
+        const toastEl = document.getElementById('toast-message') || document.querySelector('[id*="toast"]');
+        if (toastEl) {
+          toastEl.classList.add('hidden', 'opacity-0');
+        }
+
         const numId = Math.max(1, Math.min(100, Math.floor(Number(treasureId) || 1)));
         const catalog = Array.isArray(this.collectionCatalog) ? this.collectionCatalog : [];
         const item = catalog.find((c) => Number(c.id) === numId) || {
@@ -5623,11 +5605,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             if (!target) return;
             e.preventDefault();
             e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') {
+              e.stopImmediatePropagation();
+            }
             const tid = target.getAttribute('data-treasure-preview-id');
             if (tid && typeof this.openTreasurePreviewModal === 'function') {
               this.openTreasurePreviewModal(tid);
             }
-          });
+          }, true);
         }
 
         on('btn-reissue-transfer-code', 'click', async () => {
@@ -5649,27 +5634,6 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.updateUI();
           this.sound.playChime();
           this.showToast('新しい8桁パスワードを更新しました');
-        });
-
-        const modalTrId = document.getElementById('input-modal-transfer-id');
-        if (modalTrId) {
-          modalTrId.addEventListener('input', (e) => {
-            const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 6);
-            if (e.target.value !== digits) e.target.value = digits;
-          });
-        }
-        const modalTrCode = document.getElementById('input-modal-transfer-code');
-        if (modalTrCode) {
-          modalTrCode.addEventListener('input', (e) => {
-            const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 8);
-            if (e.target.value !== digits) e.target.value = digits;
-          });
-        }
-
-        on('btn-exec-modal-transfer', 'click', async () => {
-          const idVal = document.getElementById('input-modal-transfer-id').value;
-          const codeVal = document.getElementById('input-modal-transfer-code').value;
-          await this.performTransferLoad(idVal, codeVal);
         });
 
         on('btn-regenerate-start-id', 'click', () => {
@@ -8247,4 +8211,5 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
