@@ -1165,6 +1165,43 @@
         </div>
       </div>
 
+      <!-- 引き継ぎ申請・コード表示・旧データ手動削除パネル -->
+      <div id="transfer-control-panel" class="p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-extrabold text-sky-950">データ引き継ぎ管理</span>
+          <span id="ui-transfer-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-stone-200 text-stone-700">
+            未申請
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 bg-white border border-sky-200 rounded-xl px-3 py-2">
+          <span class="text-xs font-bold text-sky-800">発行コード</span>
+          <span id="ui-transfer-pending-code" class="text-xs sm:text-sm font-extrabold tracking-wider text-sky-950">
+            未発行
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button
+            type="button"
+            id="btn-request-transfer"
+            class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs transition"
+          >
+            引き継ぎ申請（コード発行・自動ロック）
+          </button>
+
+          <button
+            type="button"
+            id="btn-complete-transfer-delete-source"
+            class="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs transition"
+          >
+            新端末へ移動が完了したので旧データを削除して新しく始める
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
       </div>
   </div>
 
@@ -3596,6 +3633,14 @@
         window.addEventListener('beforeunload', () => {
           this.storage.releaseSessionLock();
         });
+
+        // リロード直後に睡眠状態で固まって見えないよう初期アクションを整える
+        if (this.beaverAnim && this.beaverAnim.action === 'sleep') {
+          this.beaverAnim.action = 'idle';
+          this.beaverAnim.sleepHasClosedEyes = false;
+          this.beaverAnim.yOffset = 0;
+          this.beaverAnim.targetYOffset = 0;
+        }
 
         requestAnimationFrame(() => this.loop());
       }
@@ -6233,6 +6278,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           }
         });
 
+        on('btn-request-transfer', 'click', async () => {
+          await this.requestAccountTransfer();
+        });
+
+        on('btn-complete-transfer-delete-source', 'click', () => {
+          this.handleManualDeleteAfterTransfer();
+        });
+
         const rulesOverlay = document.getElementById('rules-modal-overlay');
         const openRules = () => rulesOverlay && rulesOverlay.classList.remove('hidden');
         const closeRules = () => rulesOverlay && rulesOverlay.classList.add('hidden');
@@ -6523,6 +6576,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               : 'px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-extrabold transition inline-flex items-center gap-1 shadow-2xs';
           }
         }
+
+        this.renderTransferStatusUI();
       }
 
       renderNeighbors() {
@@ -8451,9 +8506,287 @@ renderGuestbook() {
           }
         }
         ctx.restore();
-
         ctx.restore();
       }
+      // ========================================================================
+      // 引き継ぎ申請（自動ロック・コード発行）＆ 旧データ削除（手動ボタン）
+      // ========================================================================
+
+      getTransferInfo() {
+        if (!this.state) this.state = {};
+        if (!this.state.user) this.state.user = {};
+        const tr = this.state.transfer && typeof this.state.transfer === 'object'
+          ? this.state.transfer
+          : {};
+        const code = String(tr.code || this.state.user.transferCode || '').trim();
+        const status = tr.status === 'pending' ? 'pending' : (code ? 'pending' : 'none');
+        return {
+          status,
+          code,
+          autoLocked: Boolean(tr.autoLocked ?? (status === 'pending')),
+          requestedAt: Number(tr.requestedAt || 0) || 0,
+          lockedAt: Number(tr.lockedAt || 0) || 0
+        };
+      }
+
+      generateTransferCode8() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          return String(arr[0] % 100000000).padStart(8, '0');
+        }
+        return String(Math.floor(Math.random() * 100000000)).padStart(8, '0');
+      }
+
+      /**
+       * 手順1: 移動申請時に最新セーブを保存し、コード発行・pending化・自動ロックを実行
+       * （旧データはここでは削除せず、手動ボタン操作まで保持する）
+       */
+      async requestAccountTransfer(customCode = '') {
+        if (!this.state || !this.state.user) {
+          this.showToast('セーブデータが見つかりません');
+          return null;
+        }
+
+        const nowMs = Date.now();
+        const currentInfo = this.getTransferInfo();
+        const normalizedCustom = String(customCode || '').replace(/[^0-9]/g, '').slice(0, 8);
+        const code = /^\d{8}$/.test(normalizedCustom)
+          ? normalizedCustom
+          : (/^\d{8}$/.test(currentInfo.code) ? currentInfo.code : this.generateTransferCode8());
+
+        // 最新状態を保存してから引き継ぎ申請状態へ移行
+        if (this.storage && typeof this.storage.saveGameData === 'function') {
+          await this.storage.saveGameData(this.state);
+        }
+
+        if (this.state.user.accountId && this.storage && typeof this.storage.acquireOrRenewSessionLock === 'function') {
+          await this.storage.acquireOrRenewSessionLock(this.state.user.accountId);
+        }
+
+        this.state.user.transferCode = code;
+        this.state.transfer = {
+          status: 'pending',
+          code,
+          autoLocked: true,
+          requestedAt: currentInfo.requestedAt || nowMs,
+          lockedAt: nowMs
+        };
+
+        if (this.storage && typeof this.storage.saveGameData === 'function') {
+          await this.storage.saveGameData(this.state);
+        }
+
+        if (typeof this.addActivityLog === 'function') {
+          this.addActivityLog('引き継ぎ申請を実行し、自動ロックと引き継ぎコードを発行しました（旧データは手動削除待ち）', '#ico-edit');
+        }
+        if (this.sound && typeof this.sound.playChime === 'function') {
+          this.sound.playChime();
+        }
+
+        this.renderTransferStatusUI();
+        if (typeof this.updateUI === 'function') {
+          this.updateUI();
+        }
+        this.showToast('引き継ぎコードを発行し、自動ロック（移動申請中）を反映しました');
+        return this.state.transfer;
+      }
+
+      /**
+       * 手順2〜3: 新端末での動作確認後に、元端末の手動ボタンから旧データを完全削除し
+       * 新規ビーバーの育成開始画面へ戻す
+       */
+      async completeTransferAndResetSource() {
+        const info = this.getTransferInfo();
+        const sourceUid = this.state && this.state.user ? this.state.user.uid : null;
+        const sourceAccountId = this.state && this.state.user ? this.state.user.accountId : null;
+
+        // 1. 元端末側のセッションロック解放＆旧プレイヤー文書削除（新端末側のデータはuid/accountId単位で分離）
+        if (this.storage && typeof this.storage.releaseSessionLock === 'function') {
+          await this.storage.releaseSessionLock(sourceAccountId);
+        }
+        if (this.storage && typeof this.storage.deletePlayerDocumentCompletely === 'function') {
+          await this.storage.deletePlayerDocumentCompletely(sourceUid, sourceAccountId);
+        }
+
+        // 2. 元端末側のローカル／ゲーム状態を初期化
+        if (this.storage && typeof this.storage.resetGameData === 'function') {
+          this.state = await this.storage.resetGameData();
+        } else {
+          this.state = {
+            registered: false,
+            user: {
+              uid: sourceUid,
+              accountId: this.storage && typeof this.storage.generateAccountId === 'function'
+                ? this.storage.generateAccountId()
+                : '',
+              ownerName: '',
+              transferCode: '',
+              wood: 0,
+              coins: 0,
+              favoriteIds: [],
+              claimedGiftIds: [],
+              guestbook: []
+            },
+            beaver: {
+              name: '',
+              damLevel: 1,
+              damProgress: 0,
+              hunger: 20,
+              mood: 80,
+              totalFed: 0,
+              color: '#5c3317',
+              bodyStyle: {
+                headSize: 'medium',
+                waistSize: 'medium',
+                tailLength: 'medium',
+                tailSize: 'medium'
+              }
+            },
+            transfer: {
+              status: 'none',
+              code: '',
+              autoLocked: false,
+              requestedAt: 0,
+              lockedAt: 0
+            }
+          };
+        }
+
+        this.state.registered = false;
+        this.state.transfer = {
+          status: 'none',
+          code: '',
+          autoLocked: false,
+          requestedAt: 0,
+          lockedAt: 0
+        };
+        this.pendingStartAccountId = this.state.user ? this.state.user.accountId : '';
+        this.pendingStartTransferCode = '';
+        this.visitingTarget = null;
+        if (this.notifiedGiftToastIds && typeof this.notifiedGiftToastIds.clear === 'function') {
+          this.notifiedGiftToastIds.clear();
+        }
+
+        if (typeof this.syncStartScreenState === 'function') {
+          this.syncStartScreenState();
+        }
+        this.renderTransferStatusUI();
+        if (typeof this.updateUI === 'function') {
+          this.updateUI();
+        }
+        if (typeof this.renderActivityLogs === 'function') {
+          this.renderActivityLogs();
+        }
+        if (typeof this.renderNeighbors === 'function') {
+          this.renderNeighbors();
+        }
+        if (typeof this.renderFriendsTab === 'function') {
+          this.renderFriendsTab();
+        }
+        if (typeof this.renderGuestbook === 'function') {
+          this.renderGuestbook();
+        }
+
+        const startOverlay = document.getElementById('start-screen-overlay');
+        if (startOverlay) {
+          startOverlay.classList.remove('hidden');
+        }
+        requestAnimationFrame(() => {
+          if (typeof this.renderStartCustomizationOptions === 'function') {
+            this.renderStartCustomizationOptions();
+          }
+          if (typeof this.drawStartPreview === 'function') {
+            this.drawStartPreview();
+          }
+        });
+
+        if (this.sound && typeof this.sound.playChime === 'function') {
+          this.sound.playChime();
+        }
+        this.showToast(
+          info.status === 'pending'
+            ? '旧データを削除しました。新しいビーバーを作成して育成を始められます！'
+            : 'データを初期化し、新しいビーバーの作成画面に戻りました'
+        );
+      }
+
+      /**
+       * 手動ボタン押下時の確認ダイアログ
+       * （既存の openModal がある場合はそれを流用）
+       */
+      handleManualDeleteAfterTransfer() {
+        const info = this.getTransferInfo();
+        const confirmText = [
+          '【新端末での動作確認後の旧データ削除】',
+          '新端末側で引き継ぎコードによるログインとデータの読み込み・保存が完了していることを必ずご確認ください。',
+          '実行すると、この元端末側の旧データは完全削除され、新しいビーバーの育成開始画面に戻ります（新端末側のデータには影響しません）。'
+        ].join('\n');
+
+        if (typeof this.openModal === 'function') {
+          this.openModal({
+            title: '新端末へ移動が完了したので旧データを削除して新しく始める',
+            desc: confirmText,
+            showInput: false,
+            showPasswordInput: false,
+            onConfirm: async () => {
+              await this.completeTransferAndResetSource();
+            }
+          });
+
+          const descEl = document.getElementById('modal-desc');
+          const confirmBtn = document.getElementById('modal-confirm');
+          if (descEl) {
+            descEl.className = 'text-xs sm:text-sm text-rose-900 bg-rose-50 border-2 border-rose-300 rounded-2xl p-3 mb-3 whitespace-pre-line font-bold leading-relaxed';
+          }
+          if (confirmBtn) {
+            confirmBtn.textContent = info.status === 'pending'
+              ? '移動完了を確認済み：旧データを削除して新しく始める'
+              : '旧データを削除して新しく始める';
+            confirmBtn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-extrabold shadow';
+          }
+          return;
+        }
+
+        if (window.confirm(confirmText)) {
+          this.completeTransferAndResetSource();
+        }
+      }
+
+      /**
+       * 引き継ぎコード・移動申請中（pending）表示と手動削除ボタンの状態を同期
+       */
+      renderTransferStatusUI() {
+        const info = this.getTransferInfo();
+        const isPending = info.status === 'pending';
+        const codeText = info.code
+          ? (typeof this.formatSecretCode === 'function' ? this.formatSecretCode(info.code) : info.code)
+          : '未発行';
+
+        const statusBadge = document.getElementById('ui-transfer-status-badge');
+        if (statusBadge) {
+          statusBadge.textContent = isPending ? '移動申請中（自動ロック中）' : '未申請';
+          statusBadge.className = isPending
+            ? 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white shadow-2xs'
+            : 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-stone-200 text-stone-700';
+        }
+
+        const codeEl = document.getElementById('ui-transfer-pending-code');
+        if (codeEl) {
+          codeEl.textContent = codeText;
+        }
+
+        const modalCodeEl = document.getElementById('modal-my-transfer-code');
+        if (modalCodeEl && info.code) {
+          modalCodeEl.textContent = codeText;
+        }
+
+        const deleteBtn = document.getElementById('btn-complete-transfer-delete-source');
+        if (deleteBtn) {
+          deleteBtn.disabled = false;
+        }
+      }
+
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
