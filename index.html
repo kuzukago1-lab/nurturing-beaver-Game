@@ -270,10 +270,10 @@
         </p>
       </div>
 
-      <!-- 登録済みアカウント（スマホ・PC）からID＋8桁パスワードでログインするエリア -->
+      <!-- 登録済みアカウント（スマホ・PC）からID＋引き継ぎコード（8桁）でログインするエリア -->
       <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 mb-3">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-extrabold text-sky-950">スマホ・PCからIDと8桁パスワードでログイン</span>
+          <span class="text-xs font-extrabold text-sky-950">スマホ・PCからIDと引き継ぎコード（8桁）でログイン</span>
           <button type="button" id="btn-toggle-start-transfer" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-extrabold transition">
             ログインを開く
           </button>
@@ -288,7 +288,7 @@
               </div>
             </div>
             <div>
-              <label for="input-start-transfer-code" class="block text-[11px] font-bold text-sky-900 mb-0.5">パスワード（8桁数字）</label>
+              <label for="input-start-transfer-code" class="block text-[11px] font-bold text-sky-900 mb-0.5">引き継ぎコード（8桁数字）</label>
               <input id="input-start-transfer-code" type="password" inputmode="numeric" maxlength="8" placeholder="例: 48291034" class="w-full px-2.5 py-1.5 rounded-xl border border-sky-300 bg-white text-xs font-extrabold text-sky-950 focus:outline-none">
             </div>
           </div>
@@ -296,7 +296,7 @@
             ログイン情報確認中…
           </p>
           <button type="button" id="btn-exec-start-transfer" class="btn-game w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-xs transition">
-            このIDと8桁パスワードでログイン
+            このIDと引き継ぎコードでログイン
           </button>
         </div>
       </div>
@@ -320,7 +320,7 @@
           </div>
         </div>
         <div class="flex items-center justify-between pt-1 border-t border-amber-200/80 text-xs">
-          <span class="font-bold text-amber-800">認証方式：<strong class="text-amber-950">ID + 8桁パスワード（2段階）</strong></span>
+          <span class="font-bold text-amber-800">認証方式：<strong class="text-amber-950">ID + 引き継ぎコード（8桁）</strong></span>
           <span class="text-[10px] font-bold text-amber-700">二重ログイン防止付き</span>
         </div>
       </div>
@@ -4418,10 +4418,33 @@
           const currentUid = this.storage.uid || this.state.user.uid;
           const sourceUid = res.sourceUid;
           const imported = this.storage.normalizeLoadedData(res.data);
+
+          const savedTransfer = (imported.transfer && typeof imported.transfer === 'object')
+            ? imported.transfer
+            : {};
+          const rawTransferFromDoc = (res.data && res.data.transfer && typeof res.data.transfer === 'object')
+            ? res.data.transfer
+            : {};
+          const expectedTransferCode = String(
+            rawTransferFromDoc.code || savedTransfer.code || (res.data && res.data.transferCode) || imported.user.transferCode || ''
+          ).replace(/[^0-9]/g, '').slice(0, 8);
+
+          if (expectedTransferCode && expectedTransferCode !== code) {
+            this.showToast('引き継ぎコードが一致しません。最新の引き継ぎコードをご確認ください');
+            return;
+          }
+
           imported.registered = true;
           imported.user.uid = currentUid;
           imported.user.accountId = fullId;
-          imported.user.transferCode = code;
+          imported.user.transferCode = '';
+          imported.transfer = {
+            ...savedTransfer,
+            status: 'used',
+            code: '',
+            autoLocked: false,
+            usedAt: Date.now()
+          };
 
           // 移行元端末のFirestoreゲストブックに未受取プレゼントが残っていれば引き継ぐ
           const fb = this.storage.getFb();
