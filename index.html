@@ -2216,6 +2216,28 @@
         }
       }
 
+      async verifyIsCurrentAccountOwner(accountId) {
+        const normalizedId = String(accountId || '').trim().toUpperCase();
+        if (!/^BV-\d{6}$/.test(normalizedId)) return true;
+        const fb = this.getFb();
+        const currentUid = this.uid;
+        if (!fb || !this.onlineConnected || !currentUid) return true;
+
+        try {
+          const regSnap = await fb.getDoc(fb.doc(fb.db, 'account_registry', normalizedId));
+          if (regSnap.exists()) {
+            const regUid = regSnap.data().uid;
+            if (regUid && regUid !== currentUid) {
+              return false;
+            }
+          }
+          return true;
+        } catch (err) {
+          console.warn('オーナー照合に失敗したため安全側で判定します:', err);
+          return true;
+        }
+      }
+
       async reserveUniqueAccountId(preferredId = null, uid = null) {
         const activeUid = uid || this.uid || 'local_player_001';
         const fb = this.getFb();
@@ -4427,9 +4449,9 @@
           await this.storage.saveGameData(this.state);
           await this.storage.reserveUniqueAccountId(fullId, currentUid);
 
-          // 別端末の古いプレイヤーデータ（sourceUid）をFirestoreから自動削除し、重複出品を解消
+          // 起動完了後に安全に削除できるよう、移行元UIDを控えておく
           if (sourceUid && sourceUid !== currentUid && !String(sourceUid).startsWith('local_')) {
-            await this.storage.deletePlayerDocumentCompletely(sourceUid, fullId);
+            this._pendingDeleteSource = { sourceUid, accountId: fullId };
           }
 
           this.neighbors = await this.storage.fetchNeighbors(this.state.user.accountId);
@@ -4450,6 +4472,37 @@
             statusMsgEl.classList.add('hidden');
           }
         }
+      }
+      
+      async cleanupMigratedSourceAfterBoot() {
+        const pending = this._pendingDeleteSource;
+        if (!pending || !pending.sourceUid || !pending.accountId) return false;
+
+        const currentUid =
+          (this.storage && this.storage.uid) ||
+          (this.state && this.state.user && this.state.user.uid);
+        if (!currentUid || pending.sourceUid === currentUid) {
+          this._pendingDeleteSource = null;
+          return false;
+        }
+        if (String(pending.sourceUid).startsWith('local_')) {
+          this._pendingDeleteSource = null;
+          return false;
+        }
+
+        if (this.storage && typeof this.storage.verifyIsCurrentAccountOwner === 'function') {
+          const isOwner = await this.storage.verifyIsCurrentAccountOwner(pending.accountId);
+          if (!isOwner) return false;
+        }
+
+        const deleted = await this.storage.deletePlayerDocumentCompletely(
+          pending.sourceUid,
+          pending.accountId
+        );
+        if (deleted) {
+          this._pendingDeleteSource = null;
+        }
+        return deleted;
       }
 
       openTransferModal() {
@@ -8447,6 +8500,7 @@ renderGuestbook() {
       game.setLoadingState(true, '読込中。。。');
       try {
         await game.init();
+        await game.cleanupMigratedSourceAfterBoot();
       } finally {
         game.setLoadingState(false);
       }
@@ -8454,6 +8508,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
