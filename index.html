@@ -2687,7 +2687,16 @@
               wood: Number(prof.wood ?? userObj.wood ?? 0),
               color: prof.color || beaverObj.color || '#5c3317',
               bodyStyle: prof.bodyStyle || beaverObj.bodyStyle || null,
-              comment: 'オンライン川辺で活動中！',
+              comment: (() => {
+                const hVal = Number(prof.hunger ?? beaverObj.hunger ?? 20);
+                const mVal = Number(prof.mood ?? beaverObj.mood ?? 80);
+                const lvVal = Number(prof.damLevel ?? beaverObj.damLevel ?? 1);
+                if (hVal >= 75) return 'おなかがすいて川辺をうろうろ中…';
+                if (mVal <= 30) return 'のんびり気分で川辺をおさんぽ中';
+                if (mVal >= 80) return 'ごきげんいっぱいで川辺を満喫中！';
+                if (lvVal >= 10) return '立派なダムをコツコツ整備中！';
+                return 'オンライン川辺で活動中！';
+              })(),
               visitedToday: false,
               _updatedAt: updatedAt
             };
