@@ -6745,7 +6745,12 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (!container) return;
         container.innerHTML = '';
 
-        const favorites = this.neighbors.filter((n) => this.state.user.favoriteIds.includes(n.uid));
+        const favIds = Array.isArray(this.state?.user?.favoriteIds)
+          ? this.state.user.favoriteIds.map((id) => String(id).trim()).filter(Boolean)
+          : [];
+        const favorites = (Array.isArray(this.neighbors) ? this.neighbors : []).filter((n) =>
+          favIds.includes(String(n?.uid || '').trim())
+        );
         favorites.sort((a, b) => {
           if (this.friendSortMode === 'dam_desc') {
             if (b.damLevel !== a.damLevel) return b.damLevel - a.damLevel;
