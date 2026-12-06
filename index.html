@@ -4728,12 +4728,46 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const container = document.getElementById('activity-log-window');
         if (!container) return;
         const rawLogs = Array.isArray(this.state && this.state.activityLogs) ? this.state.activityLogs : [];
-        // 【修正後】お裾分け通知 ＋ 実際の操作・イベント発生ログの両方を表示する箇所
-        const logs = rawLogs.filter((entry) => {
-          if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
-          if (entry.id === 'log_init') return false;
-          return true;
-        });
+        // 【修正後】未受取のお裾分け通知を優先して残しつつ、表示件数を上限（30件）に制限
+        const MAX_DISPLAY_LOGS = 30;
+        const filteredLogs = rawLogs
+          .map((entry, idx) => ({ entry, idx }))
+          .filter(({ entry }) => {
+            if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
+            if (entry.id === 'log_init') return false;
+            return true;
+          });
+
+        const isUnclaimedGift = (entry) => {
+          const isGiftNotice = Boolean(
+            entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
+          );
+          return isGiftNotice && !Boolean(entry.giftClaimed);
+        };
+
+        const sortNewestFirst = (a, b) => {
+          const ta = Number(a.entry.timestamp) || 0;
+          const tb = Number(b.entry.timestamp) || 0;
+          if (tb !== ta) return tb - ta;
+          return b.idx - a.idx;
+        };
+
+        const unclaimedItems = filteredLogs
+          .filter(({ entry }) => isUnclaimedGift(entry))
+          .sort(sortNewestFirst)
+          .slice(0, MAX_DISPLAY_LOGS);
+
+        const unclaimedSet = new Set(unclaimedItems.map((item) => item.entry));
+        const remainingSlots = Math.max(0, MAX_DISPLAY_LOGS - unclaimedItems.length);
+
+        const otherItems = filteredLogs
+          .filter((item) => !unclaimedSet.has(item.entry))
+          .sort(sortNewestFirst)
+          .slice(0, remainingSlots);
+
+        const logs = [...unclaimedItems, ...otherItems]
+          .sort(sortNewestFirst)
+          .map(({ entry }) => entry);
 
         if (logs.length === 0) {
           container.innerHTML = '<p class="text-[11px] font-bold text-amber-700/80 py-1">まだお裾分け通知や活動の記録はありません。</p>';
@@ -8902,6 +8936,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
