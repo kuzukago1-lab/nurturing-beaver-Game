@@ -6309,6 +6309,10 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.handleManualDeleteAfterTransfer();
         });
 
+        on('btn-random-transfer-code', 'click', async () => {
+          await this.requestAccountTransfer();
+        });
+
         const rulesOverlay = document.getElementById('rules-modal-overlay');
         const openRules = () => rulesOverlay && rulesOverlay.classList.remove('hidden');
         const closeRules = () => rulesOverlay && rulesOverlay.classList.add('hidden');
@@ -8541,11 +8545,16 @@ renderGuestbook() {
         const tr = this.state.transfer && typeof this.state.transfer === 'object'
           ? this.state.transfer
           : {};
-        const code = String(tr.code || this.state.user.transferCode || '').trim();
-        const status = tr.status === 'pending' ? 'pending' : (code ? 'pending' : 'none');
+        const rawCode = tr.code || this.state.user.transferCode || '';
+        const code = String(rawCode).replace(/[^0-9]/g, '').slice(0, 8);
+        const validCode = /^\d{8}$/.test(code) ? code : '';
+        if (validCode && this.state.user.transferCode !== validCode) {
+          this.state.user.transferCode = validCode;
+        }
+        const status = tr.status === 'pending' ? 'pending' : (validCode ? 'pending' : 'none');
         return {
           status,
-          code,
+          code: validCode,
           autoLocked: Boolean(tr.autoLocked ?? (status === 'pending')),
           requestedAt: Number(tr.requestedAt || 0) || 0,
           lockedAt: Number(tr.lockedAt || 0) || 0
@@ -8562,7 +8571,7 @@ renderGuestbook() {
       }
 
       /**
-       * 手順1: 移動申請時に最新セーブを保存し、コード発行・pending化・自動ロックを実行
+       * 手順1: 移動申請時に最新セーブを保存し、ランダム8桁コード発行・pending化・自動ロックを実行
        * （旧データはここでは削除せず、手動ボタン操作まで保持する）
        */
       async requestAccountTransfer(customCode = '') {
@@ -8576,18 +8585,10 @@ renderGuestbook() {
         const normalizedCustom = String(customCode || '').replace(/[^0-9]/g, '').slice(0, 8);
         const code = /^\d{8}$/.test(normalizedCustom)
           ? normalizedCustom
-          : (/^\d{8}$/.test(currentInfo.code) ? currentInfo.code : this.generateTransferCode8());
-
-        // 最新状態を保存してから引き継ぎ申請状態へ移行
-        if (this.storage && typeof this.storage.saveGameData === 'function') {
-          await this.storage.saveGameData(this.state);
-        }
-
-        if (this.state.user.accountId && this.storage && typeof this.storage.acquireOrRenewSessionLock === 'function') {
-          await this.storage.acquireOrRenewSessionLock(this.state.user.accountId);
-        }
+          : this.generateTransferCode8();
 
         this.state.user.transferCode = code;
+        this.state.user.lastUpdatedAt = nowMs;
         this.state.transfer = {
           status: 'pending',
           code,
@@ -8600,8 +8601,12 @@ renderGuestbook() {
           await this.storage.saveGameData(this.state);
         }
 
+        if (this.state.user.accountId && this.storage && typeof this.storage.acquireOrRenewSessionLock === 'function') {
+          await this.storage.acquireOrRenewSessionLock(this.state.user.accountId);
+        }
+
         if (typeof this.addActivityLog === 'function') {
-          this.addActivityLog('引き継ぎ申請を実行し、自動ロックと引き継ぎコードを発行しました（旧データは手動削除待ち）', '#ico-edit');
+          this.addActivityLog(`引き継ぎコード（${code}）をランダム発行し、自動ロックを反映しました（旧データは手動削除待ち）`, '#ico-edit');
         }
         if (this.sound && typeof this.sound.playChime === 'function') {
           this.sound.playChime();
@@ -8611,134 +8616,21 @@ renderGuestbook() {
         if (typeof this.updateUI === 'function') {
           this.updateUI();
         }
-        this.showToast('引き継ぎコードを発行し、自動ロック（移動申請中）を反映しました');
+        this.showToast(`新しい引き継ぎコード（${code}）を発行しました`);
         return this.state.transfer;
       }
 
       /**
-       * 手順2〜3: 新端末での動作確認後に、元端末の手動ボタンから旧データを完全削除し
-       * 新規ビーバーの育成開始画面へ戻す
-       */
-      async completeTransferAndResetSource() {
-        const info = this.getTransferInfo();
-        const sourceUid = this.state && this.state.user ? this.state.user.uid : null;
-        const sourceAccountId = this.state && this.state.user ? this.state.user.accountId : null;
-
-        // 1. 元端末側のセッションロック解放＆旧プレイヤー文書削除（新端末側のデータはuid/accountId単位で分離）
-        if (this.storage && typeof this.storage.releaseSessionLock === 'function') {
-          await this.storage.releaseSessionLock(sourceAccountId);
-        }
-        if (this.storage && typeof this.storage.deletePlayerDocumentCompletely === 'function') {
-          await this.storage.deletePlayerDocumentCompletely(sourceUid, sourceAccountId);
-        }
-
-        // 2. 元端末側のローカル／ゲーム状態を初期化
-        if (this.storage && typeof this.storage.resetGameData === 'function') {
-          this.state = await this.storage.resetGameData();
-        } else {
-          this.state = {
-            registered: false,
-            user: {
-              uid: sourceUid,
-              accountId: this.storage && typeof this.storage.generateAccountId === 'function'
-                ? this.storage.generateAccountId()
-                : '',
-              ownerName: '',
-              transferCode: '',
-              wood: 0,
-              coins: 0,
-              favoriteIds: [],
-              claimedGiftIds: [],
-              guestbook: []
-            },
-            beaver: {
-              name: '',
-              damLevel: 1,
-              damProgress: 0,
-              hunger: 20,
-              mood: 80,
-              totalFed: 0,
-              color: '#5c3317',
-              bodyStyle: {
-                headSize: 'medium',
-                waistSize: 'medium',
-                tailLength: 'medium',
-                tailSize: 'medium'
-              }
-            },
-            transfer: {
-              status: 'none',
-              code: '',
-              autoLocked: false,
-              requestedAt: 0,
-              lockedAt: 0
-            }
-          };
-        }
-
-        this.state.registered = false;
-        this.state.transfer = {
-          status: 'none',
-          code: '',
-          autoLocked: false,
-          requestedAt: 0,
-          lockedAt: 0
-        };
-        this.pendingStartAccountId = this.state.user ? this.state.user.accountId : '';
-        this.pendingStartTransferCode = '';
-        this.visitingTarget = null;
-        if (this.notifiedGiftToastIds && typeof this.notifiedGiftToastIds.clear === 'function') {
-          this.notifiedGiftToastIds.clear();
-        }
-
-        if (typeof this.syncStartScreenState === 'function') {
-          this.syncStartScreenState();
-        }
-        this.renderTransferStatusUI();
-        if (typeof this.updateUI === 'function') {
-          this.updateUI();
-        }
-        if (typeof this.renderActivityLogs === 'function') {
-          this.renderActivityLogs();
-        }
-        if (typeof this.renderNeighbors === 'function') {
-          this.renderNeighbors();
-        }
-        if (typeof this.renderFriendsTab === 'function') {
-          this.renderFriendsTab();
-        }
-        if (typeof this.renderGuestbook === 'function') {
-          this.renderGuestbook();
-        }
-
-        const startOverlay = document.getElementById('start-screen-overlay');
-        if (startOverlay) {
-          startOverlay.classList.remove('hidden');
-        }
-        requestAnimationFrame(() => {
-          if (typeof this.renderStartCustomizationOptions === 'function') {
-            this.renderStartCustomizationOptions();
-          }
-          if (typeof this.drawStartPreview === 'function') {
-            this.drawStartPreview();
-          }
-        });
-
-        if (this.sound && typeof this.sound.playChime === 'function') {
-          this.sound.playChime();
-        }
-        this.showToast(
-          info.status === 'pending'
-            ? '旧データを削除しました。新しいビーバーを作成して育成を始められます！'
-            : 'データを初期化し、新しいビーバーの作成画面に戻りました'
-        );
-      }
-
-      /**
        * 手動ボタン押下時の確認ダイアログ
-       * （既存の openModal がある場合はそれを流用）
+       * （引き継ぎコード未発行時は実行できないようにガード）
        */
       handleManualDeleteAfterTransfer() {
+        if (!this.hasIssuedTransferCode()) {
+          this.showToast('先に引き継ぎコードを発行してから操作してください');
+          this.renderTransferStatusUI();
+          return;
+        }
+
         const info = this.getTransferInfo();
         const confirmText = [
           '【新端末での動作確認後の旧データ削除】',
@@ -8781,14 +8673,15 @@ renderGuestbook() {
        */
       renderTransferStatusUI() {
         const info = this.getTransferInfo();
-        const isPending = info.status === 'pending';
-        const codeText = info.code
+        const hasCode = /^\d{8}$/.test(String(info.code || '').trim());
+        const isPending = info.status === 'pending' && hasCode;
+        const codeText = hasCode
           ? (typeof this.formatSecretCode === 'function' ? this.formatSecretCode(info.code) : info.code)
           : '未発行';
 
         const statusBadge = document.getElementById('ui-transfer-status-badge');
         if (statusBadge) {
-          statusBadge.textContent = isPending ? '移動申請中（自動ロック中）' : '未申請';
+          statusBadge.textContent = isPending ? '移動申請中（自動ロック中）' : '未発行';
           statusBadge.className = isPending
             ? 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white shadow-2xs'
             : 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-stone-200 text-stone-700';
@@ -8800,13 +8693,20 @@ renderGuestbook() {
         }
 
         const modalCodeEl = document.getElementById('modal-my-transfer-code');
-        if (modalCodeEl && info.code) {
+        if (modalCodeEl && hasCode) {
           modalCodeEl.textContent = codeText;
         }
 
         const deleteBtn = document.getElementById('btn-complete-transfer-delete-source');
         if (deleteBtn) {
-          deleteBtn.disabled = false;
+          const canDelete = Boolean(hasCode);
+          deleteBtn.disabled = !canDelete;
+          deleteBtn.setAttribute('aria-disabled', String(!canDelete));
+          if (!canDelete) {
+            deleteBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+          } else {
+            deleteBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+          }
         }
       }
 
@@ -8857,6 +8757,9 @@ renderGuestbook() {
       try {
         await game.init();
         await game.cleanupMigratedSourceAfterBoot();
+        if (typeof game.renderTransferStatusUI === 'function') {
+          game.renderTransferStatusUI();
+        }
       } finally {
         game.setLoadingState(false);
       }
@@ -8864,6 +8767,8 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
+
 
 
 
