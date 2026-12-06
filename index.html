@@ -1193,7 +1193,9 @@
           <button
             type="button"
             id="btn-complete-transfer-delete-source"
-            class="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xs transition"
+            disabled
+            aria-disabled="true"
+            class="w-full py-2 px-3 rounded-xl bg-stone-300 text-stone-500 text-xs font-extrabold shadow-xs transition cursor-not-allowed opacity-60"
           >
             新端末へ移動が完了したので旧データを削除して新しく始める
           </button>
@@ -1908,6 +1910,21 @@
       }
     }
 
+    if (typeof CanvasRenderingContext2D !== 'undefined' && typeof CanvasRenderingContext2D.prototype.roundRect !== 'function') {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
+        const r = Array.isArray(radii) ? Number(radii[0] || 0) : Number(radii || 0);
+        const radius = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+        this.beginPath();
+        this.moveTo(x + radius, y);
+        this.arcTo(x + w, y, x + w, y + h, radius);
+        this.arcTo(x + w, y + h, x, y + h, radius);
+        this.arcTo(x, y + h, x, y, radius);
+        this.arcTo(x, y, x + w, y, radius);
+        this.closePath();
+        return this;
+      };
+    }
+
     /**
      * ============================================================================
      * 2. データ永続化アダプター層 (StorageAdapter: LocalStorage + Firebase連携)
@@ -1956,6 +1973,54 @@
           console.warn('オンライン接続の確認に失敗:', err);
           return false;
         }
+      }
+
+      async resetAllData(accountId = null) {
+        this._skipSave = true;
+
+        try {
+          if (typeof this.releaseSessionLock === 'function' && accountId) {
+            await this.releaseSessionLock(accountId);
+          }
+        } catch (e) {
+          console.warn('セッションロック解除に失敗:', e);
+        }
+
+        try {
+          const fb = this.getFb();
+          if (fb && fb.db && fb.deleteDoc && fb.doc) {
+            if (this.uid) {
+              await fb.deleteDoc(fb.doc(fb.db, 'players', this.uid));
+            }
+            if (accountId) {
+              await fb.deleteDoc(fb.doc(fb.db, 'players', accountId));
+            }
+          }
+        } catch (e) {
+          console.warn('Firestoreデータの削除に失敗（ルールまたは未存在の可能性）:', e);
+        }
+
+        try {
+          if (typeof this.clearLocalSave === 'function') {
+            this.clearLocalSave();
+          }
+          const removeKeys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key) continue;
+            if (key === this.storageKey || /beaver|transfer|session_lock/i.test(key)) {
+              removeKeys.push(key);
+            }
+          }
+          removeKeys.forEach((k) => localStorage.removeItem(k));
+          sessionStorage.clear();
+        } catch (e) {
+          console.warn('ローカルストレージ削除に失敗:', e);
+        }
+
+        this.uid = null;
+        this.activeSessionLockId = null;
+        this.onlineConnected = false;
       }
 
       updateSyncBadge(statusText, isOnline = false) {
@@ -8200,9 +8265,22 @@ renderGuestbook() {
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#d6d3d1';
         ctx.lineWidth = 0.9;
+        const addRoundRect = (x, y, w, h, r) => {
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(x, y, w, h, r);
+          } else {
+            const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+            ctx.moveTo(x + rad, y);
+            ctx.arcTo(x + w, y, x + w, y + h, rad);
+            ctx.arcTo(x + w, y + h, x, y + h, rad);
+            ctx.arcTo(x, y + h, x, y, rad);
+            ctx.arcTo(x, y, x + w, y, rad);
+            ctx.closePath();
+          }
+        };
         ctx.beginPath();
-        ctx.roundRect(12.2, 8.2, 3.1, 7.3, 1.1);
-        ctx.roundRect(15.3, 8.4, 2.8, 6.8, 1.1);
+        addRoundRect(12.2, 8.2, 3.1, 7.3, 1.1);
+        addRoundRect(15.3, 8.4, 2.8, 6.8, 1.1);
         ctx.fill();
         ctx.stroke();
 
@@ -8625,13 +8703,16 @@ renderGuestbook() {
        * （引き継ぎコード未発行時は実行できないようにガード）
        */
       handleManualDeleteAfterTransfer() {
-        if (!this.hasIssuedTransferCode()) {
+        const info = typeof this.getTransferInfo === 'function' ? this.getTransferInfo() : {};
+        const hasCode = /^\d{8}$/.test(String(info.code || '').trim());
+        if (!hasCode) {
           this.showToast('先に引き継ぎコードを発行してから操作してください');
-          this.renderTransferStatusUI();
+          if (typeof this.renderTransferStatusUI === 'function') {
+            this.renderTransferStatusUI();
+          }
           return;
         }
 
-        const info = this.getTransferInfo();
         const confirmText = [
           '【新端末での動作確認後の旧データ削除】',
           '新端末側で引き継ぎコードによるログインとデータの読み込み・保存が完了していることを必ずご確認ください。',
@@ -8645,7 +8726,31 @@ renderGuestbook() {
             showInput: false,
             showPasswordInput: false,
             onConfirm: async () => {
-              await this.completeTransferAndResetSource();
+              if (typeof this.completeTransferAndResetSource === 'function') {
+                await this.completeTransferAndResetSource();
+                return;
+              }
+
+              this._isResettingSourceData = true;
+              this.autoSaveEnabled = false;
+
+              try {
+                if (this.storage && typeof this.storage.resetAllData === 'function') {
+                  await this.storage.resetAllData(this.state?.user?.accountId || null);
+                } else if (this.storage && this.storage.storageKey) {
+                  localStorage.removeItem(this.storage.storageKey);
+                }
+              } catch (err) {
+                console.error('旧データ削除処理エラー:', err);
+              }
+
+              if (typeof this.showToast === 'function') {
+                this.showToast('旧データを削除しました。新しく始めます');
+              }
+
+              setTimeout(() => {
+                location.replace(location.pathname + location.search);
+              }, 80);
             }
           });
 
@@ -8702,10 +8807,22 @@ renderGuestbook() {
           const canDelete = Boolean(hasCode);
           deleteBtn.disabled = !canDelete;
           deleteBtn.setAttribute('aria-disabled', String(!canDelete));
-          if (!canDelete) {
-            deleteBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+          deleteBtn.onclick = canDelete ? () => this.handleManualDeleteAfterTransfer() : null;
+          deleteBtn.classList.remove(
+            'bg-rose-600',
+            'hover:bg-rose-700',
+            'text-white',
+            'bg-stone-300',
+            'text-stone-500',
+            'opacity-50',
+            'opacity-60',
+            'cursor-not-allowed',
+            'pointer-events-none'
+          );
+          if (canDelete) {
+            deleteBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'text-white');
           } else {
-            deleteBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+            deleteBtn.classList.add('bg-stone-300', 'text-stone-500', 'opacity-60', 'cursor-not-allowed');
           }
         }
       }
@@ -8767,6 +8884,8 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
+
 
 
 
