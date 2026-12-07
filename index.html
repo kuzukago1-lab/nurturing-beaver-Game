@@ -8351,7 +8351,7 @@ renderGuestbook() {
           ctx.lineTo(-14.5, 4.9);
           ctx.stroke();
         }
-        ctx.fillStyle = '#4a2511';
+        ctx.fillStyle = this.darkenHexColor(furColor, 0.22);
         ctx.beginPath();
         ctx.ellipse(isSwimming ? -3.5 : 3.5, 2, 8.8, 5.2, isSwimming ? -0.15 : 0.15, 0, Math.PI * 2);
         ctx.fill();
@@ -8454,7 +8454,7 @@ renderGuestbook() {
           ctx.lineTo(-16.0, 5.2);
           ctx.stroke();
         }
-        ctx.fillStyle = '#5c3317';
+        ctx.fillStyle = furColor;
         ctx.beginPath();
         ctx.ellipse(isSwimming ? -2.5 : 2.5, 2, 9.8, 5.8, isSwimming ? -0.1 : 0.1, 0, Math.PI * 2);
         ctx.fill();
