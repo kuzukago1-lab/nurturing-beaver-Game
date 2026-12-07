@@ -6935,7 +6935,15 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       renderNeighbors() {
         const container = document.getElementById('content-neighbors');
+        if (!container) return;
         container.innerHTML = '';
+
+        if (typeof this.syncFavoritesInternal === 'function') {
+          this.syncFavoritesInternal(true);
+        }
+        const favIds = Array.isArray(this.state?.user?.favoriteIds)
+          ? this.state.user.favoriteIds
+          : [];
 
         if (!Array.isArray(this.neighbors) || this.neighbors.length === 0) {
           container.innerHTML = '<p class="col-span-full text-xs font-bold text-stone-500 bg-amber-50/60 rounded-xl p-3 border border-amber-100">現在表示できる登録済みの川辺はありません。新しくアカウント登録された川辺がここに表示されます。</p>';
@@ -6943,15 +6951,15 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         }
 
         const sorted = [...this.neighbors].sort((a, b) => {
-          const aFav = this.state.user.favoriteIds.includes(a.uid) ? 1 : 0;
-          const bFav = this.state.user.favoriteIds.includes(b.uid) ? 1 : 0;
+          const aFav = favIds.includes(a.uid) ? 1 : 0;
+          const bFav = favIds.includes(b.uid) ? 1 : 0;
           if (aFav !== bFav) return bFav - aFav;
-          return b.damLevel - a.damLevel;
+          return (Number(b.damLevel) || 0) - (Number(a.damLevel) || 0);
         });
 
         sorted.forEach((n) => {
           const stage = this.getGrowthStage(n.damLevel);
-          const isFav = this.state.user.favoriteIds.includes(n.uid);
+          const isFav = favIds.includes(n.uid);
 
           const card = document.createElement('div');
           card.className = `flex items-center justify-between p-3 rounded-2xl border transition ${
