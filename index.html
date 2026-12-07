@@ -3817,11 +3817,10 @@
 
       async init() {
         this.state = await this.storage.loadGameData();
-        this.neighbors = await this.storage.fetchNeighbors(this.state && this.state.user ? this.state.user.accountId : null);
-        const validUids = new Set(this.neighbors.map((n) => n.uid));
-        if (Array.isArray(this.state.user.favoriteIds)) {
-          this.state.user.favoriteIds = this.state.user.favoriteIds.filter((id) => validUids.has(id));
+        if (typeof this.syncFavoritesInternal === 'function') {
+          this.syncFavoritesInternal(true);
         }
+        this.neighbors = await this.storage.fetchNeighbors(this.state && this.state.user ? this.state.user.accountId : null);
         this.pendingStartAccountId = this.state.user.accountId;
         this.pendingStartTransferCode = this.state.user.transferCode || '';
         this.secretsVisible = false;
@@ -3885,7 +3884,7 @@
           this.updateStaminaUI();
         }, 1000);
 
-        // プレイ中の定期ロックチェックは行わない（ログイン時・新規登録時のみチェック
+        // プレイ中の定期ロックチェックは行わない（ログイン時・新規登録時のみチェック）
 
         window.addEventListener('beforeunload', () => {
           this.storage.releaseSessionLock();
