@@ -711,7 +711,7 @@
                   <span>☆ お気に入り登録</span>
                 </button>
                 <span id="ui-stage-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white shadow-sm">
-                  赤ちゃん
+                  ビーバブ
                 </span>
               </div>
               <p class="text-xs text-amber-700 font-bold mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -1306,7 +1306,7 @@
             <svg class="w-4 h-4"><use href="#ico-sparkle"/></svg> 1. ゲームの目的
           </h4>
           <p class="text-amber-800">
-            川辺でビーバーをお世話しながら<strong>流木</strong>を集め、立派な<strong>ダム</strong>を作りましょう。ダムのレベルが上がると、ビーバーも「赤ちゃん → 子ども → おとな → 親方ビーバー」へと成長していきます。
+            川辺でビーバーをお世話しながら<strong>流木</strong>を集め、立派な<strong>ダム</strong>を作りましょう。ダムのレベルが上がると、ビーバーも「ビーバブ → チビーバー → 修行中ビーバー → 親方ビーバー」へと成長していきます。
           </p>
         </div>
 
@@ -6017,12 +6017,12 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           return { label: '親方ビーバー', scale: 1.24, badgeColor: 'bg-amber-600' };
         }
         if (lv >= 10) {
-          return { label: 'おとな', scale: 1.12, badgeColor: 'bg-indigo-500' };
+          return { label: '修行中ビーバー', scale: 1.12, badgeColor: 'bg-indigo-500' };
         }
         if (lv >= 4) {
-          return { label: '子ども', scale: 1.0, badgeColor: 'bg-sky-500' };
+          return { label: 'チビーバー', scale: 1.0, badgeColor: 'bg-sky-500' };
         }
-        return { label: '赤ちゃん', scale: 0.88, badgeColor: 'bg-emerald-500' };
+        return { label: 'ビーバブ', scale: 0.88, badgeColor: 'bg-emerald-500' };
       }
 
       updateStaminaRegen(nowMs = Date.now(), notifyOnRecover = false) {
