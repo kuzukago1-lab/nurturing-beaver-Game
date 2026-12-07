@@ -6009,20 +6009,21 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
       getGrowthStage(damLevel) {
+        const INITIAL_SIZE_FACTOR = 0.88; // 初期サイズ倍率（今の設定より40%小さくする場合は 0.6）
         const lv = Math.max(1, Math.min(30, Number(damLevel) || 1));
         if (lv >= 30) {
-          return { label: '伝説の川辺マスター', scale: 1.30, badgeColor: 'bg-gradient-to-r from-amber-500 to-rose-500' };
+          return { label: '伝説の川辺マスター', scale: 1.30 * INITIAL_SIZE_FACTOR, badgeColor: 'bg-gradient-to-r from-amber-500 to-rose-500' };
         }
         if (lv >= 20) {
-          return { label: '親方ビーバー', scale: 1.24, badgeColor: 'bg-amber-600' };
+          return { label: '親方ビーバー', scale: 1.24 * INITIAL_SIZE_FACTOR, badgeColor: 'bg-amber-600' };
         }
         if (lv >= 10) {
-          return { label: '修行中ビーバー', scale: 1.12, badgeColor: 'bg-indigo-500' };
+          return { label: '修行中ビーバー', scale: 1.12 * INITIAL_SIZE_FACTOR, badgeColor: 'bg-indigo-500' };
         }
         if (lv >= 4) {
-          return { label: 'チビーバー', scale: 1.0, badgeColor: 'bg-sky-500' };
+          return { label: 'チビーバー', scale: 1.0 * INITIAL_SIZE_FACTOR, badgeColor: 'bg-sky-500' };
         }
-        return { label: 'ビーバブ', scale: 0.88, badgeColor: 'bg-emerald-500' };
+        return { label: 'ビーバブ', scale: 0.88 * INITIAL_SIZE_FACTOR, badgeColor: 'bg-emerald-500' };
       }
 
       updateStaminaRegen(nowMs = Date.now(), notifyOnRecover = false) {
@@ -9104,6 +9105,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
