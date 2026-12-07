@@ -157,7 +157,36 @@
       animation: rarityPulse 2.4s ease-in-out infinite;
     }
 
-  </style>
+    /* === お宝図鑑（星5・伝説）の拡大縮小停止＆茶色いバー抑制 === */
+    #content-collection .treasure-frame-legend,
+    #content-collection .treasure-frame-legend *,
+    #collection-grid-container .treasure-frame-legend,
+    #collection-grid-container .treasure-frame-legend *,
+    #content-collection [class*="legend"],
+    #collection-grid-container [class*="legend"] {
+      animation: none !important;
+      transition: none !important;
+      transform: none !important;
+    }
+
+    #content-collection .treasure-frame-legend::before,
+    #content-collection .treasure-frame-legend::after,
+    #collection-grid-container .treasure-frame-legend::before,
+    #collection-grid-container .treasure-frame-legend::after {
+      animation: none !important;
+      transform: none !important;
+    }
+
+    /* 茶色い帯・バー状に見えるグラデーションや太い枠を静止・上品なゴールド系に整理 */
+    #content-collection .treasure-frame-legend,
+    #collection-grid-container .treasure-frame-legend {
+      background: #fffbeb !important;
+      background-image: none !important;
+      border: 2px solid #f59e0b !important;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.18) !important;
+    }
+
+    </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
   <!-- 読込中オーバーレイ -->
@@ -9295,6 +9324,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
