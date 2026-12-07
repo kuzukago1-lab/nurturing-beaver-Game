@@ -157,36 +157,39 @@
       animation: rarityPulse 2.4s ease-in-out infinite;
     }
 
-    /* === お宝図鑑（星5・伝説）の拡大縮小停止＆茶色いバー抑制 === */
-    #content-collection .treasure-frame-legend,
-    #content-collection .treasure-frame-legend *,
-    #collection-grid-container .treasure-frame-legend,
-    #collection-grid-container .treasure-frame-legend *,
-    #content-collection [class*="legend"],
-    #collection-grid-container [class*="legend"] {
-      animation: none !important;
-      transition: none !important;
-      transform: none !important;
-    }
-
-    #content-collection .treasure-frame-legend::before,
-    #content-collection .treasure-frame-legend::after,
-    #collection-grid-container .treasure-frame-legend::before,
-    #collection-grid-container .treasure-frame-legend::after {
+    /* === 星5（.treasure-frame-legend）の常時拡縮停止＆薄めグラデーション === */
+    .treasure-frame-legend,
+    .treasure-frame-legend::before,
+    .treasure-frame-legend::after {
       animation: none !important;
       transform: none !important;
     }
 
-    /* 茶色い帯・バー状に見えるグラデーションや太い枠を静止・上品なゴールド系に整理 */
-    #content-collection .treasure-frame-legend,
-    #collection-grid-container .treasure-frame-legend {
-      background: #fffbeb !important;
-      background-image: none !important;
-      border: 2px solid #f59e0b !important;
-      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.18) !important;
+    /* 外側のカード枠は常時・ホバー時ともに拡大しない */
+    button.treasure-frame-legend,
+    .treasure-frame-legend,
+    button.treasure-frame-legend:hover,
+    .treasure-frame-legend:hover {
+      transform: none !important;
+      background:
+        radial-gradient(circle at 24% 18%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 50%),
+        linear-gradient(135deg, #fef08a 0%, #fed7aa 36%, #fbcfe8 72%, #e9d5ff 100%) !important;
+      border: 2.5px solid #f472b6 !important;
+      box-shadow: 0 2px 8px rgba(244, 114, 182, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
     }
 
-    </style>
+    /* 内側のアイコン枠（2番目のdiv＝イラスト＆「伝説」バッジ枠）だけホバーで拡大 */
+    button.treasure-frame-legend > div:nth-child(2),
+    .treasure-frame-legend > div:nth-child(2) {
+      transition: transform 0.16s ease !important;
+    }
+
+    button.treasure-frame-legend:hover > div:nth-child(2),
+    .treasure-frame-legend:hover > div:nth-child(2) {
+      transform: scale(1.08) !important;
+    }
+
+  </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
   <!-- 読込中オーバーレイ -->
