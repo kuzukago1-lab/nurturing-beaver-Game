@@ -1048,6 +1048,11 @@
           <div id="friends-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
 
+        <div id="guestbook-retention-notice" class="hidden mb-2">
+          <p class="text-[11px] font-bold text-amber-800/90 bg-amber-100/80 border border-amber-300 rounded-xl px-3 py-1.5">
+            ※ 未受取のお裾分けは10日で期限切れ（自動削除）となり、訪問履歴は新しい順に最大50件まで保存されます。
+          </p>
+        </div>
         <div id="content-guestbook" class="hidden space-y-2"></div>
 
         <!-- お宝コレクション図鑑（全100種＆発動中のご利益ボーナス） -->
@@ -2391,6 +2396,24 @@
           ...def.user,
           ...(safeParsed.user || {})
         };
+
+        let existingLocalFavIds = [];
+        try {
+          const rawLocal = localStorage.getItem(this.storageKey);
+          if (rawLocal) {
+            const parsedLocal = JSON.parse(rawLocal);
+            if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
+              existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
+            }
+          }
+        } catch (_) {}
+
+        const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
+          ? safeParsed.user.favoriteIds.filter(Boolean)
+          : (Array.isArray(def.user?.favoriteIds) ? def.user.favoriteIds.filter(Boolean) : []);
+
+        mergedUser.favoriteIds = Array.from(new Set([...parsedFavIds, ...existingLocalFavIds]));
+
         const rawCode = String(mergedUser.transferCode || '').trim();
         mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
         return {
@@ -2451,8 +2474,81 @@
             const snap = await fb.getDoc(userDocRef);
             this.onlineConnected = true;
 
+            const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+            const MAX_GUESTBOOK_HISTORY = 50;
+            const MAX_ACTIVITY_HISTORY = 50;
+
+            const pruneGuestbookAndLogs = (targetData) => {
+              if (!targetData || typeof targetData !== 'object') return;
+              const nowMs = Date.now();
+              const claimedSet = new Set(
+                Array.isArray(targetData.claimedGiftIds) ? targetData.claimedGiftIds : []
+              );
+
+              // 1. guestbook の整理（10日以内のみ保持／未受取ギフト保護＋受取済・通常履歴は最新50件まで）
+              const rawGb = Array.isArray(targetData.guestbook) ? targetData.guestbook : [];
+              const validGb = rawGb.filter((item) => {
+                if (!item || typeof item !== 'object') return false;
+                const ts = Number(item.timestamp || 0);
+                if (!ts || (nowMs - ts) > TEN_DAYS_MS) return false;
+                return true;
+              });
+
+              const isUnclaimedGbGift = (item) => {
+                const isAnyGift = item.action === 'gift_wood' || item.action === 'gift_treasure';
+                if (!isAnyGift) return false;
+                const isClaimed = Boolean(item.claimed || (item.id && claimedSet.has(item.id)));
+                return !isClaimed;
+              };
+
+              const unclaimedGb = validGb
+                .filter(isUnclaimedGbGift)
+                .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+              const unclaimedGbSet = new Set(unclaimedGb);
+
+              const historyGb = validGb
+                .filter((item) => !unclaimedGbSet.has(item))
+                .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+                .slice(0, MAX_GUESTBOOK_HISTORY);
+
+              targetData.guestbook = [...unclaimedGb, ...historyGb]
+                .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+              // 2. activityLogs の整理（10日以内のみ保持／10日以内の未受取通知保護＋その他は最新50件まで）
+              if (Array.isArray(targetData.activityLogs)) {
+                const validLogs = targetData.activityLogs.filter((entry) => {
+                  if (!entry || typeof entry !== 'object') return false;
+                  if (entry.id === 'log_init') return false;
+                  const ts = Number(entry.timestamp || 0);
+                  if (ts && (nowMs - ts) > TEN_DAYS_MS) return false;
+                  return true;
+                });
+
+                const isUnclaimedLog = (entry) => {
+                  const isGiftNotice = Boolean(
+                    entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
+                  );
+                  return isGiftNotice && !Boolean(entry.giftClaimed);
+                };
+
+                const unclaimedLogs = validLogs
+                  .filter(isUnclaimedLog)
+                  .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+                const unclaimedLogSet = new Set(unclaimedLogs);
+
+                const otherLogs = validLogs
+                  .filter((entry) => !unclaimedLogSet.has(entry))
+                  .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+                  .slice(0, MAX_ACTIVITY_HISTORY);
+
+                targetData.activityLogs = [...unclaimedLogs, ...otherLogs]
+                  .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+              }
+            };
+
             const mergeRemoteGuestbook = async (targetData) => {
               try {
+                const nowMs = Date.now();
                 const gbSnap = await fb.getDocs(fb.collection(fb.db, 'players', this.uid, 'guestbook'));
                 if (gbSnap && !gbSnap.empty) {
                   const map = new Map();
@@ -2467,6 +2563,14 @@
                     const docId = docSnap.id;
                     const existingEntry = map.get(docId) || {};
                     const d = docSnap.data() || {};
+                    const ts = Number(d.timestamp || existingEntry.timestamp || nowMs);
+
+                    // 10日以上経過した古い履歴・未受取お裾分けは取り込まずスキップ
+                    if ((nowMs - ts) > TEN_DAYS_MS) {
+                      map.delete(docId);
+                      continue;
+                    }
+
                     const rawAction = d.action || existingEntry.action || 'visit';
                     const rawMsg = d.message || existingEntry.message || '遊びに来たよ！';
 
@@ -2501,7 +2605,7 @@
                       woodAmount: tId ? 0 : wAmt,
                       claimed: isClaimed,
                       message: rawMsg,
-                      timestamp: Number(d.timestamp || existingEntry.timestamp || Date.now())
+                      timestamp: ts
                     };
                     if (tId) {
                       mergedEntry.treasureId = tId;
@@ -2511,12 +2615,12 @@
                   }
 
                   targetData.claimedGiftIds = Array.from(claimedSet).slice(-200);
-                  targetData.guestbook = Array.from(map.values())
-                    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
-                    .slice(0, 50);
+                  targetData.guestbook = Array.from(map.values());
                 }
+                pruneGuestbookAndLogs(targetData);
               } catch (gbErr) {
                 console.warn('ゲストブックの同期をスキップしました:', gbErr);
+                pruneGuestbookAndLogs(targetData);
               }
             };
 
@@ -2553,13 +2657,89 @@
           this.updateSyncBadge('ローカル保存済 (Firebase連携対応)', false);
         }
 
-        return localData || this.getDefaultData();
+        const fallbackData = localData || this.getDefaultData();
+        if (Array.isArray(fallbackData.guestbook)) {
+          const nowMs = Date.now();
+          const TEN_DAYS_FALLBACK = 10 * 24 * 60 * 60 * 1000;
+          fallbackData.guestbook = fallbackData.guestbook
+            .filter((item) => item && Number(item.timestamp || 0) && (nowMs - Number(item.timestamp || 0)) <= TEN_DAYS_FALLBACK)
+            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+            .slice(0, 50);
+        }
+        return fallbackData;
       }
 
       async saveGameData(data) {
         try {
           if (!data || !data.user) return false;
-          data.user.lastUpdatedAt = Date.now();
+
+          const nowMs = Date.now();
+          const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+          const MAX_HISTORY_COUNT = 50;
+          const claimedSet = new Set(Array.isArray(data.claimedGiftIds) ? data.claimedGiftIds : []);
+
+          // 1. guestbook の整理（10日以内のみ保持／未受取ギフト保護＋受取済・通常履歴は最新50件まで）
+          if (Array.isArray(data.guestbook)) {
+            const validGb = data.guestbook.filter((item) => {
+              if (!item || typeof item !== 'object') return false;
+              const ts = Number(item.timestamp || 0);
+              if (!ts || (nowMs - ts) > TEN_DAYS_MS) return false;
+              return true;
+            });
+
+            const isUnclaimedGbGift = (item) => {
+              const isAnyGift = item.action === 'gift_wood' || item.action === 'gift_treasure';
+              if (!isAnyGift) return false;
+              const isClaimed = Boolean(item.claimed || (item.id && claimedSet.has(item.id)));
+              return !isClaimed;
+            };
+
+            const unclaimedGb = validGb
+              .filter(isUnclaimedGbGift)
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+            const unclaimedGbSet = new Set(unclaimedGb);
+
+            const historyGb = validGb
+              .filter((item) => !unclaimedGbSet.has(item))
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+              .slice(0, MAX_HISTORY_COUNT);
+
+            data.guestbook = [...unclaimedGb, ...historyGb]
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+          }
+
+          // 2. activityLogs の整理（10日以内のみ保持／未受取通知保護＋その他は最新50件まで）
+          if (Array.isArray(data.activityLogs)) {
+            const validLogs = data.activityLogs.filter((entry) => {
+              if (!entry || typeof entry !== 'object') return false;
+              if (entry.id === 'log_init') return false;
+              const ts = Number(entry.timestamp || 0);
+              if (ts && (nowMs - ts) > TEN_DAYS_MS) return false;
+              return true;
+            });
+
+            const isUnclaimedLog = (entry) => {
+              const isGiftNotice = Boolean(
+                entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
+              );
+              return isGiftNotice && !Boolean(entry.giftClaimed);
+            };
+
+            const unclaimedLogs = validLogs
+              .filter(isUnclaimedLog)
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+            const unclaimedLogSet = new Set(unclaimedLogs);
+
+            const otherLogs = validLogs
+              .filter((entry) => !unclaimedLogSet.has(entry))
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+              .slice(0, MAX_HISTORY_COUNT);
+
+            data.activityLogs = [...unclaimedLogs, ...otherLogs]
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+          }
+
+          data.user.lastUpdatedAt = nowMs;
           if (this.uid) {
             data.user.uid = this.uid;
           }
@@ -2584,7 +2764,7 @@
                 color: data.beaver.color,
                 bodyStyle: data.beaver.bodyStyle,
                 registered: Boolean(data.registered),
-                updatedAt: Date.now()
+                updatedAt: nowMs
               },
               serverUpdatedAt: fb.serverTimestamp()
             };
@@ -2647,8 +2827,9 @@
 
       async fetchNeighbors(myAccountId = null) {
         const fb = this.getFb();
+        const fallbackList = Array.isArray(this._cachedNeighbors) ? this._cachedNeighbors : [];
         if (!fb || !this.onlineConnected) {
-          return [];
+          return fallbackList;
         }
 
         const normalizedMyAccountId = String(myAccountId || '').trim().toUpperCase();
@@ -2707,10 +2888,12 @@
               dedupByAccountId.set(accountId, candidate);
             }
           });
-          return Array.from(dedupByAccountId.values()).map(({ _updatedAt, ...item }) => item);
+          const result = Array.from(dedupByAccountId.values()).map(({ _updatedAt, ...item }) => item);
+          this._cachedNeighbors = result;
+          return result;
         } catch (err) {
           console.warn('他プレイヤー一覧の取得に失敗:', err);
-          return [];
+          return fallbackList;
         }
       }
 
@@ -4728,45 +4911,20 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const container = document.getElementById('activity-log-window');
         if (!container) return;
         const rawLogs = Array.isArray(this.state && this.state.activityLogs) ? this.state.activityLogs : [];
-        // 【修正後】未受取のお裾分け通知を優先して残しつつ、表示件数を上限（30件）に制限
-        const MAX_DISPLAY_LOGS = 30;
-        const filteredLogs = rawLogs
+        // 【修正後】お裾分け通知 ＋ 実際の操作・イベント発生ログの両方を表示する箇所
+        const logs = rawLogs
           .map((entry, idx) => ({ entry, idx }))
           .filter(({ entry }) => {
             if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
             if (entry.id === 'log_init') return false;
             return true;
-          });
-
-        const isUnclaimedGift = (entry) => {
-          const isGiftNotice = Boolean(
-            entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
-          );
-          return isGiftNotice && !Boolean(entry.giftClaimed);
-        };
-
-        const sortNewestFirst = (a, b) => {
-          const ta = Number(a.entry.timestamp) || 0;
-          const tb = Number(b.entry.timestamp) || 0;
-          if (tb !== ta) return tb - ta;
-          return b.idx - a.idx;
-        };
-
-        const unclaimedItems = filteredLogs
-          .filter(({ entry }) => isUnclaimedGift(entry))
-          .sort(sortNewestFirst)
-          .slice(0, MAX_DISPLAY_LOGS);
-
-        const unclaimedSet = new Set(unclaimedItems.map((item) => item.entry));
-        const remainingSlots = Math.max(0, MAX_DISPLAY_LOGS - unclaimedItems.length);
-
-        const otherItems = filteredLogs
-          .filter((item) => !unclaimedSet.has(item.entry))
-          .sort(sortNewestFirst)
-          .slice(0, remainingSlots);
-
-        const logs = [...unclaimedItems, ...otherItems]
-          .sort(sortNewestFirst)
+          })
+          .sort((a, b) => {
+            const ta = Number(a.entry.timestamp) || 0;
+            const tb = Number(b.entry.timestamp) || 0;
+            if (tb !== ta) return tb - ta;
+            return b.idx - a.idx;
+          })
           .map(({ entry }) => entry);
 
         if (logs.length === 0) {
@@ -5353,18 +5511,26 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       }
 
       async toggleFavorite(uid) {
-        const target = this.neighbors.find((n) => n.uid === uid);
-        if (!target) return;
+        if (!uid) return;
+        if (!this.state || !this.state.user) return;
+        if (!Array.isArray(this.state.user.favoriteIds)) {
+          this.state.user.favoriteIds = [];
+        }
+
+        const neighborList = Array.isArray(this.neighbors) ? this.neighbors : [];
+        const target = neighborList.find((n) => n && n.uid === uid);
+        const ownerName = target?.ownerName || 'このプレイヤー';
 
         const favIdx = this.state.user.favoriteIds.indexOf(uid);
         if (favIdx >= 0) {
           this.state.user.favoriteIds.splice(favIdx, 1);
           this.sound.playPop(340);
-          this.showToast(`${target.ownerName}さんをお気に入りから外しました`);
+          this.showToast(`${ownerName}さんをお気に入りから外しました`);
         } else {
+          if (!target) return;
           this.state.user.favoriteIds.push(uid);
           this.sound.playChime();
-          this.showToast(`${target.ownerName}さんをお気に入りに登録しました！`);
+          this.showToast(`${ownerName}さんをお気に入りに登録しました！`);
         }
 
         await this.storage.saveGameData(this.state);
@@ -6936,6 +7102,8 @@ renderGuestbook() {
 
         document.getElementById('content-neighbors').classList.toggle('hidden', !isNeighbors);
         document.getElementById('content-friends').classList.toggle('hidden', !isFriends);
+        const gbNotice = document.getElementById('guestbook-retention-notice');
+        if (gbNotice) gbNotice.classList.toggle('hidden', !isGuestbook);
         document.getElementById('content-guestbook').classList.toggle('hidden', !isGuestbook);
         const colContent = document.getElementById('content-collection');
         if (colContent) colContent.classList.toggle('hidden', !isCollection);
@@ -8936,6 +9104,8 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
+
 
 
 
