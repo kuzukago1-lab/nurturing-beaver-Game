@@ -944,7 +944,7 @@
               <svg class="w-7 h-7"><use href="#ico-pet"/></svg>
               <svg class="w-5 h-5"><use href="#ico-heart"/></svg>
             </div>
-            <span class="text-xs sm:text-sm font-extrabold text-pink-950">なでなでする</span>
+            <span class="text-xs sm:text-sm font-extrabold text-pink-950">なでなで(タップOK）</span>
             <span class="text-[11px] font-bold text-pink-700 mt-0.5">ごきげん+15（MAX時回数消費なし）</span>
           </button>
 
@@ -3498,6 +3498,7 @@
             <img
               src="${imgSrc}"
               alt="${safeAlt}"
+              loading="lazy"
               decoding="async"
               class="${safeClass} object-contain drop-shadow-xs block"
               style="max-width:100%;max-height:100%;"
@@ -3855,7 +3856,7 @@
         }
 
         if (tierListEl) {
-          tierListEl.innerHTML = '';
+          const tierFrag = document.createDocumentFragment();
           this.collectionMilestones.forEach((m) => {
             const unlocked = count >= m.count;
             const div = document.createElement('div');
@@ -3869,8 +3870,10 @@
               </div>
               <div class="mt-0.5 text-[11px] leading-snug">${m.desc}</div>
             `;
-            tierListEl.appendChild(div);
+            tierFrag.appendChild(div);
           });
+          tierListEl.innerHTML = '';
+          tierListEl.appendChild(tierFrag);
         }
 
         const filter = this.collectionFilter || 'all';
@@ -3884,18 +3887,40 @@
           return true;
         });
 
-        gridEl.innerHTML = '';
+        if (!gridEl.dataset.delegatedClickBound) {
+          gridEl.dataset.delegatedClickBound = '1';
+          gridEl.addEventListener('click', (e) => {
+            const card = e.target.closest('button[data-collection-item-id]');
+            if (!card) return;
+            const itemId = Number(card.dataset.collectionItemId);
+            const item = this.collectionCatalog.find((x) => Number(x.id) === itemId);
+            if (!item) return;
+
+            const currentOwned = new Set((this.state && this.state.dailyChest && this.state.dailyChest.collectedIds) || []);
+            if (!currentOwned.has(item.id)) {
+              this.showToast(`No.${String(item.id).padStart(3, '0')} はまだ未発見です！毎日の宝箱から見つけよう`);
+              return;
+            }
+            if (this.sound && typeof this.sound.playPop === 'function') {
+              this.sound.playPop(460);
+            }
+            this.showToast(`【No.${String(item.id).padStart(3, '0')} ${item.name}】${item.desc}`);
+          });
+        }
+
         if (items.length === 0) {
           gridEl.innerHTML = '<p class="col-span-full text-xs font-bold text-stone-500 p-3 text-center">該当するアイテムがありません。</p>';
           return;
         }
 
+        const gridFrag = document.createDocumentFragment();
         items.forEach((item) => {
           const isOwned = ownedSet.has(item.id);
           const qty = Number((dc.itemCounts && dc.itemCounts[item.id]) || 0);
           const rStyle = this.getRarityStyleMeta(item.rarity);
           const card = document.createElement('button');
           card.type = 'button';
+          card.dataset.collectionItemId = String(item.id);
           card.className = isOwned
             ? `flex flex-col items-center justify-between p-2.5 rounded-2xl ${rStyle.frameClass} hover:brightness-98 text-center transition`
             : 'flex flex-col items-center justify-between p-2.5 rounded-2xl bg-stone-100/80 border border-stone-200 text-stone-400 text-center opacity-75';
@@ -3915,16 +3940,11 @@
               ${isOwned ? `${item.categoryLabel} / ×${qty}` : '未発見'}
             </div>
           `;
-          card.addEventListener('click', () => {
-            if (!isOwned) {
-              this.showToast(`No.${String(item.id).padStart(3, '0')} はまだ未発見です！毎日の宝箱から見つけよう`);
-              return;
-            }
-            this.sound.playPop(460);
-            this.showToast(`【No.${String(item.id).padStart(3, '0')} ${item.name}】${item.desc}`);
-          });
-          gridEl.appendChild(card);
+          gridFrag.appendChild(card);
         });
+
+        gridEl.innerHTML = '';
+        gridEl.appendChild(gridFrag);
       }
 
       async init() {
@@ -9327,6 +9347,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
