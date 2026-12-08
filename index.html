@@ -4041,7 +4041,8 @@
         this.applyResponsiveZoom();
         this.setupCanvas();
         this.bindEvents();
-        this.initWriteBatcher(); // ★ ここに追加
+        this.initOverlayAndBackNavigation();
+        this.initWriteBatcher();
         this.syncStartScreenState();
         await this.autoReceiveGiftsAndLogVisitors(true);
         await this.storage.saveGameData(this.state);
@@ -9508,6 +9509,176 @@ renderGuestbook() {
           }
         }
       }
+      initOverlayAndBackNavigation() {
+        if (this._overlayNavBound) return;
+        this._overlayNavBound = true;
+        this._ignoreNextPopstate = false;
+
+        // モーダル／オーバーレイ一覧（上から順に優先して閉じる）
+        this._overlayIds = [
+          'treasure-zoom-modal-overlay',
+          'chest-result-modal-overlay',
+          'transfer-modal-overlay',
+          'modal-overlay',
+          'rules-modal-overlay',
+          'terms-modal-overlay'
+        ];
+
+        const isElementVisible = (el) => {
+          if (!el || !el.isConnected) return false;
+          if (el.id === 'btn-bottom-left-close') return false;
+          if (el.classList.contains('hidden')) return false;
+          const style = window.getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
+            return false;
+          }
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        };
+
+        this.getActiveOverlayElement = () => {
+          for (const id of this._overlayIds) {
+            const el = document.getElementById(id);
+            if (isElementVisible(el)) {
+              return el;
+            }
+          }
+
+          // _overlayIds 以外のモーダル・オーバーレイもフォールバックで検出
+          const candidates = Array.from(
+            document.querySelectorAll('[id*="modal"], [id*="overlay"], [role="dialog"], [aria-modal="true"]')
+          );
+          for (let i = candidates.length - 1; i >= 0; i--) {
+            const el = candidates[i];
+            if (!isElementVisible(el)) continue;
+            if (el.id === 'start-screen-overlay' || el.id === 'top-page-overlay') continue;
+            const rect = el.getBoundingClientRect();
+            const coversScreen = rect.width >= window.innerWidth * 0.6 && rect.height >= window.innerHeight * 0.5;
+            if (coversScreen || el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true') {
+              return el;
+            }
+          }
+          return null;
+        };
+
+        this.getActiveOverlayId = () => {
+          const el = this.getActiveOverlayElement();
+          return el ? (el.id || 'dynamic-modal') : null;
+        };
+
+        this.pushModalHistoryState = (overlayId) => {
+          try {
+            if (window.history && typeof window.history.pushState === 'function') {
+              window.history.pushState({ beaverOverlay: overlayId || 'modal' }, '', window.location.href);
+            }
+          } catch (_) {}
+        };
+
+        this.closeOverlayElement = (el, fromPopstate = false) => {
+          if (!el || !isElementVisible(el)) return false;
+
+          el.classList.add('hidden');
+          if (el.style && el.style.display === 'flex') {
+            el.style.display = '';
+          }
+          if (el.id === 'terms-modal-overlay' && el.style) {
+            el.style.display = '';
+          }
+          if (this.sound && typeof this.sound.playPop === 'function') {
+            this.sound.playPop(360);
+          }
+
+          // 閉じるボタン等で閉じた場合、pushStateした履歴が1つ残っていたら戻す
+          if (!fromPopstate && window.history && window.history.state && window.history.state.beaverOverlay) {
+            this._ignoreNextPopstate = true;
+            window.history.back();
+          }
+          return true;
+        };
+
+        this.closeOverlayById = (id, fromPopstate = false) => {
+          const el = document.getElementById(id);
+          return this.closeOverlayElement(el, fromPopstate);
+        };
+
+        this.closeTopOverlay = (fromPopstate = false) => {
+          const activeEl = this.getActiveOverlayElement();
+          if (activeEl) {
+            return this.closeOverlayElement(activeEl, fromPopstate);
+          }
+
+          // 開いているモーダルがない状態で戻るボタンが押された場合：
+          // 訪問中なら自分の川辺へ戻る（アプリ離脱を防ぐ）
+          if (fromPopstate && this.visitingTarget && typeof this.returnHome === 'function') {
+            this.returnHome();
+            return true;
+          }
+          return false;
+        };
+
+        // モーダル表示（hidden解除）を監視して履歴を積む
+        const observer = new MutationObserver(() => {
+          const activeId = this.getActiveOverlayId();
+          if (activeId && this._lastPushedOverlayId !== activeId) {
+            this._lastPushedOverlayId = activeId;
+            this.pushModalHistoryState(activeId);
+          } else if (!activeId) {
+            this._lastPushedOverlayId = null;
+          }
+        });
+
+        this._overlayIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            observer.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+          }
+        });
+
+        // 初期履歴を1段置いておくことで、最初の「戻る」操作をアプリ側で受け止めやすくする
+        try {
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState({ beaverRoot: true }, '', window.location.href);
+            window.history.pushState({ beaverGuard: true }, '', window.location.href);
+          }
+        } catch (_) {}
+
+        window.addEventListener('popstate', () => {
+          if (this._ignoreNextPopstate) {
+            this._ignoreNextPopstate = false;
+            return;
+          }
+          const handled = this.closeTopOverlay(true);
+          if (!handled) {
+            try {
+              window.history.pushState({ beaverGuard: true }, '', window.location.href);
+            } catch (_) {}
+          }
+        });
+
+        // 左下固定の「閉じる」ボタンを自動生成（常に最前面に表示）
+        if (!document.getElementById('btn-bottom-left-close')) {
+          const btn = document.createElement('button');
+          btn.id = 'btn-bottom-left-close';
+          btn.type = 'button';
+          btn.textContent = '✕ 閉じる';
+          btn.className = 'fixed bottom-4 left-4 px-3.5 py-2 rounded-2xl bg-amber-950/95 hover:bg-amber-900 text-amber-50 text-xs font-extrabold shadow-lg border border-amber-400/60 hidden transition';
+          btn.style.zIndex = '2147483647';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.closeTopOverlay(false);
+          });
+          document.body.appendChild(btn);
+
+          const syncBottomLeftBtn = () => {
+            const hasModal = Boolean(this.getActiveOverlayElement());
+            btn.style.zIndex = '2147483647';
+            btn.classList.toggle('hidden', !hasModal);
+          };
+          syncBottomLeftBtn();
+          setInterval(syncBottomLeftBtn, 150);
+        }
+      }
 
     }
 
@@ -9566,6 +9737,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
