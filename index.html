@@ -4044,6 +4044,7 @@
         this.initOverlayAndBackNavigation();
         this.initWriteBatcher();
         this.syncStartScreenState();
+        document.getElementById('content-neighbors')?.classList.add('hidden');
         await this.autoReceiveGiftsAndLogVisitors(true);
         await this.storage.saveGameData(this.state);
 
@@ -6687,8 +6688,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         on('btn-chest-open-collection', 'click', () => {
           const m = document.getElementById('chest-result-modal-overlay');
           if (m) m.classList.add('hidden');
-          this.switchTab('collection');
-          this.sound.playPop(440);
+          if (typeof this.openCollectionView === 'function') {
+            this.openCollectionView();
+          } else {
+            this.switchTab('collection');
+            if (this.sound && typeof this.sound.playPop === 'function') {
+              this.sound.playPop(440);
+            }
+          }
         });
         document.querySelectorAll('button[data-col-filter]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -9558,6 +9565,11 @@ renderGuestbook() {
               return el;
             }
           }
+
+          const subView = this.getVisibleSubViewElement();
+          if (subView) {
+            return subView;
+          }
           return null;
         };
 
@@ -9576,6 +9588,10 @@ renderGuestbook() {
 
         this.closeOverlayElement = (el, fromPopstate = false) => {
           if (!el || !isElementVisible(el)) return false;
+
+          if (['content-collection', 'content-neighbors', 'content-friends', 'content-guestbook'].includes(el.id)) {
+            return this.closeSubViewElement(el, fromPopstate);
+          }
 
           el.classList.add('hidden');
           if (el.style && el.style.display === 'flex') {
@@ -9678,6 +9694,74 @@ renderGuestbook() {
           syncBottomLeftBtn();
           setInterval(syncBottomLeftBtn, 150);
         }
+      }
+
+      isCollectionVisible() {
+        const el = document.getElementById('content-collection');
+        return Boolean(el && !el.classList.contains('hidden'));
+      }
+
+      openCollectionView() {
+        const el = document.getElementById('content-collection');
+        if (!el) return;
+
+        el.classList.remove('hidden');
+        if (typeof this.renderCollectionTab === 'function') {
+          this.renderCollectionTab(true);
+        }
+        if (typeof this.pushModalHistoryState === 'function') {
+          this.pushModalHistoryState('content-collection');
+        }
+        if (this.sound && typeof this.sound.playPop === 'function') {
+          this.sound.playPop(440);
+        }
+      }
+
+      closeCollectionView(fromPopstate = false) {
+        const el = document.getElementById('content-collection');
+        if (!el || el.classList.contains('hidden')) return false;
+
+        el.classList.add('hidden');
+        if (this.sound && typeof this.sound.playPop === 'function') {
+          this.sound.playPop(360);
+        }
+
+        if (!fromPopstate && window.history && window.history.state && window.history.state.beaverOverlay) {
+          this._ignoreNextPopstate = true;
+          window.history.back();
+        }
+        return true;
+      }
+
+      getVisibleSubViewElement() {
+        const ids = ['content-collection', 'content-neighbors', 'content-friends', 'content-guestbook'];
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) {
+            return el;
+          }
+        }
+        return null;
+      }
+
+      closeSubViewElement(el, fromPopstate = false) {
+        if (!el || el.classList.contains('hidden')) return false;
+
+        el.classList.add('hidden');
+        if (el.id === 'content-guestbook') {
+          const notice = document.getElementById('guestbook-retention-notice');
+          if (notice) notice.classList.add('hidden');
+        }
+
+        if (this.sound && typeof this.sound.playPop === 'function') {
+          this.sound.playPop(360);
+        }
+
+        if (!fromPopstate && window.history && window.history.state && window.history.state.beaverOverlay) {
+          this._ignoreNextPopstate = true;
+          window.history.back();
+        }
+        return true;
       }
 
     }
