@@ -9535,6 +9535,11 @@ renderGuestbook() {
           if (!el || !el.isConnected) return false;
           if (el.id === 'btn-bottom-left-close') return false;
           if (el.classList.contains('hidden')) return false;
+
+          const idAndClass = `${el.id || ''} ${el.className || ''}`.toLowerCase();
+          if (idAndClass.includes('loading')) return false;
+          if ((el.innerText || '').includes('読込中')) return false;
+
           const style = window.getComputedStyle(el);
           if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) {
             return false;
@@ -9686,11 +9691,43 @@ renderGuestbook() {
           });
           document.body.appendChild(btn);
 
+          const coverLayer = document.createElement('div');
+          coverLayer.id = 'btn-bottom-left-cover-layer';
+          coverLayer.className = 'fixed bottom-4 left-4 pointer-events-none select-none';
+          coverLayer.style.width = '92px';
+          coverLayer.style.height = '38px';
+          coverLayer.style.borderRadius = '16px';
+          coverLayer.style.background = 'linear-gradient(180deg, #6ec68a 0%, #4aa86d 100%)';
+          coverLayer.style.zIndex = '2147483647';
+          coverLayer.style.display = 'none';
+          document.body.appendChild(coverLayer);
+
           const syncBottomLeftBtn = () => {
-            const hasModal = Boolean(this.getActiveOverlayElement());
+            const startScreen = document.getElementById('start-screen');
+            const isStartScreenVisible = Boolean(
+              startScreen &&
+              !startScreen.classList.contains('hidden') &&
+              window.getComputedStyle(startScreen).display !== 'none'
+            );
+            const activeEl = this.getActiveOverlayElement();
+            const hasModal = !isStartScreenVisible && Boolean(activeEl);
             btn.style.zIndex = '2147483647';
             btn.classList.toggle('hidden', !hasModal);
+            if (hasModal) {
+              btn.style.removeProperty('display');
+            } else {
+              btn.style.setProperty('display', 'none', 'important');
+            }
+            if (coverLayer) {
+              coverLayer.style.setProperty(
+                'display',
+                isStartScreenVisible ? 'block' : 'none',
+                'important'
+              );
+            }
           };
+          btn.classList.add('hidden');
+          btn.style.setProperty('display', 'none', 'important');
           syncBottomLeftBtn();
           setInterval(syncBottomLeftBtn, 150);
         }
@@ -9821,6 +9858,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
