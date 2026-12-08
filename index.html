@@ -3185,7 +3185,9 @@
           bobOffset: 0,
           blinkTimer: 0,
           nextBlinkIn: 130,
-          playCooldown: 0
+          playCooldown: 0,
+          frontLookTimer: 0,
+          frontLookCooldown: 120
         };
 
         this.particles = [];
@@ -7789,11 +7791,17 @@ renderGuestbook() {
           if (g.blinkTimer > 0) {
             g.blinkTimer -= 1;
           } else {
-            g.nextBlinkIn -= 1;
+            g.nextBlinkIn = (g.nextBlinkIn || 130) - 1;
             if (g.nextBlinkIn <= 0) {
               g.blinkTimer = 9;
               g.nextBlinkIn = Math.floor(110 + Math.random() * 150);
             }
+          }
+
+          if ((g.frontLookTimer || 0) > 0) {
+            g.frontLookTimer -= 1;
+          } else if ((g.frontLookCooldown || 0) > 0) {
+            g.frontLookCooldown -= 1;
           }
 
           const gdx = g.targetXRatio - g.xRatio;
@@ -7808,12 +7816,18 @@ renderGuestbook() {
               g.action = 'swim';
             }
           } else {
-            if (g.playCooldown > 0) {
+            if ((g.playCooldown || 0) > 0) {
               g.playCooldown -= 1;
             }
             const r = Math.random();
             const hostX = this.beaverAnim ? this.beaverAnim.xRatio : 0.56;
-            if (r < 0.008 && g.playCooldown <= 0) {
+            if (r < 0.007 && (g.frontLookCooldown || 0) <= 0) {
+              // 時々こちら（正面）を向いてひと休み
+              g.frontLookTimer = Math.floor(95 + Math.random() * 110);
+              g.frontLookCooldown = Math.floor(180 + Math.random() * 200);
+              g.action = 'idle';
+              g.actionTimer = g.frontLookTimer;
+            } else if (r < 0.015 && (g.playCooldown || 0) <= 0 && (g.frontLookTimer || 0) <= 0) {
               // お友達ビーバーに近づいて一緒に遊ぶアクション
               g.action = 'happy';
               g.actionTimer = 95;
@@ -7824,7 +7838,7 @@ renderGuestbook() {
               if (Math.abs((this.beaverAnim ? this.beaverAnim.xRatio : 0.56) - g.xRatio) < 0.24) {
                 this.triggerBeaverAction('happy', 75);
               }
-            } else if (r < 0.022) {
+            } else if (r < 0.029 && (g.frontLookTimer || 0) <= 0) {
               // 川辺でお友達のまわりをゆったり泳ぐ
               g.targetXRatio = Math.max(0.22, Math.min(0.66, hostX - 0.24 + Math.random() * 0.22));
               g.facing = g.targetXRatio >= g.xRatio ? 1 : -1;
@@ -8025,7 +8039,7 @@ renderGuestbook() {
           this.beaverAnim.sleepHasClosedEyes = false;
           this.beaverAnim.bobOffset = g.bobOffset || 0;
           this.beaverAnim.blinkTimer = g.blinkTimer || 0;
-          this.beaverAnim.frontLookTimer = 0;
+          this.beaverAnim.frontLookTimer = g.frontLookTimer || 0;
 
           this.drawBeaver(
             ctx,
