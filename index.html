@@ -6039,23 +6039,23 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         return `${y}-${m}-${d}`;
       }
 
+      getTargetUid(target = this.visitingTarget) {
+        if (!target || typeof target !== 'object') return '';
+        return String(target.uid || target.id || '').trim();
+      }
+
       isVisitedToday(target = this.visitingTarget) {
-        if (!target) return false;
+        const uid = this.getTargetUid(target);
+        if (!uid) return false;
         const todayKey = this.getTodayDateKey();
-        const uid = String(target.uid || '');
         const log = (this.state && this.state.dailyVisitLog && typeof this.state.dailyVisitLog === 'object')
           ? this.state.dailyVisitLog
           : null;
-        if (log && Array.isArray(log[todayKey]) && uid && log[todayKey].includes(uid)) {
-          return true;
-        }
-        return Boolean(target.visitedToday);
+        return Boolean(log && Array.isArray(log[todayKey]) && log[todayKey].includes(uid));
       }
 
       markVisitedToday(target = this.visitingTarget) {
-        if (!target) return;
-        target.visitedToday = true;
-        const uid = String(target.uid || '');
+        const uid = this.getTargetUid(target);
         if (!uid || !this.state) return;
         if (!this.state.dailyVisitLog || typeof this.state.dailyVisitLog !== 'object') {
           this.state.dailyVisitLog = {};
@@ -6069,9 +6069,18 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         }
       }
 
+      unmarkVisitedToday(target = this.visitingTarget) {
+        const uid = this.getTargetUid(target);
+        if (!uid || !this.state || !this.state.dailyVisitLog) return;
+        const todayKey = this.getTodayDateKey();
+        if (Array.isArray(this.state.dailyVisitLog[todayKey])) {
+          this.state.dailyVisitLog[todayKey] = this.state.dailyVisitLog[todayKey].filter((id) => id !== uid);
+        }
+      }
+
       setActionButtonDimmed(btn, dimmed, doneText = null) {
         if (!btn) return;
-        if (doneText && !btn.dataset.origText) {
+        if (!btn.dataset.origText) {
           btn.dataset.origText = btn.textContent;
         }
         btn.disabled = Boolean(dimmed);
@@ -6080,9 +6089,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         btn.classList.toggle('grayscale', Boolean(dimmed));
         btn.classList.toggle('cursor-not-allowed', Boolean(dimmed));
         btn.classList.toggle('pointer-events-none', Boolean(dimmed));
-        if (doneText) {
-          btn.textContent = dimmed ? doneText : (btn.dataset.origText || btn.textContent);
-        }
+        btn.textContent = dimmed && doneText ? doneText : btn.dataset.origText;
       }
 
       updateVisitActionButtonsState() {
@@ -6122,26 +6129,27 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       async handleVisitPet() {
         if (!this.visitingTarget) return;
-        if (this.isVisitedToday(this.visitingTarget)) {
+        const targetSnapshot = this.visitingTarget;
+        if (this.isVisitedToday(targetSnapshot)) {
           this.updateVisitActionButtonsState();
           this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
           return;
         }
 
-        const prevMood = Number(this.visitingTarget.mood || 0);
+        const prevMood = Number(targetSnapshot.mood || 0);
         const prevCoins = Number(this.state?.user?.coins || 0);
 
-        this.markVisitedToday(this.visitingTarget);
-        this.visitingTarget.mood = Math.min(100, prevMood + 10);
+        this.markVisitedToday(targetSnapshot);
+        targetSnapshot.mood = Math.min(100, prevMood + 10);
         this.state.user.coins = prevCoins + 3;
 
         try {
-          await this.storage.sendVisitInteraction(this.visitingTarget.uid, 'pet', this.state.user.ownerName);
+          await this.storage.sendVisitInteraction(targetSnapshot.uid, 'pet', this.state.user.ownerName);
           await this.storage.saveGameData(this.state);
         } catch (err) {
           console.error('訪問なでる送信エラー:', err);
-          this.visitingTarget.visitedToday = false;
-          this.visitingTarget.mood = prevMood;
+          this.unmarkVisitedToday(targetSnapshot);
+          targetSnapshot.mood = prevMood;
           this.state.user.coins = prevCoins;
           this.updateUI();
           this.renderNeighbors();
@@ -6155,7 +6163,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.sound.playChime();
         this.updateUI();
         this.renderNeighbors();
-        this.showToast(`${this.visitingTarget.beaverName}をなでた！お礼にツヤツヤのどんぐり +3`);
+        this.showToast(`${targetSnapshot.beaverName}をなでた！お礼にツヤツヤのどんぐり +3`);
       }
 
       getDuplicateTreasures() {
@@ -6206,7 +6214,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       async handleVisitDuplicateGift(treasureId) {
         if (!this.visitingTarget || !this.state || !this.state.user) return;
-        if (this.isVisitedToday(this.visitingTarget)) {
+        const targetSnapshot = this.visitingTarget;
+        if (this.isVisitedToday(targetSnapshot)) {
           this.updateVisitActionButtonsState();
           this.renderVisitDuplicateList();
           this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
@@ -6228,7 +6237,6 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const treasureName = cItem ? cItem.name : `お宝No.${treasureId}`;
         const prevCoins = Number(this.state.user.coins || 0);
         const prevMood = Number((this.state.beaver && this.state.beaver.mood) || 0);
-        const prevVisited = Boolean(this.visitingTarget.visitedToday);
         const senderName = this.state.user.ownerName || '旅人';
         const senderBeaverName = (this.state.beaver && this.state.beaver.name) || 'ビーバー';
 
@@ -6236,7 +6244,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           dc.itemCounts[treasureId] = prevQty;
           this.state.user.coins = prevCoins;
           if (this.state.beaver) this.state.beaver.mood = prevMood;
-          this.visitingTarget.visitedToday = prevVisited;
+          this.unmarkVisitedToday(targetSnapshot);
           this.updateUI();
           this.renderNeighbors();
           this.renderCollectionTab();
@@ -6246,11 +6254,11 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         dc.itemCounts[treasureId] = prevQty - 1;
         this.state.user.coins = prevCoins + 10;
         if (this.state.beaver) this.state.beaver.mood = Math.min(100, prevMood + 8);
-        this.markVisitedToday(this.visitingTarget);
+        this.markVisitedToday(targetSnapshot);
 
         try {
           const sendRes = await this.storage.sendVisitInteraction(
-            this.visitingTarget.uid,
+            targetSnapshot.uid,
             'gift_treasure',
             senderName,
             0,
@@ -6277,7 +6285,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.renderNeighbors();
         this.renderCollectionTab();
         this.renderVisitDuplicateList();
-        this.showToast(`${this.visitingTarget.ownerName}さんに「${treasureName}」をおすそわけ！（どんぐり+10）`);
+        this.showToast(`${targetSnapshot.ownerName}さんに「${treasureName}」をおすそわけ！（どんぐり+10）`);
       }
 
       triggerGuestBeaverPlay(action = 'happy', durationFrames = 120, particleType = 'heart') {
@@ -6312,12 +6320,13 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       async handleVisitGift() {
         if (!this.visitingTarget || !this.state || !this.state.user) return;
+        const targetSnapshot = this.visitingTarget;
         const currentWood = Number(this.state.user.wood || 0);
         if (currentWood < 1) {
           this.showToast('おすそわけする流木がありません');
           return;
         }
-        if (this.isVisitedToday(this.visitingTarget)) {
+        if (this.isVisitedToday(targetSnapshot)) {
           this.updateVisitActionButtonsState();
           this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
           return;
@@ -6325,28 +6334,27 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         const prevWood = currentWood;
         const prevCoins = Number(this.state.user.coins || 0);
-        const prevVisited = Boolean(this.visitingTarget.visitedToday);
-        const prevTargetWood = Number(this.visitingTarget.wood || 0);
+        const prevTargetWood = Number(targetSnapshot.wood || 0);
         const senderName = this.state.user.ownerName || '旅人';
         const senderBeaverName = (this.state.beaver && this.state.beaver.name) || 'ビーバー';
 
         const rollback = () => {
           this.state.user.wood = prevWood;
           this.state.user.coins = prevCoins;
-          this.visitingTarget.visitedToday = prevVisited;
-          this.visitingTarget.wood = prevTargetWood;
+          this.unmarkVisitedToday(targetSnapshot);
+          targetSnapshot.wood = prevTargetWood;
           this.updateUI();
           this.renderNeighbors();
         };
 
         this.state.user.wood = prevWood - 1;
         this.state.user.coins = prevCoins + 8;
-        this.markVisitedToday(this.visitingTarget);
-        this.visitingTarget.wood = prevTargetWood + 1;
+        this.markVisitedToday(targetSnapshot);
+        targetSnapshot.wood = prevTargetWood + 1;
 
         try {
           const sendRes = await this.storage.sendVisitInteraction(
-            this.visitingTarget.uid,
+            targetSnapshot.uid,
             'gift_wood',
             senderName,
             1,
@@ -6371,7 +6379,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.sound.playChime();
         this.updateUI();
         this.renderNeighbors();
-        this.showToast(`${this.visitingTarget.ownerName}さんに流木を1本おすそわけ！（相手流木+1 / どんぐり+8）`);
+        this.showToast(`${targetSnapshot.ownerName}さんに流木を1本おすそわけ！（相手流木+1 / どんぐり+8）`);
       }
 
       triggerBeaverAction(action, durationFrames) {
@@ -10012,6 +10020,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
