@@ -1399,6 +1399,56 @@
     </div>
   </div>
 
+  <!-- サウンド設定モーダル -->
+  <div id="sound-settings-modal-overlay" class="hidden fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-xl p-4 text-amber-950">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-extrabold">サウンド設定</h3>
+        <button id="btn-close-sound-settings" type="button" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-xs font-extrabold">
+          閉じる
+        </button>
+      </div>
+
+      <!-- BGM 音量 -->
+      <div class="bg-white/90 rounded-xl p-3 border border-amber-200 mb-3">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-extrabold">BGM 音量</span>
+          <div class="flex items-center gap-2">
+            <span id="label-bgm-vol" class="text-xs font-extrabold text-amber-800">70%</span>
+            <button id="btn-toggle-bgm-mute" type="button" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white">
+              ON
+            </button>
+          </div>
+        </div>
+        <input id="slider-bgm-vol" type="range" min="0" max="200" step="1" value="70" class="w-full accent-amber-600 cursor-pointer">
+      </div>
+
+      <!-- 効果音（SE）音量 -->
+      <div class="bg-white/90 rounded-xl p-3 border border-amber-200 mb-4">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-extrabold">効果音（SE）音量</span>
+          <div class="flex items-center gap-2">
+            <span id="label-se-vol" class="text-xs font-extrabold text-amber-800">140%</span>
+            <button id="btn-toggle-se-mute" type="button" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white">
+              ON
+            </button>
+          </div>
+        </div>
+        <input id="slider-se-vol" type="range" min="0" max="200" step="1" value="140" class="w-full accent-amber-600 cursor-pointer">
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <button id="btn-reset-sound-settings" type="button" class="px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-extrabold">
+          初期値に戻す
+        </button>
+        <button id="btn-done-sound-settings" type="button" class="flex-1 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow">
+          完了
+        </button>
+      </div>
+    </div>
+  </div>
+
+
   <!-- ゲームルール説明書モーダル -->
   <div id="rules-modal-overlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl border-2 border-amber-300 overflow-hidden">
@@ -1566,8 +1616,10 @@
         this.seMasterGain = null;
         this.masterCompressor = null;
         this.masterBoost = 2.5; // クリッピング歪み防止のため適正ゲインに設定
-        this.bgmVolume = 0.70;
-        this.seVolume = 1.4;
+        this.defaultBgmVolume = 0.70;
+        this.defaultSeVolume = 1.40;
+        this.bgmVolume = this.defaultBgmVolume;
+        this.seVolume = this.defaultSeVolume;
         this.bgmMuted = false;
         this.seMuted = false;
         this.muted = false;
@@ -1632,7 +1684,6 @@
           if (this.ctx.state === 'suspended') {
             this.ctx.resume().then(() => {
               if (!this.isForegroundActive() || !this.ctx) return;
-              // 再開直後の先読み基準を現在時刻にリセットしてリズム詰まりを防ぐ
               this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
               this.applyGainLevels();
             }).catch(() => {});
@@ -1656,19 +1707,35 @@
         window.addEventListener('focus', resumeAudio);
       }
 
+      clampVolume(val, fallback) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        return Math.max(0, Math.min(2.0, num));
+      }
+
       loadAudioPrefs() {
         try {
           const raw = localStorage.getItem('beaver_audio_prefs_v2') || localStorage.getItem('beaver_audio_prefs_v1');
           if (raw) {
             const p = JSON.parse(raw);
+            if (typeof p.bgmVolume === 'number' || typeof p.bgmVolume === 'string') {
+              this.bgmVolume = this.clampVolume(p.bgmVolume, this.defaultBgmVolume);
+            }
+            if (typeof p.seVolume === 'number' || typeof p.seVolume === 'string') {
+              this.seVolume = this.clampVolume(p.seVolume, this.defaultSeVolume);
+            }
+            if (typeof p.bgmMuted === 'boolean') {
+              this.bgmMuted = p.bgmMuted;
+            }
+            if (typeof p.seMuted === 'boolean') {
+              this.seMuted = p.seMuted;
+            }
             if (typeof p.muted === 'boolean') {
               this.muted = p.muted;
-              this.bgmMuted = p.muted;
-              this.seMuted = p.muted;
-            } else if (typeof p.bgmMuted === 'boolean' && typeof p.seMuted === 'boolean') {
-              this.muted = p.bgmMuted && p.seMuted;
-              this.bgmMuted = this.muted;
-              this.seMuted = this.muted;
+              if (typeof p.bgmMuted !== 'boolean') this.bgmMuted = p.muted;
+              if (typeof p.seMuted !== 'boolean') this.seMuted = p.muted;
+            } else {
+              this.muted = this.bgmMuted && this.seMuted;
             }
           }
         } catch (_) {}
@@ -1679,9 +1746,84 @@
           localStorage.setItem('beaver_audio_prefs_v2', JSON.stringify({
             muted: this.muted,
             bgmMuted: this.bgmMuted,
-            seMuted: this.seMuted
+            seMuted: this.seMuted,
+            bgmVolume: this.bgmVolume,
+            seVolume: this.seVolume
           }));
         } catch (_) {}
+      }
+
+      ensurePlaybackReady() {
+        this.init();
+        if (this.ctx) {
+          this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
+        }
+        if (!this.bgmStarted && this.isForegroundActive()) {
+          this.startBgm();
+        }
+      }
+
+      setBgmVolume(vol) {
+        this.bgmVolume = this.clampVolume(vol, this.defaultBgmVolume);
+        if (this.bgmVolume > 0.001 && this.bgmMuted) {
+          this.bgmMuted = false;
+        }
+        this.muted = this.bgmMuted && this.seMuted;
+        if (!this.muted) {
+          this.ensurePlaybackReady();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+      }
+
+      setSeVolume(vol, preview = false) {
+        this.seVolume = this.clampVolume(vol, this.defaultSeVolume);
+        if (this.seVolume > 0.001 && this.seMuted) {
+          this.seMuted = false;
+        }
+        this.muted = this.bgmMuted && this.seMuted;
+        if (!this.muted) {
+          this.ensurePlaybackReady();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+        if (preview && !this.seMuted && this.seVolume > 0.001) {
+          this.playPop(520);
+        }
+      }
+
+      setBgmMuted(muted) {
+        this.bgmMuted = Boolean(muted);
+        this.muted = this.bgmMuted && this.seMuted;
+        if (!this.bgmMuted) {
+          this.ensurePlaybackReady();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+      }
+
+      setSeMuted(muted, preview = false) {
+        this.seMuted = Boolean(muted);
+        this.muted = this.bgmMuted && this.seMuted;
+        if (!this.seMuted) {
+          this.ensurePlaybackReady();
+        }
+        this.applyGainLevels();
+        this.saveAudioPrefs();
+        if (preview && !this.seMuted && this.seVolume > 0.001) {
+          this.playPop(520);
+        }
+      }
+
+      resetAudioSettings() {
+        this.bgmVolume = this.defaultBgmVolume;
+        this.seVolume = this.defaultSeVolume;
+        this.bgmMuted = false;
+        this.seMuted = false;
+        this.muted = false;
+        this.ensurePlaybackReady();
+        this.applyGainLevels();
+        this.saveAudioPrefs();
       }
 
       init() {
@@ -1743,20 +1885,13 @@
         this.bgmMuted = nextMuted;
         this.seMuted = nextMuted;
         if (!this.muted) {
-          this.init();
-          if (this.ctx) {
-            this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
-          }
-          if (!this.bgmStarted) {
-            this.startBgm();
-          }
+          this.ensurePlaybackReady();
         }
         this.applyGainLevels();
         this.saveAudioPrefs();
         return this.muted;
       }
 
-      // オシレーターをプチプチ音（ポップノイズ）なく滑らかに鳴らして停止するヘルパー
       scheduleTone({
         dest,
         type = 'sine',
@@ -1787,7 +1922,6 @@
           );
         }
 
-        // ゼロ付近から立ち上げ、完全な0.0まで滑らかに減衰させてからstop()する
         gain.gain.setValueAtTime(0.00001, startTime);
         gain.gain.linearRampToValueAtTime(safePeak, attackEnd);
         gain.gain.exponentialRampToValueAtTime(0.0005, fadeOutEnd);
@@ -1900,7 +2034,6 @@
             this.nextNoteTime = currentTime + 0.03;
           }
 
-          // 重いフレームで遅れても過去分をまとめて連打しないよう最大4ステップまでに制限
           let scheduledCount = 0;
           while (this.nextNoteTime < currentTime + lookaheadSec && scheduledCount < 4) {
             scheduleStepAt(this.bgmStep, this.nextNoteTime);
@@ -1932,7 +2065,7 @@
         if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
-        const now = Math.max(this.ctx.currentTime + 0.005, this.nextNoteTime > this.ctx.currentTime ? this.ctx.currentTime + 0.005 : this.ctx.currentTime + 0.005);
+        const now = this.ctx.currentTime + 0.005;
         this.scheduleTone({
           dest,
           type: 'sine',
@@ -6960,23 +7093,20 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         const syncAudioControlsUI = () => {
           const toggleBtn = document.getElementById('btn-sound-toggle');
-          const mainIconUse = document.querySelector('#ui-sound-icon use');
           const soundLabel = document.getElementById('ui-sound-label');
-          const isMuted = Boolean(this.sound.muted);
 
-          if (mainIconUse) {
-            mainIconUse.setAttribute('href', isMuted ? '#ico-sound-off' : '#ico-sound-on');
-          }
           if (soundLabel) {
-            soundLabel.textContent = isMuted ? 'サウンド OFF' : 'サウンド ON';
+            soundLabel.textContent = 'サウンド設定';
           }
           if (toggleBtn) {
-            toggleBtn.setAttribute('aria-pressed', String(!isMuted));
-            toggleBtn.className = isMuted
-              ? 'px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-600 transition flex items-center gap-1.5 shadow-sm shrink-0'
-              : 'px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition flex items-center gap-1.5 shadow-sm shrink-0';
+            toggleBtn.removeAttribute('aria-pressed');
+            toggleBtn.className = 'px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 transition flex items-center gap-1.5 shadow-sm shrink-0';
           }
         };
+
+        if (typeof bindSoundSettingsUI === 'function') {
+          bindSoundSettingsUI(this.sound, null);
+        }
         syncAudioControlsUI();
 
         // 初回のユーザー操作で優しいBGMを自動スタート
@@ -6991,13 +7121,18 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         document.addEventListener('keydown', unlockAndStartBgm, { passive: true });
 
         on('btn-sound-toggle', 'click', (e) => {
+          e.preventDefault();
           e.stopPropagation();
-          const muted = this.sound.toggleMute();
-          syncAudioControlsUI();
-          if (!muted) {
-            this.sound.playPop(460);
+          const modal = document.getElementById('sound-settings-modal-overlay');
+          if (modal) {
+            modal.classList.remove('hidden');
           }
-          this.showToast(muted ? 'サウンドをオフにしました' : 'サウンドをオンにしました');
+          if (typeof bindSoundSettingsUI === 'function') {
+            bindSoundSettingsUI(this.sound, null);
+          }
+          if (typeof syncAudioControlsUI === 'function') {
+            syncAudioControlsUI();
+          }
         });
 
         on('btn-edit-name', 'click', () => {
@@ -10079,9 +10214,131 @@ renderGuestbook() {
       }
     });
   </script>
+
+  <script>
+    // 既存のサウンドON/OFFボタンの文言を「サウンド設定」にし、モーダルを開く動作へつなぐヘルパー
+    function bindSoundSettingsUI(soundEngine, triggerButtonSelectorOrEl) {
+      if (!soundEngine) return;
+      const modal = document.getElementById('sound-settings-modal-overlay');
+      const bgmSlider = document.getElementById('slider-bgm-vol');
+      const seSlider = document.getElementById('slider-se-vol');
+      const bgmLabel = document.getElementById('label-bgm-vol');
+      const seLabel = document.getElementById('label-se-vol');
+      const bgmMuteBtn = document.getElementById('btn-toggle-bgm-mute');
+      const seMuteBtn = document.getElementById('btn-toggle-se-mute');
+      const resetBtn = document.getElementById('btn-reset-sound-settings');
+      const closeBtn = document.getElementById('btn-close-sound-settings');
+      const doneBtn = document.getElementById('btn-done-sound-settings');
+
+      const triggerEl = typeof triggerButtonSelectorOrEl === 'string'
+        ? document.querySelector(triggerButtonSelectorOrEl)
+        : triggerButtonSelectorOrEl;
+
+      if (triggerEl) {
+        triggerEl.textContent = 'サウンド設定';
+        triggerEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          syncControls();
+          if (modal) modal.classList.remove('hidden');
+        });
+      }
+
+      const applyMuteButtonStyle = (btn, isOff) => {
+        if (!btn) return;
+        btn.textContent = isOff ? 'OFF' : 'ON';
+        btn.setAttribute('aria-pressed', String(!isOff));
+        btn.className = isOff
+          ? 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-stone-400 text-white'
+          : 'px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-600 text-white';
+      };
+
+      const syncControls = () => {
+        const bgmPct = Math.round((Number(soundEngine.bgmVolume) || 0) * 100);
+        const sePct = Math.round((Number(soundEngine.seVolume) || 0) * 100);
+        const bgmOff = Boolean(soundEngine.muted || soundEngine.bgmMuted || bgmPct === 0);
+        const seOff = Boolean(soundEngine.muted || soundEngine.seMuted || sePct === 0);
+
+        if (bgmSlider) bgmSlider.value = String(bgmPct);
+        if (seSlider) seSlider.value = String(sePct);
+        if (bgmLabel) bgmLabel.textContent = `${bgmPct}%`;
+        if (seLabel) seLabel.textContent = `${sePct}%`;
+
+        applyMuteButtonStyle(bgmMuteBtn, bgmOff);
+        applyMuteButtonStyle(seMuteBtn, seOff);
+      };
+
+      if (bgmSlider) {
+        bgmSlider.addEventListener('input', () => {
+          const pct = Number(bgmSlider.value || 0);
+          soundEngine.setBgmVolume(pct / 100);
+          syncControls();
+        });
+      }
+
+      if (seSlider) {
+        seSlider.addEventListener('input', () => {
+          const pct = Number(seSlider.value || 0);
+          soundEngine.setSeVolume(pct / 100, false);
+          syncControls();
+        });
+        seSlider.addEventListener('change', () => {
+          const pct = Number(seSlider.value || 0);
+          soundEngine.setSeVolume(pct / 100, true);
+          syncControls();
+        });
+      }
+
+      if (bgmMuteBtn && bgmMuteBtn.dataset.soundBound !== '1') {
+        bgmMuteBtn.dataset.soundBound = '1';
+        bgmMuteBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const currentBgmOff = Boolean(soundEngine.muted || soundEngine.bgmMuted);
+          soundEngine.setBgmMuted(!currentBgmOff);
+          syncControls();
+        });
+      }
+
+      if (seMuteBtn && seMuteBtn.dataset.soundBound !== '1') {
+        seMuteBtn.dataset.soundBound = '1';
+        seMuteBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const currentSeOff = Boolean(soundEngine.muted || soundEngine.seMuted);
+          const nextSeOff = !currentSeOff;
+          soundEngine.setSeMuted(nextSeOff, !nextSeOff);
+          syncControls();
+        });
+      }
+
+      if (resetBtn && resetBtn.dataset.soundBound !== '1') {
+        resetBtn.dataset.soundBound = '1';
+        resetBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.resetAudioSettings();
+          syncControls();
+        });
+      }
+
+      const closeModal = () => {
+        if (modal) modal.classList.add('hidden');
+      };
+
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (doneBtn) doneBtn.addEventListener('click', closeModal);
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+      }
+
+      syncControls();
+    }
+  </script>
 </body>
 </html>
-
 
 
 
