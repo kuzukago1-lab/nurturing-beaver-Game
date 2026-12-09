@@ -286,7 +286,7 @@
     </div>
   </div>
 
-  <!-- スタート画面（初回または未登録時に表示する飼い主登録＆8桁パスワード認証画面） -->
+  <!-- スタート画面（初回または未登録時に表示する飼い主登録＆8桁引き継ぎコード認証画面） -->
   <div id="start-screen-overlay" class="start-backdrop fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div class="w-full max-w-md bg-white/95 backdrop-blur rounded-3xl p-5 sm:p-6 shadow-2xl border-4 border-amber-300 my-auto">
       <div class="flex flex-col items-center text-center mb-4">
@@ -298,7 +298,7 @@
         </span>
         <h2 class="text-xl sm:text-2xl font-extrabold text-amber-950">もくもく川辺のビーバー育成記</h2>
         <p class="text-xs text-amber-800 mt-1">
-          配布IDと8桁パスワード（2段階）を登録するか、登録済みのIDと8桁パスワードでログインしましょう。
+          配布IDと8桁引き継ぎコード（2段階）を登録するか、登録済みのIDと8桁引き継ぎコードでログインしましょう。
         </p>
       </div>
 
@@ -357,7 +357,7 @@
         </div>
       </div>
 
-      <!-- 飼い主＆ビーバー＆8桁パスワード（2段階）登録フォーム -->
+      <!-- 飼い主＆ビーバー＆8桁引き継ぎコード（2段階）登録フォーム -->
       <form id="start-register-form" class="space-y-3">
         <div>
           <label for="input-start-owner" class="block text-xs font-extrabold text-amber-950 mb-1">
@@ -373,15 +373,15 @@
           <input id="input-start-beaver" type="text" maxlength="12" required placeholder="例：ぽんた" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none font-bold text-sm text-amber-950 bg-amber-50/40">
         </div>
 
-        <!-- 8桁パスワード（2段階確認） -->
+        <!-- 8桁引き継ぎコード（2段階確認） -->
         <div class="bg-emerald-50/80 border-2 border-emerald-200 rounded-2xl p-3 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold text-emerald-950">8桁パスワード設定（2段階確認）</span>
+            <span class="text-xs font-extrabold text-emerald-950">8桁引き継ぎコード設定（2段階確認）</span>
             <span class="text-[10px] font-bold text-emerald-700">半角数字8桁</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label for="input-start-pass-1" class="block text-[11px] font-bold text-emerald-900 mb-0.5">1段階目：パスワード（8桁）</label>
+              <label for="input-start-pass-1" class="block text-[11px] font-bold text-emerald-900 mb-0.5">1段階目：引き継ぎコード（8桁）</label>
               <input id="input-start-pass-1" type="password" inputmode="numeric" maxlength="8" required placeholder="例: 12345678" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
             </div>
             <div>
@@ -774,7 +774,7 @@
                     <span>ID: <span id="ui-my-account-id">●●●●●●</span></span>
                     <span class="text-[10px] text-amber-700">[コピー]</span>
                   </button>
-                  <button type="button" id="btn-open-transfer-modal" title="パスワード管理・他端末ログイン画面へ移動" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold transition">
+                  <button type="button" id="btn-open-transfer-modal" title="引き継ぎコード管理・他端末ログイン画面へ移動" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold transition">
                     <span>パス管理</span>
                   </button>
                 </span>
@@ -1187,7 +1187,7 @@
         <section class="space-y-1">
           <h4 class="font-extrabold text-amber-900">第3条（よその川辺・訪問ログ・お気に入り・交流）</h4>
           <p>1. 他のプレイヤーの川辺への訪問、贈り物、訪問ログ（ゲストブック）への投稿、お気に入り登録などの交流機能を利用する際は、相手が不快・迷惑と感じる行為を慎んでください。</p>
-          <p>2. 訪問ログや表示名・コメント等には、個人情報（本名、住所、連絡先、パスワード等）や機密情報を入力しないでください。</p>
+          <p>2. 訪問ログや表示名・コメント等には、個人情報（本名、住所、連絡先、引き継ぎコード等）や機密情報を入力しないでください。</p>
         </section>
 
         <section class="space-y-1">
@@ -1225,11 +1225,11 @@
     </div>
   </div>
 
-  <!-- 8桁パスワードログイン＆変更管理モーダル -->
+  <!-- 8桁引き継ぎコードログイン＆変更管理モーダル -->
   <div id="transfer-modal-overlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl border-2 border-sky-300 space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-sky-100 pb-2.5">
-        <h3 class="text-base sm:text-lg font-extrabold text-amber-950">アカウントID ＆ 8桁パスワード管理</h3>
+        <h3 class="text-base sm:text-lg font-extrabold text-amber-950">アカウントID ＆ 8桁引き継ぎコード管理</h3>
         <div class="flex items-center gap-1.5">
           <button type="button" id="btn-toggle-modal-secret" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold transition">
             表示する
@@ -1240,7 +1240,7 @@
         </div>
       </div>
 
-      <!-- 現在のアカウント情報＆2段階パスワード更新 -->
+      <!-- 現在のアカウント情報＆2段階引き継ぎコード更新 -->
       <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 space-y-2.5">
         <div class="text-xs font-extrabold text-amber-900">現在のログインアカウント情報</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1249,21 +1249,21 @@
             <div id="modal-my-account-id" class="text-sm font-extrabold text-amber-950 tracking-wider">BV-●●●●●●</div>
           </div>
           <div class="bg-white rounded-xl p-2 border border-amber-200">
-            <div class="text-[10px] font-bold text-amber-700">設定中の8桁パスワード</div>
+            <div class="text-[10px] font-bold text-amber-700">設定中の8桁引き継ぎコード</div>
             <div id="modal-my-transfer-code" class="text-sm font-extrabold text-sky-900 tracking-widest">●●●●●●●●</div>
           </div>
         </div>
         <div class="flex gap-2">
           <button type="button" id="btn-copy-transfer-pair" class="flex-1 py-2 px-3 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold transition">
-            IDと8桁パスワードをコピー
+            IDと8桁引き継ぎコードをコピー
           </button>
         </div>
 
         <div class="pt-2 border-t border-amber-200/80 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <div class="text-[11px] font-extrabold text-emerald-950">8桁パスワード変更（2段階確認）</div>
+            <div class="text-[11px] font-extrabold text-emerald-950">8桁引き継ぎコード変更（2段階確認）</div>
             <button type="button" id="btn-toggle-reset-pass-visibility" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-extrabold transition">
-              パスワード表示
+              引き継ぎコード表示
             </button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1277,7 +1277,7 @@
             </div>
           </div>
           <button type="button" id="btn-reissue-transfer-code" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
-            2段階確認で8桁パスワードを更新
+            2段階確認で8桁引き継ぎコードを更新
           </button>
         </div>
       </div>
@@ -1324,13 +1324,13 @@
       </div>
   </div>
 
-  <!-- 名前変更・初期化パスワード確認用カスタムモーダル -->
+  <!-- 名前変更・初期化引き継ぎコード確認用カスタムモーダル -->
   <div id="modal-overlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border-2 border-amber-300">
       <h3 id="modal-title" class="text-lg font-extrabold text-amber-950 mb-2">タイトル</h3>
       <p id="modal-desc" class="text-xs sm:text-sm text-amber-800 mb-3"></p>
       <input id="modal-input" type="text" maxlength="12" class="hidden w-full px-3 py-2 rounded-xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none font-bold text-amber-950 mb-4" placeholder="新しい名前（12文字まで）">
-      <input id="modal-password-input" type="password" inputmode="numeric" maxlength="8" class="hidden w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:border-rose-500 focus:outline-none font-extrabold text-amber-950 mb-4" placeholder="最初に設定した8桁のパスワードを入力">
+      <input id="modal-password-input" type="password" inputmode="numeric" maxlength="8" class="hidden w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:border-rose-500 focus:outline-none font-extrabold text-amber-950 mb-4" placeholder="最初に設定した8桁の引き継ぎコードを入力">
       <div class="flex justify-end gap-2">
         <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm font-bold">
           キャンセル
@@ -2317,7 +2317,7 @@
           return { ok: false, message: 'アカウントIDは6桁の数字で入力してください。' };
         }
         if (!/^\d{8}$/.test(normalizedCode)) {
-          return { ok: false, message: 'パスワードは8桁の半角数字で入力してください。' };
+          return { ok: false, message: '引き継ぎコードは8桁の半角数字で入力してください。' };
         }
 
         const fb = this.getFb();
@@ -2379,9 +2379,9 @@
 
           if (!matchedDoc) {
             if (foundAccount) {
-              return { ok: false, message: `アカウントID「${normalizedId}」の8桁パスワードが一致しません。` };
+              return { ok: false, message: `アカウントID「${normalizedId}」の8桁引き継ぎコードが一致しません。` };
             }
-            return { ok: false, message: `アカウントID「${normalizedId}」または8桁パスワードが見つかりません。先に新規登録してください。` };
+            return { ok: false, message: `アカウントID「${normalizedId}」または8桁引き継ぎコードが見つかりません。先に新規登録してください。` };
           }
 
           const restored = this.normalizeLoadedData(matchedDoc.data);
@@ -4814,10 +4814,10 @@
         const p1 = String(p1Raw || '').replace(/[^0-9]/g, '');
         const p2 = String(p2Raw || '').replace(/[^0-9]/g, '');
         if (p1.length !== 8 || p2.length !== 8) {
-          return { ok: false, message: '8桁パスワードは1段階目・2段階目ともに8桁の半角数字で入力してください' };
+          return { ok: false, message: '8桁引き継ぎコードは1段階目・2段階目ともに8桁の半角数字で入力してください' };
         }
         if (p1 !== p2) {
-          return { ok: false, message: '1段階目と2段階目の8桁パスワードが一致しません' };
+          return { ok: false, message: '1段階目と2段階目の8桁引き継ぎコードが一致しません' };
         }
         return { ok: true, password8: p1 };
       }
@@ -4847,7 +4847,7 @@
           return;
         }
         if (code.length !== 8) {
-          this.showToast('パスワードは8桁の半角数字で入力してください');
+          this.showToast('引き継ぎコードは8桁の半角数字で入力してください');
           return;
         }
 
@@ -4973,7 +4973,7 @@
           };
 
           this.syncMaxStamina(false);
-          this.addActivityLog(`ID「${fullId}」と8桁パスワードでログインしました！`, '#ico-sparkle');
+          this.addActivityLog(`ID「${fullId}」と8桁引き継ぎコードでログインしました！`, '#ico-sparkle');
           await this.storage.saveGameData(this.state);
           await this.storage.reserveUniqueAccountId(fullId, currentUid);
 
@@ -6657,7 +6657,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           p1.type = nextType;
           p2.type = nextType;
           if (btn) {
-            btn.textContent = nextType === 'text' ? 'パスワード隠す' : 'パスワード表示';
+            btn.textContent = nextType === 'text' ? '引き継ぎコード隠す' : '引き継ぎコード表示';
           }
           this.sound.playPop(420);
         });
@@ -6670,8 +6670,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         on('btn-copy-transfer-pair', 'click', () => {
           const code = this.state.user.transferCode || '未設定';
-          const pairText = `アカウントID: ${this.state.user.accountId} / 8桁パスワード: ${code}`;
-          this.copyToClipboard(pairText, 'アカウントIDと8桁パスワードをコピーしました');
+          const pairText = `アカウントID: ${this.state.user.accountId} / 8桁引き継ぎコード: ${code}`;
+          this.copyToClipboard(pairText, 'アカウントIDと8桁引き継ぎコードをコピーしました');
         });
 
         ['input-modal-new-pass-1', 'input-modal-new-pass-2', 'input-start-pass-1', 'input-start-pass-2'].forEach((id) => {
@@ -6717,11 +6717,11 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           if (codeEl) codeEl.textContent = this.formatSecretCode(chk.password8);
           if (document.getElementById('input-modal-new-pass-1')) document.getElementById('input-modal-new-pass-1').value = '';
           if (document.getElementById('input-modal-new-pass-2')) document.getElementById('input-modal-new-pass-2').value = '';
-          this.addActivityLog('8桁パスワードを2段階確認で更新しました', '#ico-edit');
+          this.addActivityLog('8桁引き継ぎコードを2段階確認で更新しました', '#ico-edit');
           await this.storage.saveGameData(this.state);
           this.updateUI();
           this.sound.playChime();
-          this.showToast('新しい8桁パスワードを更新しました');
+          this.showToast('新しい8桁引き継ぎコードを更新しました');
         });
 
         on('btn-regenerate-start-id', 'click', () => {
@@ -6975,8 +6975,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             '【⚠️ 重要：データ完全削除の注意】',
             '初期化を実行すると、これまでの成長記録・流木・ツヤツヤのどんぐり・ダムLv・お気に入り・訪問ログ・お裾分け履歴がすべて完全削除され、二度と元に戻せません！',
             hasPass
-              ? '本当に初期化する場合は、最初に設定した8桁のパスワードを正確に入力してください。'
-              : '本当に初期化してよろしいですか？（パスワード未設定のため、このまま決定すると即座に削除されます）'
+              ? '本当に初期化する場合は、最初に設定した8桁の引き継ぎコードを正確に入力してください。'
+              : '本当に初期化してよろしいですか？（引き継ぎコード未設定のため、このまま決定すると即座に削除されます）'
           ].join('\n');
 
           this.openModal({
@@ -6988,7 +6988,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               if (hasPass) {
                 const norm = String(enteredPass || '').replace(/[^0-9]/g, '').slice(0, 8);
                 if (norm !== String(this.state.user.transferCode).trim()) {
-                  this.showToast('8桁のパスワードが一致しないため、初期化をキャンセルしました（データは保護されています）');
+                  this.showToast('8桁の引き継ぎコードが一致しないため、初期化をキャンセルしました（データは保護されています）');
                   return;
                 }
               }
@@ -10012,6 +10012,8 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
+
 
 
 
