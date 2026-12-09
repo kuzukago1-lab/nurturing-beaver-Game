@@ -2528,6 +2528,19 @@
 
         const rawCode = String(mergedUser.transferCode || '').trim();
         mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
+
+        const rawVisitLog = (safeParsed.dailyVisitLog && typeof safeParsed.dailyVisitLog === 'object')
+          ? safeParsed.dailyVisitLog
+          : {};
+        const normalizedVisitLog = {};
+        Object.keys(rawVisitLog).forEach((dateKey) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(rawVisitLog[dateKey])) {
+            normalizedVisitLog[dateKey] = Array.from(
+              new Set(rawVisitLog[dateKey].map((id) => String(id || '').trim()).filter(Boolean))
+            );
+          }
+        });
+
         return {
           ...def,
           registered: Boolean(safeParsed.registered),
@@ -2555,6 +2568,7 @@
           claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
             ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
             : [],
+          dailyVisitLog: normalizedVisitLog,
           dailyChest: {
             lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
             collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
@@ -6017,22 +6031,126 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.showToast('自分の川辺に帰ってきました');
       }
 
-      async handleVisitPet() {
-        if (!this.visitingTarget) return;
-        if (this.visitingTarget.visitedToday) {
-          this.showToast('今日はもう交流済みです！また明日遊びに来よう');
+      getTodayDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      isVisitedToday(target = this.visitingTarget) {
+        if (!target) return false;
+        const todayKey = this.getTodayDateKey();
+        const uid = String(target.uid || '');
+        const log = (this.state && this.state.dailyVisitLog && typeof this.state.dailyVisitLog === 'object')
+          ? this.state.dailyVisitLog
+          : null;
+        if (log && Array.isArray(log[todayKey]) && uid && log[todayKey].includes(uid)) {
+          return true;
+        }
+        return Boolean(target.visitedToday);
+      }
+
+      markVisitedToday(target = this.visitingTarget) {
+        if (!target) return;
+        target.visitedToday = true;
+        const uid = String(target.uid || '');
+        if (!uid || !this.state) return;
+        if (!this.state.dailyVisitLog || typeof this.state.dailyVisitLog !== 'object') {
+          this.state.dailyVisitLog = {};
+        }
+        const todayKey = this.getTodayDateKey();
+        if (!Array.isArray(this.state.dailyVisitLog[todayKey])) {
+          this.state.dailyVisitLog[todayKey] = [];
+        }
+        if (!this.state.dailyVisitLog[todayKey].includes(uid)) {
+          this.state.dailyVisitLog[todayKey].push(uid);
+        }
+      }
+
+      setActionButtonDimmed(btn, dimmed, doneText = null) {
+        if (!btn) return;
+        if (doneText && !btn.dataset.origText) {
+          btn.dataset.origText = btn.textContent;
+        }
+        btn.disabled = Boolean(dimmed);
+        btn.setAttribute('aria-disabled', String(Boolean(dimmed)));
+        btn.classList.toggle('opacity-45', Boolean(dimmed));
+        btn.classList.toggle('grayscale', Boolean(dimmed));
+        btn.classList.toggle('cursor-not-allowed', Boolean(dimmed));
+        btn.classList.toggle('pointer-events-none', Boolean(dimmed));
+        if (doneText) {
+          btn.textContent = dimmed ? doneText : (btn.dataset.origText || btn.textContent);
+        }
+      }
+
+      updateVisitActionButtonsState() {
+        const petBtn = document.getElementById('btn-visit-pet');
+        const giftBtn = document.getElementById('btn-visit-gift');
+        const dupesToggleBtn = document.getElementById('btn-toggle-visit-dupes');
+
+        if (!this.visitingTarget) {
+          this.setActionButtonDimmed(petBtn, false);
+          this.setActionButtonDimmed(giftBtn, false);
+          this.setActionButtonDimmed(dupesToggleBtn, false);
           return;
         }
 
-        this.visitingTarget.visitedToday = true;
-        this.visitingTarget.mood = Math.min(100, this.visitingTarget.mood + 10);
-        this.state.user.coins += 3;
+        const doneToday = this.isVisitedToday(this.visitingTarget);
+        const woodCount = Number(this.state?.user?.wood || 0);
+        const dupesCount = typeof this.getDuplicateTreasures === 'function'
+          ? this.getDuplicateTreasures().length
+          : 0;
 
-        await this.storage.sendVisitInteraction(this.visitingTarget.uid, 'pet', this.state.user.ownerName);
-        await this.storage.saveGameData(this.state);
+        this.setActionButtonDimmed(
+          petBtn,
+          doneToday,
+          doneToday ? 'なでた済（1日1回）' : null
+        );
+        this.setActionButtonDimmed(
+          giftBtn,
+          doneToday || woodCount < 1,
+          doneToday ? 'おすそわけ済（1日1回）' : null
+        );
+        this.setActionButtonDimmed(
+          dupesToggleBtn,
+          doneToday || dupesCount < 1,
+          doneToday ? 'おすそわけ済（1日1回）' : null
+        );
+      }
+
+      async handleVisitPet() {
+        if (!this.visitingTarget) return;
+        if (this.isVisitedToday(this.visitingTarget)) {
+          this.updateVisitActionButtonsState();
+          this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
+          return;
+        }
+
+        const prevMood = Number(this.visitingTarget.mood || 0);
+        const prevCoins = Number(this.state?.user?.coins || 0);
+
+        this.markVisitedToday(this.visitingTarget);
+        this.visitingTarget.mood = Math.min(100, prevMood + 10);
+        this.state.user.coins = prevCoins + 3;
+
+        try {
+          await this.storage.sendVisitInteraction(this.visitingTarget.uid, 'pet', this.state.user.ownerName);
+          await this.storage.saveGameData(this.state);
+        } catch (err) {
+          console.error('訪問なでる送信エラー:', err);
+          this.visitingTarget.visitedToday = false;
+          this.visitingTarget.mood = prevMood;
+          this.state.user.coins = prevCoins;
+          this.updateUI();
+          this.renderNeighbors();
+          this.showToast('交流の送信に失敗しました。通信状況を確認してください');
+          return;
+        }
 
         this.triggerBeaverAction('happy', 110);
-        this.triggerGuestBeaverPlay('happy', 120, 'heart'); // ← ここに追加
+        this.triggerGuestBeaverPlay('happy', 120, 'heart');
         this.spawnParticles('heart', 6);
         this.sound.playChime();
         this.updateUI();
@@ -6053,31 +6171,45 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const countEl = document.getElementById('visit-dupe-count-label');
         if (!listEl) return;
         const dupes = this.getDuplicateTreasures();
+        const doneToday = this.isVisitedToday(this.visitingTarget);
         if (countEl) countEl.textContent = `${dupes.length}種`;
         if (!dupes.length) {
           listEl.innerHTML = `<div class="text-xs text-amber-700 bg-amber-50 rounded-lg p-2 text-center font-bold">おすそわけできるダブりお宝はありません</div>`;
+          this.updateVisitActionButtonsState();
           return;
         }
         listEl.innerHTML = '';
         dupes.forEach(({ item, dupeQty }) => {
           const row = document.createElement('div');
-          row.className = 'flex items-center justify-between gap-2 bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5';
+          row.className = `flex items-center justify-between gap-2 bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 py-1.5 ${
+            doneToday ? 'opacity-60' : ''
+          }`;
           row.innerHTML = `
             <div class="min-w-0 flex-1">
               <div class="text-xs font-extrabold text-amber-950 truncate">No.${String(item.id).padStart(3, '0')} ${item.name}</div>
               <div class="text-[10px] font-bold text-amber-700">ダブり ${dupeQty}個</div>
             </div>
-            <button type="button" class="btn-game shrink-0 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold">おすそわけ (+10)</button>
+            <button type="button" ${doneToday ? 'disabled aria-disabled="true"' : ''} class="btn-game shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${
+              doneToday
+                ? 'bg-stone-300 text-stone-600 grayscale cursor-not-allowed pointer-events-none'
+                : 'bg-amber-500 hover:bg-amber-600 text-white'
+            }">${doneToday ? '本日交流済' : 'おすそわけ (+10)'}</button>
           `;
-          row.querySelector('button').addEventListener('click', () => this.handleVisitDuplicateGift(item.id));
+          const btn = row.querySelector('button');
+          if (btn && !doneToday) {
+            btn.addEventListener('click', () => this.handleVisitDuplicateGift(item.id));
+          }
           listEl.appendChild(row);
         });
+        this.updateVisitActionButtonsState();
       }
 
       async handleVisitDuplicateGift(treasureId) {
         if (!this.visitingTarget || !this.state || !this.state.user) return;
-        if (this.visitingTarget.visitedToday) {
-          this.showToast('今日はもう交流済みです！また明日遊びに来よう');
+        if (this.isVisitedToday(this.visitingTarget)) {
+          this.updateVisitActionButtonsState();
+          this.renderVisitDuplicateList();
+          this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
           return;
         }
         if (!this.state.dailyChest) {
@@ -6100,32 +6232,44 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const senderName = this.state.user.ownerName || '旅人';
         const senderBeaverName = (this.state.beaver && this.state.beaver.name) || 'ビーバー';
 
-        dc.itemCounts[treasureId] = prevQty - 1;
-        this.state.user.coins = prevCoins + 10;
-        if (this.state.beaver) this.state.beaver.mood = Math.min(100, prevMood + 8);
-        this.visitingTarget.visitedToday = true;
-
-        const sendRes = await this.storage.sendVisitInteraction(
-          this.visitingTarget.uid,
-          'gift_treasure',
-          senderName,
-          0,
-          senderBeaverName,
-          { id: Number(treasureId), name: treasureName }
-        );
-        if (sendRes && sendRes.success === false) {
+        const rollback = () => {
           dc.itemCounts[treasureId] = prevQty;
           this.state.user.coins = prevCoins;
           if (this.state.beaver) this.state.beaver.mood = prevMood;
           this.visitingTarget.visitedToday = prevVisited;
           this.updateUI();
           this.renderNeighbors();
+          this.renderCollectionTab();
           this.renderVisitDuplicateList();
+        };
+
+        dc.itemCounts[treasureId] = prevQty - 1;
+        this.state.user.coins = prevCoins + 10;
+        if (this.state.beaver) this.state.beaver.mood = Math.min(100, prevMood + 8);
+        this.markVisitedToday(this.visitingTarget);
+
+        try {
+          const sendRes = await this.storage.sendVisitInteraction(
+            this.visitingTarget.uid,
+            'gift_treasure',
+            senderName,
+            0,
+            senderBeaverName,
+            { id: Number(treasureId), name: treasureName }
+          );
+          if (sendRes && sendRes.success === false) {
+            rollback();
+            this.showToast('おすそわけの送信に失敗しました。通信状況を確認してください');
+            return;
+          }
+          await this.storage.saveGameData(this.state);
+        } catch (err) {
+          console.error('ダブりお宝おすそわけ送信エラー:', err);
+          rollback();
           this.showToast('おすそわけの送信に失敗しました。通信状況を確認してください');
           return;
         }
 
-        await this.storage.saveGameData(this.state);
         this.triggerBeaverAction('happy', 120);
         this.spawnParticles('sparkle', 7);
         this.sound.playChime();
@@ -6140,7 +6284,6 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (!this.visitingTarget || !this.guestBeaverAnim) return;
         this.guestBeaverAnim.action = action;
         this.guestBeaverAnim.actionTimer = durationFrames;
-        // お友達ビーバーの少し手前・左側へ寄って一緒に遊ぶ
         const hostX = this.beaverAnim ? this.beaverAnim.xRatio : 0.56;
         this.guestBeaverAnim.targetXRatio = Math.max(0.22, Math.min(0.68, hostX - 0.14));
         this.guestBeaverAnim.facing = this.guestBeaverAnim.targetXRatio <= hostX ? 1 : -1;
@@ -6174,8 +6317,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.showToast('おすそわけする流木がありません');
           return;
         }
-        if (this.visitingTarget.visitedToday) {
-          this.showToast('今日はもう交流済みです！また明日遊びに来よう');
+        if (this.isVisitedToday(this.visitingTarget)) {
+          this.updateVisitActionButtonsState();
+          this.showToast('今日はもうこの川辺と交流済みです（1日1回まで）！また明日遊びに来よう');
           return;
         }
 
@@ -6186,34 +6330,43 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const senderName = this.state.user.ownerName || '旅人';
         const senderBeaverName = (this.state.beaver && this.state.beaver.name) || 'ビーバー';
 
-        this.state.user.wood = prevWood - 1;
-        this.state.user.coins = prevCoins + 8;
-        this.visitingTarget.visitedToday = true;
-        this.visitingTarget.wood = prevTargetWood + 1;
-
-        const sendRes = await this.storage.sendVisitInteraction(
-          this.visitingTarget.uid,
-          'gift_wood',
-          senderName,
-          1,
-          senderBeaverName
-        );
-
-        if (sendRes && sendRes.success === false) {
+        const rollback = () => {
           this.state.user.wood = prevWood;
           this.state.user.coins = prevCoins;
           this.visitingTarget.visitedToday = prevVisited;
           this.visitingTarget.wood = prevTargetWood;
           this.updateUI();
           this.renderNeighbors();
+        };
+
+        this.state.user.wood = prevWood - 1;
+        this.state.user.coins = prevCoins + 8;
+        this.markVisitedToday(this.visitingTarget);
+        this.visitingTarget.wood = prevTargetWood + 1;
+
+        try {
+          const sendRes = await this.storage.sendVisitInteraction(
+            this.visitingTarget.uid,
+            'gift_wood',
+            senderName,
+            1,
+            senderBeaverName
+          );
+          if (sendRes && sendRes.success === false) {
+            rollback();
+            this.showToast('おすそわけの送信に失敗しました。通信状況を確認してください');
+            return;
+          }
+          await this.storage.saveGameData(this.state);
+        } catch (err) {
+          console.error('流木おすそわけ送信エラー:', err);
+          rollback();
           this.showToast('おすそわけの送信に失敗しました。通信状況を確認してください');
           return;
         }
 
-        await this.storage.saveGameData(this.state);
-
         this.triggerBeaverAction('happy', 120);
-        this.triggerGuestBeaverPlay('happy', 130, 'wood');  // ← ここに追加
+        this.triggerGuestBeaverPlay('happy', 130, 'wood');
         this.spawnParticles('wood', 5);
         this.sound.playChime();
         this.updateUI();
@@ -7194,6 +7347,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         }
 
         this.renderTransferStatusUI();
+        this.updateVisitActionButtonsState();
       }
 
       renderNeighbors() {
@@ -9858,6 +10012,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
