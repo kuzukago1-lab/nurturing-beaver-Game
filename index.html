@@ -1574,6 +1574,8 @@
         this.bgmTimer = null;
         this.bgmStep = 0;
         this.bgmStarted = false;
+        this.nextNoteTime = 0;
+        this.suspendTimer = null;
         this.isPageActive = !document.hidden;
         this.loadAudioPrefs();
         this.bindLifecycleHandlers();
@@ -1583,9 +1585,17 @@
         return !document.hidden && this.isPageActive;
       }
 
+      clearSuspendTimer() {
+        if (this.suspendTimer !== null) {
+          clearTimeout(this.suspendTimer);
+          this.suspendTimer = null;
+        }
+      }
+
       bindLifecycleHandlers() {
         const suspendAudio = () => {
           this.isPageActive = false;
+          this.clearSuspendTimer();
           if (this.ctx) {
             const now = this.ctx.currentTime;
             if (this.bgmMasterGain) {
@@ -1601,11 +1611,12 @@
               } catch (_) {}
             }
             if (this.ctx.state === 'running') {
-              setTimeout(() => {
+              this.suspendTimer = setTimeout(() => {
+                this.suspendTimer = null;
                 if (!this.isPageActive && this.ctx && this.ctx.state === 'running') {
                   this.ctx.suspend().catch(() => {});
                 }
-              }, 60);
+              }, 80);
             }
           }
         };
@@ -1613,11 +1624,20 @@
         const resumeAudio = () => {
           if (document.hidden) return;
           this.isPageActive = true;
-          if (this.ctx && this.ctx.state === 'suspended') {
+          this.clearSuspendTimer();
+          if (!this.ctx) {
+            this.applyGainLevels();
+            return;
+          }
+          if (this.ctx.state === 'suspended') {
             this.ctx.resume().then(() => {
+              if (!this.isForegroundActive() || !this.ctx) return;
+              // 再開直後の先読み基準を現在時刻にリセットしてリズム詰まりを防ぐ
+              this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
               this.applyGainLevels();
             }).catch(() => {});
           } else {
+            this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
             this.applyGainLevels();
           }
         };
@@ -1666,6 +1686,7 @@
 
       init() {
         if (!this.isForegroundActive()) return;
+        this.clearSuspendTimer();
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (AudioCtx) {
@@ -1686,11 +1707,17 @@
             this.bgmMasterGain.connect(this.masterCompressor);
             this.seMasterGain.connect(this.masterCompressor);
             this.masterCompressor.connect(this.ctx.destination);
+            this.nextNoteTime = this.ctx.currentTime + 0.04;
             this.applyGainLevels();
           }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
+          this.ctx.resume().then(() => {
+            if (this.isForegroundActive() && this.ctx) {
+              this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
+              this.applyGainLevels();
+            }
+          }).catch(() => {});
         }
       }
 
@@ -1701,7 +1728,7 @@
         if (this.bgmMasterGain) {
           const targetBgm = (!active || this.muted || this.bgmMuted) ? 0 : (this.bgmVolume * this.masterBoost);
           this.bgmMasterGain.gain.cancelScheduledValues(now);
-          this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.03);
+          this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.025);
         }
         if (this.seMasterGain) {
           const targetSe = (!active || this.muted || this.seMuted) ? 0 : (this.seVolume * this.masterBoost);
@@ -1715,9 +1742,14 @@
         this.muted = nextMuted;
         this.bgmMuted = nextMuted;
         this.seMuted = nextMuted;
-        this.init();
-        if (!this.muted && !this.bgmStarted) {
-          this.startBgm();
+        if (!this.muted) {
+          this.init();
+          if (this.ctx) {
+            this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
+          }
+          if (!this.bgmStarted) {
+            this.startBgm();
+          }
         }
         this.applyGainLevels();
         this.saveAudioPrefs();
@@ -1780,7 +1812,9 @@
         this.bgmStarted = true;
         this.applyGainLevels();
 
-        const stepMs = 395;
+        const stepSec = 0.395;
+        const lookaheadSec = 0.16;
+        const schedulerIntervalMs = 50;
         const melodyPattern = [
           349.23, 440.00, 523.25, 440.00,
           392.00, 440.00, 523.25, 587.33,
@@ -1794,81 +1828,103 @@
           130.81, null, 130.81, null
         ];
 
-        const playStep = () => {
-          // ゲーム画面が開いている（フォアグラウンド）とき以外は一切鳴らさない
-          if (!this.isForegroundActive()) return;
+        const scheduleStepAt = (stepIndex, noteTime) => {
           if (!this.ctx || !this.bgmMasterGain) return;
-          if (this.ctx.state === 'suspended') {
-            this.ctx.resume().catch(() => {});
+          if (this.muted || this.bgmMuted || this.bgmVolume <= 0.001) return;
+
+          const idx = stepIndex % melodyPattern.length;
+          const mFreq = melodyPattern[idx];
+          if (mFreq) {
+            this.scheduleTone({
+              dest: this.bgmMasterGain,
+              type: 'sine',
+              freqStart: mFreq,
+              startTime: noteTime,
+              attack: 0.025,
+              peakGain: 0.11,
+              decayEndTime: noteTime + 0.54,
+              stopMargin: 0.04
+            });
+            this.scheduleTone({
+              dest: this.bgmMasterGain,
+              type: 'triangle',
+              freqStart: mFreq * 2,
+              startTime: noteTime,
+              attack: 0.015,
+              peakGain: 0.022,
+              decayEndTime: noteTime + 0.16,
+              stopMargin: 0.03
+            });
           }
-          if (!this.muted && !this.bgmMuted && this.bgmVolume > 0.001) {
-            const idx = this.bgmStep % melodyPattern.length;
-            const now = this.ctx.currentTime + 0.03;
 
-            const mFreq = melodyPattern[idx];
-            if (mFreq) {
-              this.scheduleTone({
-                dest: this.bgmMasterGain,
-                type: 'sine',
-                freqStart: mFreq,
-                startTime: now,
-                attack: 0.025,
-                peakGain: 0.11,
-                decayEndTime: now + 0.54,
-                stopMargin: 0.04
-              });
-              this.scheduleTone({
-                dest: this.bgmMasterGain,
-                type: 'triangle',
-                freqStart: mFreq * 2,
-                startTime: now,
-                attack: 0.015,
-                peakGain: 0.022,
-                decayEndTime: now + 0.16,
-                stopMargin: 0.03
-              });
-            }
-
-            const bFreq = bassPattern[idx];
-            if (bFreq) {
-              this.scheduleTone({
-                dest: this.bgmMasterGain,
-                type: 'sine',
-                freqStart: bFreq,
-                startTime: now,
-                attack: 0.045,
-                peakGain: 0.12,
-                decayEndTime: now + 0.70,
-                stopMargin: 0.04
-              });
-            }
-
-            if (idx % 4 === 2) {
-              this.scheduleTone({
-                dest: this.bgmMasterGain,
-                type: 'triangle',
-                freqStart: 220,
-                freqEnd: 140,
-                freqRampEndTime: now + 0.06,
-                startTime: now,
-                attack: 0.008,
-                peakGain: 0.024,
-                decayEndTime: now + 0.075,
-                stopMargin: 0.025
-              });
-            }
+          const bFreq = bassPattern[idx];
+          if (bFreq) {
+            this.scheduleTone({
+              dest: this.bgmMasterGain,
+              type: 'sine',
+              freqStart: bFreq,
+              startTime: noteTime,
+              attack: 0.045,
+              peakGain: 0.12,
+              decayEndTime: noteTime + 0.70,
+              stopMargin: 0.04
+            });
           }
-          this.bgmStep = (this.bgmStep + 1) % melodyPattern.length;
+
+          if (idx % 4 === 2) {
+            this.scheduleTone({
+              dest: this.bgmMasterGain,
+              type: 'triangle',
+              freqStart: 220,
+              freqEnd: 140,
+              freqRampEndTime: noteTime + 0.06,
+              startTime: noteTime,
+              attack: 0.008,
+              peakGain: 0.024,
+              decayEndTime: noteTime + 0.075,
+              stopMargin: 0.025
+            });
+          }
         };
 
-        playStep();
-        this.bgmTimer = setInterval(playStep, stepMs);
+        const schedulerTick = () => {
+          if (!this.isForegroundActive()) return;
+          if (!this.ctx || !this.bgmMasterGain) return;
+          if (this.ctx.state !== 'running') {
+            this.ctx.resume().catch(() => {});
+            return;
+          }
+
+          const currentTime = this.ctx.currentTime;
+          if (!this.nextNoteTime || this.nextNoteTime < currentTime - 0.05) {
+            this.nextNoteTime = currentTime + 0.03;
+          }
+
+          // 重いフレームで遅れても過去分をまとめて連打しないよう最大4ステップまでに制限
+          let scheduledCount = 0;
+          while (this.nextNoteTime < currentTime + lookaheadSec && scheduledCount < 4) {
+            scheduleStepAt(this.bgmStep, this.nextNoteTime);
+            this.nextNoteTime += stepSec;
+            this.bgmStep = (this.bgmStep + 1) % melodyPattern.length;
+            scheduledCount += 1;
+          }
+        };
+
+        if (this.bgmTimer !== null) {
+          clearInterval(this.bgmTimer);
+        }
+        this.nextNoteTime = this.ctx.currentTime + 0.03;
+        schedulerTick();
+        this.bgmTimer = setInterval(schedulerTick, schedulerIntervalMs);
       }
 
       getSeTarget() {
         if (!this.isForegroundActive()) return null;
         this.init();
         if (!this.ctx) return null;
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
         return this.seMasterGain || this.ctx.destination;
       }
 
@@ -1876,7 +1932,7 @@
         if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
         const dest = this.getSeTarget();
         if (!dest) return;
-        const now = this.ctx.currentTime + 0.005;
+        const now = Math.max(this.ctx.currentTime + 0.005, this.nextNoteTime > this.ctx.currentTime ? this.ctx.currentTime + 0.005 : this.ctx.currentTime + 0.005);
         this.scheduleTone({
           dest,
           type: 'sine',
