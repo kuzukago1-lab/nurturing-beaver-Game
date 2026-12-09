@@ -6080,8 +6080,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       setActionButtonDimmed(btn, dimmed, doneText = null) {
         if (!btn) return;
-        if (!btn.dataset.origText) {
-          btn.dataset.origText = btn.textContent;
+        if (btn.dataset.origHtml === undefined) {
+          btn.dataset.origHtml = btn.innerHTML;
         }
         btn.disabled = Boolean(dimmed);
         btn.setAttribute('aria-disabled', String(Boolean(dimmed)));
@@ -6089,7 +6089,12 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         btn.classList.toggle('grayscale', Boolean(dimmed));
         btn.classList.toggle('cursor-not-allowed', Boolean(dimmed));
         btn.classList.toggle('pointer-events-none', Boolean(dimmed));
-        btn.textContent = dimmed && doneText ? doneText : btn.dataset.origText;
+
+        if (dimmed && doneText) {
+          btn.innerHTML = `<span class="inline-flex items-center justify-center gap-1 font-extrabold">${doneText}</span>`;
+        } else {
+          btn.innerHTML = btn.dataset.origHtml;
+        }
       }
 
       updateVisitActionButtonsState() {
@@ -6113,17 +6118,17 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.setActionButtonDimmed(
           petBtn,
           doneToday,
-          doneToday ? '本日のお世話済（1日1回）' : null
+          doneToday ? '本日はお世話済です（1日1回）' : null
         );
         this.setActionButtonDimmed(
           giftBtn,
           doneToday || woodCount < 1,
-          doneToday ? '本日のお世話済（1日1回）' : null
+          doneToday ? '本日はお世話済です（1日1回）' : null
         );
         this.setActionButtonDimmed(
           dupesToggleBtn,
           doneToday || dupesCount < 1,
-          doneToday ? '本日のお世話済（1日1回）' : null
+          doneToday ? '本日はお世話済です（1日1回）' : null
         );
       }
 
