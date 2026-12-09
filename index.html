@@ -7376,7 +7376,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           : [];
 
         if (!Array.isArray(this.neighbors) || this.neighbors.length === 0) {
-          container.innerHTML = '<p class="col-span-full text-xs font-bold text-stone-500 bg-amber-50/60 rounded-xl p-3 border border-amber-100">現在表示できる登録済みの川辺はありません。新しくアカウント登録された川辺がここに表示されます。</p>';
+          container.innerHTML = '<p class="col-span-full text-xs font-bold text-stone-500 bg-amber-50/60 rounded-xl p-3 border border-amber-100">現在表示できる登録済みの川辺はありません。新しくアカウント登録された川辺がここに表示されます。登録済みの川辺がある場合はブラウザを更新してください。</p>';
           return;
         }
 
