@@ -7554,7 +7554,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             const waterY = canvasH * 0.56;
 
             if (this.directFeedMode && this.pendingDirectFeed && !this.pendingDirectFeed.arrived) {
-              const clampedXRatio = Math.max(0.22, Math.min(0.74, px / canvasW));
+              const clampedXRatio = Math.max(0.22, Math.min(0.88, px / canvasW));
               const clampedY = Math.max(waterY + 6, Math.min(canvasH - 16, Math.max(py, waterY + 10)));
 
               this.pendingDirectFeed.xRatio = clampedXRatio;
@@ -8358,19 +8358,7 @@ renderGuestbook() {
           this.beaverAnim.xRatio += dx * 0.018;
         }
 
-        // 直接餌やりモード：置かれたエサの位置へビーバーが到着したら実食開始
-        if (this.pendingDirectFeed && this.pendingDirectFeed.placed && !this.pendingDirectFeed.arrived) {
-          const distRatio = Math.abs((this.beaverAnim.xRatio || 0.45) - this.pendingDirectFeed.xRatio);
-          if (distRatio <= 0.035) {
-            this.pendingDirectFeed.arrived = true;
-            const feedType = this.pendingDirectFeed.type;
-            this.pendingDirectFeed = null;
-            this.beaverAnim.targetXRatio = this.beaverAnim.xRatio;
-            if (typeof this.executeDirectFeedAtSpot === 'function') {
-              this.executeDirectFeedAtSpot(feedType);
-            }
-          }
-        }
+        
 
         // xRatio 移動の後
         let isOnDamTop = false;
@@ -8697,6 +8685,20 @@ renderGuestbook() {
         const stage = this.getGrowthStage(activeDamLv);
 
         this.drawDam(ctx, w * 0.78, waterY + 6, activeDamLv);
+
+        // 直接餌やりモード：置かれたエサの位置へビーバーが到着したら実食開始
+        if (this.pendingDirectFeed && this.pendingDirectFeed.placed && !this.pendingDirectFeed.arrived) {
+          const distRatio = Math.abs((this.beaverAnim.xRatio || 0.45) - this.pendingDirectFeed.xRatio);
+          if (distRatio <= 0.035) {
+            this.pendingDirectFeed.arrived = true;
+            const feedType = this.pendingDirectFeed.type;
+            this.pendingDirectFeed = null;
+            this.beaverAnim.targetXRatio = this.beaverAnim.xRatio;
+            if (typeof this.executeDirectFeedAtSpot === 'function') {
+              this.executeDirectFeedAtSpot(feedType);
+            }
+          }
+        }
 
         const bx = w * this.beaverAnim.xRatio;
         const by = waterY + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
