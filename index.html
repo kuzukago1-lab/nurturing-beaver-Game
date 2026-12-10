@@ -786,32 +786,31 @@
           </div>
 
           <!-- 所持リソース＆サウンド・設定 -->
-          <div class="flex items-center gap-2 ml-auto">
-            <div class="flex items-center gap-1.5 bg-amber-50 border border-amber-300 px-3 py-1.5 rounded-xl shadow-sm">
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 ml-auto">
+            <div class="flex items-center gap-1.5 h-11 bg-amber-50 border border-amber-300 px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
               <svg class="w-5 h-5 shrink-0"><use href="#ico-wood"/></svg>
-              <div>
+              <div class="leading-none">
                 <div class="text-[10px] leading-none text-amber-700 font-bold">流木</div>
                 <div id="ui-wood-count" class="text-sm sm:text-base font-extrabold text-amber-950 leading-tight">6</div>
               </div>
             </div>
 
-            <div class="flex items-center gap-1.5 bg-yellow-50 border border-yellow-300 px-3 py-1.5 rounded-xl shadow-sm">
+            <div class="flex items-center gap-1.5 h-11 bg-yellow-50 border border-yellow-300 px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
               <svg class="w-5 h-5 shrink-0"><use href="#ico-acorn"/></svg>
-              <div>
+              <div class="leading-none">
                 <div class="text-[10px] leading-none text-yellow-700 font-bold">ツヤツヤのどんぐり</div>
                 <div id="ui-coin-count" class="text-sm sm:text-base font-extrabold text-yellow-900 leading-tight">35</div>
               </div>
             </div>
 
-            <div>
-              <button type="button" id="btn-sound-toggle" title="サウンド オン/オフ切り替え" aria-pressed="true" class="px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition flex items-center gap-1.5 shadow-sm shrink-0">
-                <svg id="ui-sound-icon" class="w-5 h-5 shrink-0"><use href="#ico-sound-on"/></svg>
-                <span id="ui-sound-label" class="text-[11px] sm:text-xs font-extrabold">サウンド ON</span>
-              </button>
+            <button type="button" id="btn-sound-toggle" title="サウンド設定" aria-pressed="true" class="h-11 px-3 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap">
+              <svg id="ui-sound-icon" class="w-5 h-5 shrink-0"><use href="#ico-sound-on"/></svg>
+              <span id="ui-sound-label" class="text-xs font-extrabold leading-none">サウンド設定</span>
+            </button>
 
-            <button id="btn-how-to-play" title="ゲームの遊び方" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition flex items-center gap-1 sm:gap-1.5 shadow-sm shrink-0">
-              <svg class="w-4 h-4"><use href="#ico-book"/></svg>
-              <span>遊び方</span>
+            <button type="button" id="btn-how-to-play" title="ゲームの遊び方" class="h-11 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap">
+              <svg class="w-4 h-4 shrink-0"><use href="#ico-book"/></svg>
+              <span class="leading-none">遊び方</span>
             </button>
           </div>
         </div>
