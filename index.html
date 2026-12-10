@@ -7700,6 +7700,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 renderGuestbook() {
         const container = document.getElementById('content-guestbook');
         const badge = document.getElementById('ui-guestbook-badge');
+        if (!container) return;
+
         const claimedSet = new Set(Array.isArray(this.state && this.state.claimedGiftIds) ? this.state.claimedGiftIds : []);
         const giftEntries = (this.state.guestbook || []).filter((g) => {
           if (!g) return false;
@@ -7715,17 +7717,44 @@ renderGuestbook() {
         }
         container.innerHTML = '';
 
+        const escapeHtml = (str) => String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+        const highlightItemInMessage = (rawMessage, entryMeta, isTreasure) => {
+          let safeMsg = escapeHtml(rawMessage || '');
+          const targets = [];
+
+          if (isTreasure && entryMeta && entryMeta.treasureName) {
+            targets.push(String(entryMeta.treasureName));
+          } else {
+            targets.push('流木');
+          }
+
+          targets.forEach((word) => {
+            if (!word) return;
+            const escapedWord = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            safeMsg = safeMsg.replace(
+              new RegExp(escapedWord, 'g'),
+              `<strong class="font-extrabold text-amber-950 underline decoration-amber-400/80">${escapeHtml(word)}</strong>`
+            );
+          });
+
+          return safeMsg;
+        };
+
         giftEntries.forEach((entry) => {
           const minsAgo = Math.max(1, Math.floor((Date.now() - entry.timestamp) / 60000));
           const timeLabel = minsAgo >= 60 ? `${Math.floor(minsAgo / 60)}時間前` : `${minsAgo}分前`;
           const isGift = true;
           const entryMeta = this.resolveTreasureGiftMeta(entry.treasureId, entry.treasureName, entry.message, this.collectionCatalog || []);
           const entryTid = entryMeta.treasureId || 0;
-          const entryTname = entryMeta.treasureName || (entryTid > 0 ? `お宝No.${entryTid}` : '');
-          const iconId = entryTid > 0 ? '#ico-sparkle' : '#ico-gift';
+          const isTreasure = entryTid > 0;
+          const iconId = isTreasure ? '#ico-sparkle' : '#ico-gift';
           const isClaimed = Boolean(entry.claimed || claimedSet.has(entry.id));
-          const woodAmt = entryTid > 0 ? 0 : Math.max(1, Number(entry.woodAmount) || 1);
-          const btnLabel = entryTid > 0 ? `受取（${entryTname}）` : `受取（流木+${woodAmt}）`;
+          const formattedMessage = highlightItemInMessage(entry.message, entryMeta, isTreasure);
 
           const row = document.createElement('div');
           row.className = isGift && !isClaimed
@@ -7742,8 +7771,8 @@ renderGuestbook() {
               `;
             } else {
               actionControl = `
-                <button type="button" data-gb-claim-gift="${entry.id}" class="btn-game px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold shrink-0 shadow-xs border-b-2 border-amber-700">
-                  ${btnLabel}
+                <button type="button" data-gb-claim-gift="${escapeHtml(entry.id)}" class="btn-game px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold shrink-0 shadow-xs border-b-2 border-amber-700">
+                  受取る
                 </button>
               `;
             }
@@ -7756,10 +7785,10 @@ renderGuestbook() {
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-extrabold text-amber-950 truncate">${entry.visitorName} <span class="font-normal text-amber-700">(${entry.beaverName})</span></span>
+                  <span class="text-xs font-extrabold text-amber-950 truncate">${escapeHtml(entry.visitorName)} <span class="font-normal text-amber-700">(${escapeHtml(entry.beaverName)})</span></span>
                   <span class="text-[10px] text-stone-400 font-bold shrink-0">${timeLabel}</span>
                 </div>
-                <p class="text-xs text-stone-700 mt-0.5 break-words">${entry.message}</p>
+                <p class="text-xs text-stone-700 mt-0.5 break-words">${formattedMessage}</p>
               </div>
             </div>
             ${actionControl}
@@ -10339,6 +10368,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
