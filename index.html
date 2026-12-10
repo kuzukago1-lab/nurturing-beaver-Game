@@ -7368,14 +7368,214 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.showToast(`1時間が経過しました（${info.icon} ${info.label}・活動ログに記録されました）`);
         });
 
+        // ====================================================================
+        // 直接餌やりモード（水面配置 → ビーバー接近 → カリカリ実食）
+        // ====================================================================
+        this.directFeedMode = false;
+        this.pendingDirectFeed = null;
+
+        const feedAppleBtn = document.getElementById('btn-feed-apple');
+        const feedBranchBtn = document.getElementById('btn-feed-branch');
+
+        let modeToggleBtn = document.getElementById('btn-direct-feed-mode');
+        if (!modeToggleBtn && feedAppleBtn && feedAppleBtn.parentElement) {
+          modeToggleBtn = document.createElement('button');
+          modeToggleBtn.id = 'btn-direct-feed-mode';
+          modeToggleBtn.type = 'button';
+          modeToggleBtn.className = 'btn-game px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-extrabold transition shadow-2xs';
+          feedAppleBtn.parentElement.insertBefore(modeToggleBtn, feedAppleBtn);
+        }
+
+        const cancelPendingDirectFeed = (toastMsg = null) => {
+          if (!this.pendingDirectFeed) return;
+          this.pendingDirectFeed = null;
+          if (this.beaverAnim && this.beaverAnim.action === 'swim') {
+            this.beaverAnim.action = 'idle';
+            this.beaverAnim.actionTimer = 0;
+          }
+          if (toastMsg) {
+            this.showToast(toastMsg);
+          }
+        };
+
+        const syncDirectFeedModeUI = () => {
+          if (modeToggleBtn) {
+            modeToggleBtn.textContent = this.directFeedMode
+              ? '直接餌やり：ON（水面をクリック）'
+              : '直接餌やり：OFF';
+            modeToggleBtn.setAttribute('aria-pressed', String(this.directFeedMode));
+            modeToggleBtn.className = this.directFeedMode
+              ? 'btn-game px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white border border-orange-700 text-xs font-extrabold transition shadow-xs ring-2 ring-orange-300'
+              : 'btn-game px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-extrabold transition shadow-2xs';
+          }
+
+          const armedType = this.pendingDirectFeed ? this.pendingDirectFeed.type : null;
+          if (feedAppleBtn) {
+            feedAppleBtn.classList.toggle('ring-2', armedType === 'apple');
+            feedAppleBtn.classList.toggle('ring-rose-500', armedType === 'apple');
+          }
+          if (feedBranchBtn) {
+            feedBranchBtn.classList.toggle('ring-2', armedType === 'branch');
+            feedBranchBtn.classList.toggle('ring-emerald-600', armedType === 'branch');
+          }
+        };
+
+        if (modeToggleBtn) {
+          modeToggleBtn.addEventListener('click', () => {
+            this.directFeedMode = !this.directFeedMode;
+            if (!this.directFeedMode) {
+              cancelPendingDirectFeed('直接餌やりモードを解除しました');
+            } else {
+              this.showToast('直接餌やりモードON！りんごか枝葉を選び、水面の置きたい場所をクリックしてください');
+            }
+            syncDirectFeedModeUI();
+            this.sound.playPop(this.directFeedMode ? 480 : 340);
+          });
+        }
+
+        const interceptFeedButton = (type, btn) => {
+          if (!btn) return;
+          btn.addEventListener('click', (e) => {
+            if (!this.directFeedMode) return;
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            if (this.beaverAnim && this.beaverAnim.action === 'sleep') {
+              this.wakeBeaverFromDam(false);
+            }
+            if (this.state.beaver.hunger <= 5) {
+              const refuseFrames = 120;
+              this.beaverAnim.refuseDuration = refuseFrames;
+              this.beaverAnim.frontLookTimer = refuseFrames;
+              this.triggerBeaverAction('refuse', refuseFrames);
+              this.sound.playPop(260);
+              this.showToast(`${this.state.beaver.name}はまんぷくでイヤイヤしている！`);
+              return;
+            }
+            if (type === 'apple' && this.state.user.coins < 5) {
+              this.showToast('ツヤツヤのどんぐりが足りません（流木集めで手に入ります）');
+              return;
+            }
+
+            if (this.pendingDirectFeed && this.pendingDirectFeed.type === type) {
+              cancelPendingDirectFeed(`${type === 'apple' ? 'りんご' : '枝葉'}の配置をキャンセルしました`);
+              syncDirectFeedModeUI();
+              this.sound.playPop(320);
+              return;
+            }
+
+            const w = this.width || 480;
+            const h = this.height || 300;
+            const waterY = h * 0.56;
+            const defaultXRatio = Math.max(0.24, Math.min(0.72, (this.beaverAnim && this.beaverAnim.xRatio) ? this.beaverAnim.xRatio + 0.1 : 0.52));
+            const defaultY = Math.min(h - 18, waterY + 18);
+
+            this.pendingDirectFeed = {
+              type,
+              xRatio: defaultXRatio,
+              y: defaultY,
+              placed: false,
+              arrived: false
+            };
+            syncDirectFeedModeUI();
+            this.sound.playPop(440);
+            this.showToast(
+              `${type === 'apple' ? 'りんご' : '枝葉'}をセットしました！水面の好きな場所をクリックして置いてください（もう一度押すとキャンセル）`
+            );
+          }, true);
+        };
+
+        interceptFeedButton('apple', feedAppleBtn);
+        interceptFeedButton('branch', feedBranchBtn);
+
+        this.executeDirectFeedAtSpot = async (type) => {
+          if (!this.state || !this.state.beaver || !this.state.user) return;
+          if (this.beaverAnim && this.beaverAnim.action === 'sleep') {
+            this.wakeBeaverFromDam(false);
+          }
+          if (this.state.beaver.hunger <= 5) {
+            const refuseFrames = 120;
+            this.beaverAnim.refuseDuration = refuseFrames;
+            this.beaverAnim.frontLookTimer = refuseFrames;
+            this.triggerBeaverAction('refuse', refuseFrames);
+            this.showToast(`${this.state.beaver.name}はまんぷくでイヤイヤしている！`);
+            return;
+          }
+          if (type === 'apple' && this.state.user.coins < 5) {
+            this.showToast('ツヤツヤのどんぐりが足りません（流木集めで手に入ります）');
+            return;
+          }
+          if (!this.consumeStamina()) return;
+
+          const prevFullness = 100 - this.state.beaver.hunger;
+          const prevMood = this.state.beaver.mood;
+          const colFeedBonus = typeof this.getCollectionBonuses === 'function'
+            ? this.getCollectionBonuses().bonusFeedMood
+            : 0;
+
+          this.beaverAnim.eatingItem = type === 'branch' ? 'branch' : 'apple';
+          if (type === 'apple') {
+            this.state.user.coins -= 5;
+            this.state.beaver.hunger = Math.max(0, this.state.beaver.hunger - 25);
+            this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 10 + colFeedBonus);
+            const newFullness = 100 - this.state.beaver.hunger;
+            this.spawnParticles('apple', 5);
+            this.addActivityLog(`りんごをあげた（ツヤツヤのどんぐり -5）：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-apple');
+            this.showToast('カリカリ…りんごをモグモグ！（ツヤツヤのどんぐり -5 / まんぷく度 +25）');
+          } else {
+            this.state.beaver.hunger = Math.max(0, this.state.beaver.hunger - 12);
+            this.state.beaver.mood = Math.min(100, this.state.beaver.mood + 3 + colFeedBonus);
+            const newFullness = 100 - this.state.beaver.hunger;
+            this.spawnParticles('branch', 4);
+            this.addActivityLog(`枝葉をかじった：まんぷく ${prevFullness}→${newFullness}、ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-branch');
+            this.showToast('カリカリ…新鮮な枝葉をかじった！まんぷく度 +12');
+          }
+
+          this.beaverAnim.frontLookTimer = 0;
+          this.state.beaver.totalFed += 1;
+          this.triggerBeaverAction('eat', 135);
+          this.sound.playCrunch();
+          await this.storage.saveGameData(this.state);
+          this.updateUI();
+          syncDirectFeedModeUI();
+        };
+
+        syncDirectFeedModeUI();
+
         if (this.canvas) {
           this.canvas.addEventListener('click', (e) => {
             const rect = this.canvas.getBoundingClientRect();
             const scale = this.currentZoomScale || 1;
             const px = (e.clientX - rect.left) / scale;
             const py = (e.clientY - rect.top) / scale;
-            const bx = (this.width || rect.width / scale) * this.beaverAnim.xRatio;
-            const by = (this.height || rect.height / scale) * 0.56 + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
+            const canvasW = Math.max(1, this.width || rect.width / scale);
+            const canvasH = Math.max(1, this.height || rect.height / scale);
+            const waterY = canvasH * 0.56;
+
+            if (this.directFeedMode && this.pendingDirectFeed && !this.pendingDirectFeed.arrived) {
+              const clampedXRatio = Math.max(0.22, Math.min(0.74, px / canvasW));
+              const clampedY = Math.max(waterY + 6, Math.min(canvasH - 16, Math.max(py, waterY + 10)));
+
+              this.pendingDirectFeed.xRatio = clampedXRatio;
+              this.pendingDirectFeed.y = clampedY;
+              this.pendingDirectFeed.placed = true;
+              this.pendingDirectFeed.arrived = false;
+
+              if (this.beaverAnim.action === 'sleep') {
+                this.wakeBeaverFromDam(false);
+              }
+              this.beaverAnim.targetXRatio = clampedXRatio;
+              this.beaverAnim.facing = clampedXRatio >= this.beaverAnim.xRatio ? 1 : -1;
+              this.beaverAnim.frontLookTimer = 0;
+              this.triggerBeaverAction('swim', 240);
+              this.spawnRipple(canvasW * clampedXRatio, clampedY);
+              this.sound.playPop(420);
+              return;
+            }
+
+            const bx = canvasW * this.beaverAnim.xRatio;
+            const by = canvasH * 0.56 + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
             const dist = Math.hypot(px - bx, py - by);
 
             if (dist < 48) {
@@ -7390,7 +7590,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               if (this.beaverAnim.action === 'sleep') {
                 this.wakeBeaverFromDam(false);
               }
-              const ratioX = Math.max(0.22, Math.min(0.72, px / Math.max(1, this.width || rect.width / scale)));
+              const ratioX = Math.max(0.22, Math.min(0.72, px / canvasW));
               this.beaverAnim.targetXRatio = ratioX;
               this.beaverAnim.facing = ratioX >= this.beaverAnim.xRatio ? 1 : -1;
               this.beaverAnim.frontLookTimer = 0;
@@ -8158,6 +8358,20 @@ renderGuestbook() {
           this.beaverAnim.xRatio += dx * 0.018;
         }
 
+        // 直接餌やりモード：置かれたエサの位置へビーバーが到着したら実食開始
+        if (this.pendingDirectFeed && this.pendingDirectFeed.placed && !this.pendingDirectFeed.arrived) {
+          const distRatio = Math.abs((this.beaverAnim.xRatio || 0.45) - this.pendingDirectFeed.xRatio);
+          if (distRatio <= 0.035) {
+            this.pendingDirectFeed.arrived = true;
+            const feedType = this.pendingDirectFeed.type;
+            this.pendingDirectFeed = null;
+            this.beaverAnim.targetXRatio = this.beaverAnim.xRatio;
+            if (typeof this.executeDirectFeedAtSpot === 'function') {
+              this.executeDirectFeedAtSpot(feedType);
+            }
+          }
+        }
+
         // xRatio 移動の後
         let isOnDamTop = false;
         if (this.beaverAnim.action === 'sleep') {
@@ -8455,6 +8669,26 @@ renderGuestbook() {
         ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill();
+
+        // 直接餌やりモード：水面に置かれたりんご・枝葉の描画
+        if (this.pendingDirectFeed && this.pendingDirectFeed.placed && !this.pendingDirectFeed.arrived) {
+          const fx = w * this.pendingDirectFeed.xRatio;
+          const fy = (this.pendingDirectFeed.y || (waterY + 16)) + Math.sin(this.time * 3.0) * 2.2;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(fx, fy + 5, 13 + Math.sin(this.time * 4) * 2, 4.2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (this.pendingDirectFeed.type === 'branch' && typeof this.drawBranchIllustration === 'function') {
+            this.drawBranchIllustration(ctx, fx, fy, 1.05, -0.15 + Math.sin(this.time * 2.5) * 0.06);
+          } else if (typeof this.drawAppleIllustration === 'function') {
+            this.drawAppleIllustration(ctx, fx, fy, 7.2, Math.sin(this.time * 2.5) * 0.06);
+          }
+          ctx.restore();
+        }
 
         const activeDamLv = this.visitingTarget ? this.visitingTarget.damLevel : this.state.beaver.damLevel;
         const activeColor = this.visitingTarget ? this.visitingTarget.color : this.state.beaver.color;
