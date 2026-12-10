@@ -8410,8 +8410,8 @@ renderGuestbook() {
             this.beaverAnim.eatPauseCooldown -= 1;
           } else if (!isEatQuestionPaused && (this.beaverAnim.frontLookTimer || 0) <= 0 && (this.beaverAnim.actionTimer || 0) > 25) {
             const er = Math.random();
-            if (er < 0.015) {
-              // 「？」で約3秒（180フレーム）ピタッと謎ストップ
+            if (er < 0.005) {
+              // 「？」で約3秒（180フレーム）ピタッと謎ストップ（発生率を従来の1/3に調整）
               this.beaverAnim.eatQuestionTimer = 180;
               this.beaverAnim.eatPauseCooldown = 60;
               if (typeof this.spawnRipple === 'function') {
@@ -9439,15 +9439,20 @@ renderGuestbook() {
       }
 
       drawBeaver(ctx, x, y, scale, furColor, hunger = 20, bodyStyle = null) {
+        // 「？」謎ストップ中かどうかの判定（お友達訪問中のゲストには適用しない）
+        const isEatQuestionPaused = !this.visitingTarget && (this.beaverAnim && this.beaverAnim.eatQuestionTimer || 0) > 0;
+
         const isHappy = this.beaverAnim.action === 'happy';
-        const isEating = this.beaverAnim.action === 'eat';
+        // 謎ストップ中は「食べるモーション（前足と口のワシャワシャ）」をオフにしてフリーズさせる
+        const isEating = this.beaverAnim.action === 'eat' && !isEatQuestionPaused;
         const isBuilding = this.beaverAnim.action === 'build';
         const isSleeping = this.beaverAnim.action === 'sleep' && this.beaverAnim.sleepHasClosedEyes;
         const isClimbingToNap = this.beaverAnim.action === 'sleep' && !this.beaverAnim.sleepHasClosedEyes;
         const isWorking = isEating || isBuilding;
         const isSwimming = this.beaverAnim.action === 'swim' || isClimbingToNap;
         const isRefusing = this.beaverAnim.action === 'refuse';
-        const isBlinking = this.beaverAnim.blinkTimer > 0 || isSleeping;
+        // 謎ストップ中は瞬きも止めて「ジッ…」と一点を見つめる表情にする
+        const isBlinking = !isEatQuestionPaused && (this.beaverAnim.blinkTimer > 0 || isSleeping);
         const metrics = this.getBodyMetrics(bodyStyle);
 
         const sadLevel = hunger >= 80 ? 3 : hunger >= 60 ? 2 : hunger >= 40 ? 1 : 0;
@@ -10762,6 +10767,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
