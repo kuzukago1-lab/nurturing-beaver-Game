@@ -6803,91 +6803,71 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         const zoomStorageKey = `${(this.storage && this.storage.storageKey) || 'beaver_ranch_save'}_gui_zoom_v1`;
 
-        const readCurrentGuiScale = () => {
-          if (typeof this.currentZoomScale === 'number' && !Number.isNaN(this.currentZoomScale) && this.currentZoomScale > 0) {
-            return Number(this.currentZoomScale);
-          }
-          const htmlZoom = parseFloat(document.documentElement.style.zoom);
-          if (!Number.isNaN(htmlZoom) && htmlZoom > 0) {
-            return htmlZoom;
-          }
-          return 1;
-        };
+        const GUI_ZOOM_STORAGE_KEY = 'beaver_ranch_gui_zoom_scale_v1';
 
         const saveGuiZoomScale = (scale) => {
           try {
             const num = Number(scale);
             if (!Number.isNaN(num) && num > 0) {
-              localStorage.setItem(zoomStorageKey, JSON.stringify({
-                scale: Number(num.toFixed(3)),
-                updatedAt: Date.now()
-              }));
+              localStorage.setItem(GUI_ZOOM_STORAGE_KEY, String(num));
             }
           } catch (_) {}
         };
 
         const clearGuiZoomScale = () => {
           try {
-            localStorage.removeItem(zoomStorageKey);
+            localStorage.removeItem(GUI_ZOOM_STORAGE_KEY);
           } catch (_) {}
         };
 
         const loadGuiZoomScale = () => {
           try {
-            const raw = localStorage.getItem(zoomStorageKey);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            const num = Number(parsed && parsed.scale);
-            return !Number.isNaN(num) && num > 0 ? num : null;
+            const raw = localStorage.getItem(GUI_ZOOM_STORAGE_KEY);
+            if (raw === null || raw === '') return null;
+            const num = Number(raw);
+            if (Number.isNaN(num) || num <= 0) return null;
+            return Math.max(0.75, Math.min(1.3, num));
           } catch (_) {
             return null;
           }
+        };
+
+        const readCurrentGuiScale = () => {
+          if (typeof this.currentZoomScale === 'number' && !Number.isNaN(this.currentZoomScale) && this.currentZoomScale > 0) {
+            return Number(this.currentZoomScale);
+          }
+          return 1;
         };
 
         const applySavedGuiScale = (targetScale) => {
           const num = Number(targetScale);
           if (Number.isNaN(num) || num <= 0) return;
 
-          if (typeof this.currentZoomScale === 'number') {
-            this.currentZoomScale = num;
-          }
-
-          // 既存実装が documentElement.style.zoom を使っている場合と、別要素に適用している場合の両方に備える
           if (document.documentElement.style.zoom) {
-            document.documentElement.style.zoom = String(num);
+            document.documentElement.style.zoom = '';
           }
-          if (this.resizeCanvas) {
-            this.resizeCanvas();
-          }
+          this.manualZoomScale = Math.max(0.75, Math.min(1.3, Number(num.toFixed(2))));
+          this.applyResponsiveZoom(0, false);
         };
 
-        // 起動時に保存済みの倍率（例: 0.75 / 1.3）があれば復元する
         const savedScaleAtBoot = loadGuiZoomScale();
         if (savedScaleAtBoot !== null && typeof this.applyResponsiveZoom === 'function') {
-          const deltaFromOne = savedScaleAtBoot - 1;
-          this.applyResponsiveZoom(deltaFromOne, false);
-          if (typeof this.currentZoomScale === 'number') {
-            this.currentZoomScale = savedScaleAtBoot;
-          }
           applySavedGuiScale(savedScaleAtBoot);
         }
 
         on('btn-zoom-out', 'click', () => {
           this.applyResponsiveZoom(-0.1, false);
           saveGuiZoomScale(readCurrentGuiScale());
-          if (this.resizeCanvas) this.resizeCanvas();
           this.sound.playPop(340);
         });
         on('btn-zoom-in', 'click', () => {
           this.applyResponsiveZoom(0.1, false);
           saveGuiZoomScale(readCurrentGuiScale());
-          if (this.resizeCanvas) this.resizeCanvas();
           this.sound.playPop(460);
         });
         on('btn-zoom-reset', 'click', () => {
           clearGuiZoomScale();
           this.applyResponsiveZoom(0, true);
-          if (this.resizeCanvas) this.resizeCanvas();
           this.sound.playPop(400);
           this.showToast(`表示倍率を自動調整（${Math.round(readCurrentGuiScale() * 100)}%）に戻しました`);
         });
