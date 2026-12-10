@@ -7513,8 +7513,10 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           }
 
           this.beaverAnim.frontLookTimer = 0;
+          this.beaverAnim.eatQuestionTimer = 0;
+          this.beaverAnim.eatPauseCooldown = 25; // 食べ始めすぐは止まらず、途中からランダム発動
           this.state.beaver.totalFed += 1;
-          this.triggerBeaverAction('eat', 135);
+          this.triggerBeaverAction('eat', 190);
           this.sound.playCrunch();
           await this.storage.saveGameData(this.state);
           this.updateUI();
@@ -8334,8 +8336,13 @@ renderGuestbook() {
           this.beaverAnim.frontLookCooldown -= 1;
         }
 
+        const isEatQuestionPaused = (this.beaverAnim.eatQuestionTimer || 0) > 0;
+        if (isEatQuestionPaused) {
+          this.beaverAnim.eatQuestionTimer -= 1;
+        }
+
         const dx = this.beaverAnim.targetXRatio - this.beaverAnim.xRatio;
-        if (Math.abs(dx) > 0.002) {
+        if (Math.abs(dx) > 0.002 && !isEatQuestionPaused) {
           this.beaverAnim.xRatio += dx * 0.018;
         }
 
@@ -8397,12 +8404,57 @@ renderGuestbook() {
           if (this.beaverAnim.sleepHasClosedEyes && nowMs >= this.beaverAnim.sleepEndAtMs) {
             this.wakeBeaverFromDam(false);
           }
+        } else if (this.beaverAnim.action === 'eat') {
+          // 食べている最中のランダム途中イベント（「？」謎ストップ / 正面向き / ぷかぷか間）
+          if ((this.beaverAnim.eatPauseCooldown || 0) > 0) {
+            this.beaverAnim.eatPauseCooldown -= 1;
+          } else if (!isEatQuestionPaused && (this.beaverAnim.frontLookTimer || 0) <= 0 && (this.beaverAnim.actionTimer || 0) > 25) {
+            const er = Math.random();
+            if (er < 0.015) {
+              // 「？」で約3秒（180フレーム）ピタッと謎ストップ
+              this.beaverAnim.eatQuestionTimer = 180;
+              this.beaverAnim.eatPauseCooldown = 60;
+              if (typeof this.spawnRipple === 'function') {
+                this.spawnRipple(
+                  (this.width || 480) * this.beaverAnim.xRatio,
+                  (this.height || 300) * 0.56 + 16
+                );
+              }
+            } else if (er < 0.032) {
+              // 食べながらこちら（正面）を向いてキョトン
+              this.beaverAnim.frontLookTimer = 70;
+              this.beaverAnim.eatPauseCooldown = 50;
+            } else if (er < 0.044 && typeof this.spawnParticles === 'function') {
+              this.beaverAnim.eatPauseCooldown = 50;
+              if (typeof this.spawnRipple === 'function') {
+                this.spawnRipple(
+                  (this.width || 480) * this.beaverAnim.xRatio,
+                  (this.height || 300) * 0.56 + 18
+                );
+              }
+            }
+          }
+
+          if (!isEatQuestionPaused && (this.beaverAnim.actionTimer || 0) > 0) {
+            this.beaverAnim.actionTimer -= 1;
+            if (this.beaverAnim.actionTimer <= 0) {
+              this.beaverAnim.eatQuestionTimer = 0;
+              this.beaverAnim.eatPauseCooldown = 0;
+              this.beaverAnim.action = 'happy';
+              this.beaverAnim.actionTimer = 45;
+              if (typeof this.spawnParticles === 'function') {
+                this.spawnParticles('heart', 2);
+              }
+            }
+          }
         } else if (this.beaverAnim.actionTimer > 0) {
           this.beaverAnim.actionTimer -= 1;
           if (this.beaverAnim.actionTimer <= 0) {
             this.beaverAnim.action = 'idle';
           }
         } else {
+          this.beaverAnim.eatQuestionTimer = 0;
+          this.beaverAnim.eatPauseCooldown = 0;
           const tod = this.getTimeOfDayInfo(this.state && this.state.gameClock ? this.state.gameClock.hour : 12);
           const isMorningOrDay = tod.period === 'morning' || tod.period === 'day';
           const r = Math.random();
@@ -8421,9 +8473,29 @@ renderGuestbook() {
 
         const isSleepingAsleep = this.beaverAnim.action === 'sleep' && this.beaverAnim.sleepHasClosedEyes;
         const isSwimming = this.beaverAnim.action === 'swim' || (this.beaverAnim.action === 'sleep' && !this.beaverAnim.sleepHasClosedEyes);
-        const bounceSpeed = isSleepingAsleep ? 1.4 : isSwimming ? 3.2 : this.beaverAnim.action === 'happy' ? 6 : 2.2;
-        const bounceAmp = isSleepingAsleep ? 1.6 : isSwimming ? 4.5 : this.beaverAnim.action === 'happy' ? 7 : 3;
-        this.beaverAnim.bobOffset = Math.sin(this.time * bounceSpeed) * bounceAmp;
+        const bounceSpeed = isEatQuestionPaused
+          ? 0
+          : isSleepingAsleep
+            ? 1.4
+            : isSwimming
+              ? 3.2
+              : this.beaverAnim.action === 'happy'
+                ? 6
+                : this.beaverAnim.action === 'eat'
+                  ? 4.4
+                  : 2.2;
+        const bounceAmp = isEatQuestionPaused
+          ? 0
+          : isSleepingAsleep
+            ? 1.6
+            : isSwimming
+              ? 4.5
+              : this.beaverAnim.action === 'happy'
+                ? 7
+                : this.beaverAnim.action === 'eat'
+                  ? 3.6
+                  : 3;
+        this.beaverAnim.bobOffset = isEatQuestionPaused ? 0 : Math.sin(this.time * bounceSpeed) * bounceAmp;
 
         this.ripples.forEach((r) => {
           r.radius += 0.9;
@@ -9381,6 +9453,21 @@ renderGuestbook() {
         const sadLevel = hunger >= 80 ? 3 : hunger >= 60 ? 2 : hunger >= 40 ? 1 : 0;
         const isFrontFacing = (this.beaverAnim.frontLookTimer > 0 || isRefusing)
           && !isSwimming && !isBuilding && this.beaverAnim.action !== 'sleep';
+
+        if ((this.beaverAnim && this.beaverAnim.eatQuestionTimer || 0) > 0 && !this.visitingTarget) {
+          const qx = x;
+          const qy = y - 36 * scale;
+          ctx.save();
+          ctx.font = `bold ${Math.max(15, Math.round(18 * scale))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fffbeb';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText('？', qx, qy);
+          ctx.fillText('？', qx, qy);
+          ctx.restore();
+        }
 
         if (isFrontFacing) {
           this.drawBeaverFront(ctx, x, y, scale, furColor, {
