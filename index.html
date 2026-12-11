@@ -7523,7 +7523,25 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           syncDirectFeedModeUI();
         };
 
-        syncDirectFeedModeUI();
+        this.applyDefaultManualFeedMode = () => {
+          this.manualFeedMode = true;
+          this.directFeedMode = true;
+          this.pendingDirectFeed = null;
+
+          const toggleBtn = document.getElementById('btn-manual-feed-mode')
+            || document.getElementById('toggle-manual-feed')
+            || modeToggleBtn;
+          if (toggleBtn) {
+            toggleBtn.setAttribute('aria-pressed', 'true');
+            toggleBtn.dataset.active = '1';
+            toggleBtn.textContent = toggleBtn === modeToggleBtn
+              ? '直接餌やり：ON（水面をクリック）'
+              : '手動餌やりモード：ON';
+          }
+          syncDirectFeedModeUI();
+        };
+
+        this.applyDefaultManualFeedMode();
 
         if (this.canvas) {
           this.canvas.addEventListener('click', (e) => {
@@ -10767,6 +10785,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
