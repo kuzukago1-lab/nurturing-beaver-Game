@@ -9659,7 +9659,9 @@ renderGuestbook() {
         const metrics = this.getBodyMetrics(bodyStyle);
 
         const sadLevel = hunger >= 80 ? 3 : hunger >= 60 ? 2 : hunger >= 40 ? 1 : 0;
-        const isFrontFacing = (this.beaverAnim.frontLookTimer > 0 || isRefusing)
+        const isSniffing = feedGesture === 'pre_eat_sniff';
+        const isFrontFacing = !isSniffing
+          && (this.beaverAnim.frontLookTimer > 0 || isRefusing)
           && !isSwimming && !isBuilding && this.beaverAnim.action !== 'sleep';
 
         if ((this.beaverAnim && this.beaverAnim.eatQuestionTimer || 0) > 0 && !this.visitingTarget) {
