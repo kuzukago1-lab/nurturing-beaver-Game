@@ -7381,7 +7381,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const syncDirectFeedModeUI = () => {
           if (modeToggleBtn) {
             modeToggleBtn.textContent = this.directFeedMode
-              ? '直接餌やり：ON（水面をクリック）'
+              ? '直接餌やり：ON'
               : '直接餌やり：OFF';
             modeToggleBtn.setAttribute('aria-pressed', String(this.directFeedMode));
             modeToggleBtn.className = this.directFeedMode
@@ -7535,7 +7535,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             toggleBtn.setAttribute('aria-pressed', 'true');
             toggleBtn.dataset.active = '1';
             toggleBtn.textContent = toggleBtn === modeToggleBtn
-              ? '直接餌やり：ON（水面をクリック）'
+              ? '直接餌やり：ON'
               : '手動餌やりモード：ON';
           }
           syncDirectFeedModeUI();
