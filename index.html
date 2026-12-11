@@ -5347,7 +5347,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             if (isClaimed) {
               rightBadgeOrBtn = `
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-2xs">✓ 受け取り済み</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-2xs">✓ 受取済</span>
                   <span class="text-[10px] font-extrabold text-emerald-700">${hh}:${mm}</span>
                 </div>
               `;
@@ -8041,7 +8041,7 @@ renderGuestbook() {
             if (isClaimed) {
               actionControl = `
                 <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold shrink-0 shadow-2xs">
-                  ✓ 受け取り済み
+                  ✓ 受取済
                 </span>
               `;
             } else {
