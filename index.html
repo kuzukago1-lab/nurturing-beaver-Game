@@ -7357,12 +7357,27 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         const feedAppleBtn = document.getElementById('btn-feed-apple');
         const feedBranchBtn = document.getElementById('btn-feed-branch');
 
+        const appleSvgIcon = `
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12.5 5.5C13.3 3.8 14.8 2.8 16.5 2.5C16.4 4.2 15.3 5.6 13.6 6.2L12.5 5.5Z" fill="#16a34a"/>
+            <path d="M12 7C8.4 7 5.5 9.8 5.5 13.6C5.5 17.8 8.3 21 10.6 21C11.3 21 11.7 20.7 12 20.7C12.3 20.7 12.7 21 13.4 21C15.7 21 18.5 17.8 18.5 13.6C18.5 9.8 15.6 7 12 7Z" fill="#ef4444"/>
+            <path d="M8.8 10.3C8 11.2 7.6 12.4 7.7 13.8" stroke="#fca5a5" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        `;
+
         let modeToggleBtn = document.getElementById('btn-direct-feed-mode');
         if (!modeToggleBtn && feedAppleBtn && feedAppleBtn.parentElement) {
           modeToggleBtn = document.createElement('button');
           modeToggleBtn.id = 'btn-direct-feed-mode';
           modeToggleBtn.type = 'button';
-          modeToggleBtn.className = 'btn-game px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-extrabold transition shadow-2xs';
+          modeToggleBtn.innerHTML = `
+            <span data-direct-feed-dot class="w-2 h-2 rounded-full transition-all duration-200"></span>
+            <span class="inline-flex items-center gap-1 leading-none">
+              ${appleSvgIcon}
+              <span data-direct-feed-label>直接餌やり</span>
+            </span>
+            <span data-direct-feed-badge class="px-1.5 py-0.5 rounded-md text-[11px] font-black tracking-wide leading-none transition-all duration-200">OFF</span>
+          `;
           feedAppleBtn.parentElement.insertBefore(modeToggleBtn, feedAppleBtn);
         }
 
@@ -7380,13 +7395,37 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         const syncDirectFeedModeUI = () => {
           if (modeToggleBtn) {
-            modeToggleBtn.textContent = this.directFeedMode
-              ? '直接餌やり：ON'
-              : '直接餌やり：OFF';
-            modeToggleBtn.setAttribute('aria-pressed', String(this.directFeedMode));
-            modeToggleBtn.className = this.directFeedMode
-              ? 'btn-game px-3 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white border border-orange-700 text-xs font-extrabold transition shadow-xs ring-2 ring-orange-300'
-              : 'btn-game px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-extrabold transition shadow-2xs';
+            const isOn = Boolean(this.directFeedMode);
+            modeToggleBtn.setAttribute('aria-pressed', String(isOn));
+            modeToggleBtn.setAttribute(
+              'title',
+              isOn
+                ? '直接餌やりモードON：りんご・枝葉を選び水面の置きたい場所をクリック'
+                : '直接餌やりモードOFF：クリックで手渡しモードに切り替え'
+            );
+            modeToggleBtn.className = isOn
+              ? 'btn-game inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-orange-400 via-orange-500 to-amber-600 hover:from-orange-500 hover:to-amber-700 text-white border border-orange-700/80 text-[13.5px] font-extrabold transition-all duration-150 shadow-md ring-2 ring-orange-300/90 active:translate-y-0.5'
+              : 'btn-game inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-b from-amber-50 to-amber-100/90 hover:from-amber-100 hover:to-amber-200/80 text-amber-950 border border-amber-300 text-[13.5px] font-extrabold transition-all duration-150 shadow-2xs active:translate-y-0.5';
+
+            const dotEl = modeToggleBtn.querySelector('[data-direct-feed-dot]');
+            if (dotEl) {
+              dotEl.className = isOn
+                ? 'w-2 h-2 rounded-full bg-lime-200 shadow-[0_0_8px_rgba(217,249,157,0.95)] animate-pulse'
+                : 'w-2 h-2 rounded-full bg-stone-400/80';
+            }
+
+            const labelEl = modeToggleBtn.querySelector('[data-direct-feed-label]');
+            if (labelEl) {
+              labelEl.textContent = '直接餌やり';
+            }
+
+            const badgeEl = modeToggleBtn.querySelector('[data-direct-feed-badge]');
+            if (badgeEl) {
+              badgeEl.textContent = isOn ? 'ON' : 'OFF';
+              badgeEl.className = isOn
+                ? 'px-1.5 py-0.5 rounded-md bg-white/95 text-orange-700 text-[11px] font-black tracking-wide leading-none shadow-2xs'
+                : 'px-1.5 py-0.5 rounded-md bg-amber-200/90 text-amber-900 text-[11px] font-black tracking-wide leading-none';
+            }
           }
 
           const armedType = this.pendingDirectFeed ? this.pendingDirectFeed.type : null;
@@ -7534,9 +7573,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           if (toggleBtn) {
             toggleBtn.setAttribute('aria-pressed', 'true');
             toggleBtn.dataset.active = '1';
-            toggleBtn.textContent = toggleBtn === modeToggleBtn
-              ? '直接餌やり：ON'
-              : '手動餌やりモード：ON';
+            const badgeEl = toggleBtn.querySelector('[data-direct-feed-badge]');
+            if (toggleBtn === modeToggleBtn && badgeEl) {
+              badgeEl.textContent = 'ON';
+            } else if (toggleBtn === modeToggleBtn) {
+              toggleBtn.textContent = '直接餌やり：ON';
+            } else {
+              toggleBtn.textContent = '手動餌やりモード：ON';
+            }
           }
           syncDirectFeedModeUI();
         };
