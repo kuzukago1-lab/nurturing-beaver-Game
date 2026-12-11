@@ -5655,7 +5655,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       isRealtimeMode() {
         // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
-        return true;
+        return false;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
