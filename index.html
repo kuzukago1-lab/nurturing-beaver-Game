@@ -7613,6 +7613,15 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               this.beaverAnim.targetXRatio = clampedXRatio;
               this.beaverAnim.facing = clampedXRatio >= this.beaverAnim.xRatio ? 1 : -1;
               this.beaverAnim.frontLookTimer = 0;
+              this.beaverAnim.pendingDirectFeedEat = null;
+              if (typeof this.setFeedGesture === 'function') {
+                this.setFeedGesture('placed_react', 26, 'approaching');
+              } else if (this.beaverAnim) {
+                this.beaverAnim.feedGesture = 'placed_react';
+                this.beaverAnim.feedGestureTimer = 26;
+                this.beaverAnim.feedGestureDuration = 26;
+                this.beaverAnim.feedStage = 'approaching';
+              }
               this.triggerBeaverAction('swim', 240);
               this.spawnRipple(canvasW * clampedXRatio, clampedY);
               this.sound.playPop(420);
@@ -8235,9 +8244,9 @@ renderGuestbook() {
       }
 
       /**
-       * ==========================================================================
-       * 4. メイン描画ループ (HTML5 Canvas)
-       * ==========================================================================
+- ==========================================================================
+- 4. メイン描画ループ (HTML5 Canvas)
+- ==========================================================================
        */
       loop() {
         this.time += 0.03;
@@ -8380,6 +8389,20 @@ renderGuestbook() {
       }
 
       updateAnimations() {
+        const setFeedGestureSafe = (gesture, frames = 35, stage = null) => {
+          if (typeof this.setFeedGesture === 'function') {
+            this.setFeedGesture(gesture, frames, stage);
+            return;
+          }
+          if (!this.beaverAnim) return;
+          this.beaverAnim.feedGesture = gesture;
+          this.beaverAnim.feedGestureTimer = frames;
+          this.beaverAnim.feedGestureDuration = Math.max(1, frames);
+          if (stage !== null) {
+            this.beaverAnim.feedStage = stage;
+          }
+        };
+
         if (this.beaverAnim.blinkTimer > 0) {
           this.beaverAnim.blinkTimer -= 1;
         } else {
@@ -8398,26 +8421,84 @@ renderGuestbook() {
           this.beaverAnim.frontLookCooldown -= 1;
         }
 
+        // 到着直前の「くんくん」一拍が終わったら実食開始
+        if (
+          this.beaverAnim.pendingDirectFeedEat &&
+          (!this.beaverAnim.feedGestureTimer || this.beaverAnim.feedGestureTimer <= 0)
+        ) {
+          const feedType = this.beaverAnim.pendingDirectFeedEat;
+          this.beaverAnim.pendingDirectFeedEat = null;
+          this.pendingDirectFeed = null;
+          this.beaverAnim.targetXRatio = this.beaverAnim.xRatio;
+          if (typeof this.executeDirectFeedAtSpot === 'function') {
+            this.executeDirectFeedAtSpot(feedType);
+          }
+        }
+
+        // 仕草タイマーのカウントダウン
+        if ((this.beaverAnim.feedGestureTimer || 0) > 0) {
+          this.beaverAnim.feedGestureTimer -= 1;
+          if (this.beaverAnim.feedGestureTimer <= 0) {
+            const finishedGesture = this.beaverAnim.feedGesture;
+            this.beaverAnim.feedGesture = null;
+
+            if (
+              finishedGesture === 'placed_react' &&
+              this.pendingDirectFeed &&
+              this.pendingDirectFeed.placed &&
+              !this.pendingDirectFeed.arrived &&
+              !this.beaverAnim.pendingDirectFeedEat
+            ) {
+              const nextGesture = Math.random() < 0.5 ? 'approach_glimpse' : 'approach_wiggle';
+              setFeedGestureSafe(nextGesture, 45, 'approaching');
+            } else if (this.beaverAnim.action !== 'eat') {
+              this.beaverAnim.feedStage = 'idle';
+            }
+          }
+        }
+
         const isEatQuestionPaused = (this.beaverAnim.eatQuestionTimer || 0) > 0;
         if (isEatQuestionPaused) {
           this.beaverAnim.eatQuestionTimer -= 1;
         }
 
         const dx = this.beaverAnim.targetXRatio - this.beaverAnim.xRatio;
-        if (Math.abs(dx) > 0.002 && !isEatQuestionPaused) {
+        if (Math.abs(dx) > 0.002 && !isEatQuestionPaused && !this.beaverAnim.pendingDirectFeedEat) {
           this.beaverAnim.xRatio += dx * 0.018;
         }
 
-        // 直接餌やりモード：置かれたエサの位置へビーバーが到着したら実食開始
-        if (this.pendingDirectFeed && this.pendingDirectFeed.placed && !this.pendingDirectFeed.arrived) {
+        // 直接餌やりモード：置かれたエサの位置へ到着したら「くんくん」一拍→実食開始
+        if (
+          this.pendingDirectFeed &&
+          this.pendingDirectFeed.placed &&
+          !this.pendingDirectFeed.arrived &&
+          !this.beaverAnim.pendingDirectFeedEat
+        ) {
           const distRatio = Math.abs((this.beaverAnim.xRatio || 0.45) - this.pendingDirectFeed.xRatio);
           if (distRatio <= 0.04) {
-            this.pendingDirectFeed.arrived = true;
             const feedType = this.pendingDirectFeed.type;
-            this.pendingDirectFeed = null;
+            this.pendingDirectFeed.arrived = true;
             this.beaverAnim.targetXRatio = this.beaverAnim.xRatio;
-            if (typeof this.executeDirectFeedAtSpot === 'function') {
-              this.executeDirectFeedAtSpot(feedType);
+            if (this.beaverAnim.action === 'swim') {
+              this.beaverAnim.action = 'idle';
+              this.beaverAnim.actionTimer = 0;
+            }
+            this.beaverAnim.frontLookTimer = 0;
+            if (typeof this.spawnRipple === 'function') {
+              this.spawnRipple(
+                (this.width || 480) * this.beaverAnim.xRatio,
+                (this.height || 300) * 0.56 + 16
+              );
+            }
+            if (Math.random() < 0.2) {
+              this.beaverAnim.pendingDirectFeedEat = feedType;
+              setFeedGestureSafe('pre_eat_sniff', 90, 'anticipating');
+            } else {
+              this.beaverAnim.pendingDirectFeedEat = null;
+              this.pendingDirectFeed = null;
+              if (typeof this.executeDirectFeedAtSpot === 'function') {
+                this.executeDirectFeedAtSpot(feedType);
+              }
             }
           }
         }
@@ -8467,13 +8548,13 @@ renderGuestbook() {
             this.wakeBeaverFromDam(false);
           }
         } else if (this.beaverAnim.action === 'eat') {
-          // 食べている最中のランダム途中イベント（「？」謎ストップ / 正面向き / ぷかぷか間）
+          this.beaverAnim.feedStage = 'eating';
+          // 食べている最中のランダム途中イベント（「？」謎ストップ / 正面向き / うっとり / ぷかぷか間）
           if ((this.beaverAnim.eatPauseCooldown || 0) > 0) {
             this.beaverAnim.eatPauseCooldown -= 1;
           } else if (!isEatQuestionPaused && (this.beaverAnim.frontLookTimer || 0) <= 0 && (this.beaverAnim.actionTimer || 0) > 25) {
             const er = Math.random();
             if (er < 0.005) {
-              // 「？」で約3秒（180フレーム）ピタッと謎ストップ（発生率を従来の1/3に調整）
               this.beaverAnim.eatQuestionTimer = 180;
               this.beaverAnim.eatPauseCooldown = 60;
               if (typeof this.spawnRipple === 'function') {
@@ -8483,10 +8564,12 @@ renderGuestbook() {
                 );
               }
             } else if (er < 0.032) {
-              // 食べながらこちら（正面）を向いてキョトン
               this.beaverAnim.frontLookTimer = 70;
               this.beaverAnim.eatPauseCooldown = 50;
-            } else if (er < 0.044 && typeof this.spawnParticles === 'function') {
+            } else if (er < 0.046 && !(this.beaverAnim.feedGestureTimer > 0)) {
+              setFeedGestureSafe('eat_savor', 36, 'eating');
+              this.beaverAnim.eatPauseCooldown = 55;
+            } else if (er < 0.058 && typeof this.spawnParticles === 'function') {
               this.beaverAnim.eatPauseCooldown = 50;
               if (typeof this.spawnRipple === 'function') {
                 this.spawnRipple(
@@ -8502,6 +8585,9 @@ renderGuestbook() {
             if (this.beaverAnim.actionTimer <= 0) {
               this.beaverAnim.eatQuestionTimer = 0;
               this.beaverAnim.eatPauseCooldown = 0;
+              this.beaverAnim.feedStage = 'finished';
+              const afterGesture = Math.random() < 0.55 ? 'after_eat_happy' : 'after_eat_stretch';
+              setFeedGestureSafe(afterGesture, 45, 'finished');
               this.beaverAnim.action = 'happy';
               this.beaverAnim.actionTimer = 45;
               if (typeof this.spawnParticles === 'function') {
@@ -9504,7 +9590,62 @@ renderGuestbook() {
         // 「？」謎ストップ中かどうかの判定（お友達訪問中のゲストには適用しない）
         const isEatQuestionPaused = !this.visitingTarget && (this.beaverAnim && this.beaverAnim.eatQuestionTimer || 0) > 0;
 
-        const isHappy = this.beaverAnim.action === 'happy';
+        // 直接餌やり一連の仕草ジェスチャー（ゲストには適用しない・振動は入れずゆったり動かす）
+        const feedGesture = (!this.visitingTarget && this.beaverAnim && (this.beaverAnim.feedGestureTimer || 0) > 0)
+          ? this.beaverAnim.feedGesture
+          : null;
+        const feedGestureDur = Math.max(1, (this.beaverAnim && this.beaverAnim.feedGestureDuration) || 1);
+        const feedGestureProg = feedGesture
+          ? 1 - Math.max(0, Math.min(1, (this.beaverAnim.feedGestureTimer || 0) / feedGestureDur))
+          : 0;
+        const feedGestureWave = feedGesture ? Math.sin(feedGestureProg * Math.PI) : 0;
+
+        let fgY = 0;
+        let fgAngle = 0;
+        let fgHappyEyes = false;
+        let fgSniffEyes = false;
+        let fgNosePulse = 0;
+
+        if (feedGesture === 'placed_react') {
+          // 餌を置いた直後：ゆっくり一度だけ浮かび上がる
+          fgY = -5.0 * feedGestureWave;
+          fgAngle = -0.04 * feedGestureWave;
+        } else if (feedGesture === 'approach_wiggle') {
+          // 近づく最中①：ゆったりした波に乗るような動き
+          fgY = -3.0 * feedGestureWave;
+          fgAngle = 0.04 * feedGestureWave;
+        } else if (feedGesture === 'approach_glimpse') {
+          // 近づく最中②：おやつの方へ少し傾く
+          fgY = -2.0 * feedGestureWave;
+          fgAngle = 0.07 * feedGestureWave;
+        } else if (feedGesture === 'pre_eat_sniff') {
+          // 到着直前（約1.5秒）：「クンッ…クンッ…」と2回リズムをとって確認
+          const sniff1 = feedGestureProg >= 0.05 && feedGestureProg <= 0.38
+            ? Math.sin(((feedGestureProg - 0.05) / 0.33) * Math.PI)
+            : 0;
+          const sniff2 = feedGestureProg >= 0.50 && feedGestureProg <= 0.83
+            ? Math.sin(((feedGestureProg - 0.50) / 0.33) * Math.PI)
+            : 0;
+          fgNosePulse = Math.max(sniff1, sniff2);
+          fgY = -1.6 * fgNosePulse;
+          fgAngle = 0.045 * fgNosePulse;
+          fgSniffEyes = fgNosePulse > 0.05;
+        } else if (feedGesture === 'eat_savor') {
+          // 実食中：目を細めてうっとり味わう
+          fgY = -2.5 * feedGestureWave;
+          fgAngle = -0.04 * feedGestureWave;
+          fgHappyEyes = true;
+        } else if (feedGesture === 'after_eat_happy') {
+          // 食べ終わった直後①：ご機嫌にひと揺れ
+          fgY = -4.5 * feedGestureWave;
+          fgHappyEyes = true;
+        } else if (feedGesture === 'after_eat_stretch') {
+          // 食べ終わった直後②：ひと息ついて落ち着く
+          fgY = -1.5 * feedGestureWave;
+          fgHappyEyes = feedGestureWave > 0.35;
+        }
+
+        const isHappy = this.beaverAnim.action === 'happy' || feedGesture === 'after_eat_happy';
         // 謎ストップ中は「食べるモーション（前足と口のワシャワシャ）」をオフにしてフリーズさせる
         const isEating = this.beaverAnim.action === 'eat' && !isEatQuestionPaused;
         const isBuilding = this.beaverAnim.action === 'build';
@@ -9523,7 +9664,7 @@ renderGuestbook() {
 
         if ((this.beaverAnim && this.beaverAnim.eatQuestionTimer || 0) > 0 && !this.visitingTarget) {
           const qx = x;
-          const qy = y - 36 * scale;
+          const qy = y - 36 * scale + fgY * scale;
           ctx.save();
           ctx.font = `bold ${Math.max(15, Math.round(18 * scale))}px sans-serif`;
           ctx.textAlign = 'center';
@@ -9536,20 +9677,47 @@ renderGuestbook() {
           ctx.restore();
         }
 
+        if (feedGesture === 'pre_eat_sniff' && !this.visitingTarget && fgNosePulse > 0.02) {
+          const dir = this.beaverAnim.facing || 1;
+          const baseX = x + dir * 24 * scale * metrics.waistScaleX;
+          const baseY = y - 16 * scale * metrics.waistScaleY + fgY * scale - fgNosePulse * 2.2 * scale;
+          ctx.save();
+          ctx.strokeStyle = '#1c1917';
+          ctx.lineWidth = Math.max(1.5, 1.8 * scale);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.globalAlpha = Math.min(1, 0.45 + fgNosePulse * 0.55);
+
+          // 鼻の前方ちょい上に、小さな「クンクン」の波線・弧を2つ並べる
+          ctx.beginPath();
+          ctx.moveTo(baseX, baseY + 1.5 * scale);
+          ctx.quadraticCurveTo(baseX + dir * 2.5 * scale, baseY - 3.5 * scale, baseX + dir * 5.5 * scale, baseY - 1.5 * scale);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(baseX + dir * 4.5 * scale, baseY + 3.0 * scale);
+          ctx.quadraticCurveTo(baseX + dir * 7.5 * scale, baseY - 2.0 * scale, baseX + dir * 10.5 * scale, baseY + 0.5 * scale);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+
         if (isFrontFacing) {
-          this.drawBeaverFront(ctx, x, y, scale, furColor, {
-            isHappy,
+          this.drawBeaverFront(ctx, x, y + fgY * scale, scale, furColor, {
+            isHappy: isHappy || fgHappyEyes,
             isEating,
             isRefusing,
             isBlinking,
             sadLevel,
-            metrics
+            metrics,
+            feedGesture
           });
           return;
         }
 
         ctx.save();
-        ctx.translate(x, y);
+        ctx.translate(x, y + fgY * scale);
+        ctx.rotate(fgAngle);
         ctx.scale(scale * this.beaverAnim.facing, scale);
 
         const dolphinWave = isSwimming ? Math.sin(this.time * 3.4) : 0;
@@ -9739,7 +9907,12 @@ renderGuestbook() {
           ? Math.sin(Math.min(1, Math.max(0, 1 - (this.beaverAnim.actionTimer / (this.beaverAnim.refuseDuration || 120)))) * Math.PI * 4)
           : 0;
         const refuseShakeX = isRefusing ? refuseWave * 4.5 : 0;
-        const headTilt = isRefusing ? refuseWave * 0.22 : (isSwimming ? dolphinWave * 0.06 : 0);
+        const gestureHeadTilt = feedGesture === 'approach_glimpse'
+          ? 0.06 * feedGestureWave
+          : feedGesture === 'eat_savor'
+            ? -0.05 * feedGestureWave
+            : 0;
+        const headTilt = (isRefusing ? refuseWave * 0.22 : (isSwimming ? dolphinWave * 0.06 : 0)) + gestureHeadTilt;
         const headNod = sadLevel * 0.06;
         ctx.translate(14.2 * metrics.waistScaleX + refuseShakeX, -9.2 * metrics.waistScaleY + sadLevel * 1.1 + (isSwimming ? dolphinWave * 1.4 : 0));
         ctx.scale(metrics.headScale, metrics.headScale);
@@ -9823,13 +9996,15 @@ renderGuestbook() {
         ctx.stroke();
 
         ctx.fillStyle = '#292524';
+        const noseGrow = fgNosePulse * 0.9;
         ctx.beginPath();
-        ctx.ellipse(17.5, 2.2, 3.3, 2.5, 0.15, 0, Math.PI * 2);
+        ctx.ellipse(17.5 + noseGrow * 0.35, 2.2, 3.3 + noseGrow, 2.5 + noseGrow * 0.75, 0.15, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = sadLevel >= 2 ? 'rgba(147, 197, 253, 0.35)' : 'rgba(244, 63, 94, 0.32)';
+        const cheekBoost = (feedGesture === 'eat_savor' || isHappy) ? 0.14 : 0;
+        ctx.fillStyle = sadLevel >= 2 ? 'rgba(147, 197, 253, 0.35)' : `rgba(244, 63, 94, ${0.32 + cheekBoost})`;
         ctx.beginPath();
-        ctx.arc(2.6, 4.4, 3.3, 0, Math.PI * 2);
+        ctx.arc(2.6, 4.4, 3.3 + (feedGesture === 'eat_savor' ? 0.5 * feedGestureWave : 0), 0, Math.PI * 2);
         ctx.fill();
 
         const whiskerTwitch = isHappy ? Math.sin(this.time * 22) * 1.4 : Math.sin(this.time * 4) * 0.35;
@@ -9880,7 +10055,7 @@ renderGuestbook() {
           ctx.moveTo(eyeX - 3.3, eyeY);
           ctx.lineTo(eyeX + 3.3, eyeY);
           ctx.stroke();
-        } else if (isHappy) {
+        } else if (isHappy || fgHappyEyes) {
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.arc(eyeX, eyeY + 1.2, 3.0, Math.PI * 1.15, Math.PI * 1.85);
@@ -9900,8 +10075,9 @@ renderGuestbook() {
           ctx.lineTo(eyeX + 2.5, eyeY - 3.6);
           ctx.stroke();
         } else {
+          const sniffEyeRadius = fgSniffEyes ? 3.2 : 2.9;
           ctx.beginPath();
-          ctx.arc(eyeX, eyeY, 2.9, 0, Math.PI * 2);
+          ctx.arc(eyeX, eyeY, sniffEyeRadius, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
@@ -9953,7 +10129,7 @@ renderGuestbook() {
       }
 
       drawBeaverFront(ctx, x, y, scale, furColor, opts) {
-        const { isHappy, isEating, isRefusing, isBlinking, sadLevel, metrics } = opts;
+        const { isHappy, isEating, isRefusing, isBlinking, sadLevel, metrics, feedGesture = null } = opts;
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(scale, scale);
@@ -9961,6 +10137,7 @@ renderGuestbook() {
         const refuseWave = isRefusing
           ? Math.sin(Math.min(1, Math.max(0, 1 - (this.beaverAnim.actionTimer / (this.beaverAnim.refuseDuration || 120)))) * Math.PI * 4)
           : 0;
+        const savorTilt = feedGesture === 'eat_savor' ? -0.04 : 0;
         const bodySwayX = isRefusing ? refuseWave * 5.0 : Math.sin(this.time * 2.4) * 1.4;
         ctx.translate(bodySwayX, 0);
 
@@ -10035,7 +10212,7 @@ renderGuestbook() {
         ctx.save();
         ctx.translate(0, -10.5 * metrics.waistScaleY + sadLevel * 0.9);
         ctx.scale(metrics.headScale, metrics.headScale);
-        ctx.rotate(isRefusing ? refuseWave * 0.24 : Math.sin(this.time * 2.4) * 0.03);
+        ctx.rotate((isRefusing ? refuseWave * 0.24 : Math.sin(this.time * 2.4) * 0.03) + savorTilt);
 
         [-13.5, 13.5].forEach((ex, idx) => {
           const dir = idx === 0 ? -1 : 1;
@@ -10151,6 +10328,7 @@ renderGuestbook() {
         ctx.restore();
         ctx.restore();
       }
+      
       // ========================================================================
       // 引き継ぎ申請（自動ロック・コード発行）＆ 旧データ削除（手動ボタン）
       // ========================================================================
