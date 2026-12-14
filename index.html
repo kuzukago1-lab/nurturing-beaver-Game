@@ -9909,7 +9909,9 @@ renderGuestbook() {
             ? Math.sin(this.time * tailFreq - 0.8) * 0.28
             : Math.sin(this.time * tailFreq) * (sadLevel >= 2 ? 0.06 : 0.18);
         const tailBaseAngle = isSleeping ? -0.46 : sadLevel >= 2 ? -0.12 : -0.35;
-        ctx.translate(-29 * metrics.waistScaleX, (isSleeping ? 11.5 : 4.5) + sadLevel * 1.2 + (isSwimming ? dolphinWave * 3.5 : 0));
+        const tailAnchorX = (isSleeping ? -25.5 : -29) * metrics.waistScaleX;
+        const tailAnchorY = (isSleeping ? 8.5 : 4.5) + sadLevel * 1.2 + (isSwimming ? dolphinWave * 3.5 : 0);
+        ctx.translate(tailAnchorX, tailAnchorY);
         ctx.rotate(tailBaseAngle + tailWag);
         ctx.scale(metrics.tailLengthScale, metrics.tailThicknessScale);
         ctx.fillStyle = '#451a03';
