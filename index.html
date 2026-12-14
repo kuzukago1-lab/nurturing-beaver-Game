@@ -4799,10 +4799,9 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
             this._claimingGiftId = null;
           }
         }
-        return this._claimGiftByIdSafe(giftId);
       }
 
-      async claimGiftByIdSafe(giftId) {
+      async claimGiftById(giftId) {
         if (!this.state || !giftId) return false;
         if (this._claimingGiftId === giftId) return false;
         this._claimingGiftId = giftId;
