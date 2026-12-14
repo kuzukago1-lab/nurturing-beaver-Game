@@ -5484,11 +5484,15 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       ) {
         const raw = this.getRawBodyMetrics(bodyStyle);
         const growthScale = this.getLevelVisualScale(damLevel);
+        const lv = Math.max(1, Math.min(30, Math.floor(Number(damLevel) || 1)));
+        const progress = (lv - 1) / 29;
+        // 胴・腰まわりはレベルアップで大きくなりすぎないよう控えめに成長
+        const bodyGrowthScale = Number((0.85 + progress * 0.19).toFixed(4));
 
         return {
           headScale: Number((raw.headScale * growthScale).toFixed(4)),
-          waistScaleX: Number((raw.waistScaleX * growthScale).toFixed(4)),
-          waistScaleY: Number((raw.waistScaleY * growthScale).toFixed(4)),
+          waistScaleX: Number((raw.waistScaleX * bodyGrowthScale).toFixed(4)),
+          waistScaleY: Number((raw.waistScaleY * bodyGrowthScale).toFixed(4)),
           tailLengthScale: Number((raw.tailLengthScale * growthScale).toFixed(4)),
           tailThicknessScale: Number((raw.tailThicknessScale * growthScale).toFixed(4)),
           growthScale
@@ -11182,6 +11186,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
