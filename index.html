@@ -746,6 +746,7 @@
                 <div class="flex flex-col">
                   <h1 id="ui-beaver-name" class="text-lg sm:text-xl font-extrabold text-amber-950 tracking-tight leading-tight">ぽんた</h1>
                   <p id="ui-beaver-birthday" class="text-[11px] font-extrabold text-amber-700 leading-tight mt-0.5">誕生日: ----年--月--日</p>
+                  <p id="ui-beaver-weight" class="text-[11px] font-extrabold text-amber-800 leading-tight mt-0.5">体重: --.-kg</p>
                 </div>
                 <button id="btn-edit-name" title="名前を変更" class="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition inline-flex items-center gap-1">
                   <svg class="w-3.5 h-3.5"><use href="#ico-edit"/></svg>
@@ -5470,6 +5471,73 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         };
       }
 
+      getInitialBeaverWeight(beaver = this.state && this.state.beaver) {
+        const safeBeaver = beaver || {};
+        const metrics = this.getBodyMetrics(safeBeaver.bodyStyle);
+
+        // Lv.1は赤ちゃんビーバー基準（約0.5〜1.1kg前後）からスタート
+        const baseWeight = 0.7;
+        const waistDelta = ((metrics.waistScaleX + metrics.waistScaleY) / 2 - 1.0) * 0.35;
+        const headDelta = (metrics.headScale - 1.0) * 0.15;
+        const tailDelta = ((metrics.tailLengthScale - 1.0) * 0.1) + ((metrics.tailThicknessScale - 1.0) * 0.15);
+
+        const raw = baseWeight + waistDelta + headDelta + tailDelta;
+        return Number(Math.max(0.5, Math.min(1.5, raw)).toFixed(1));
+      }
+
+      getLevelGrowthWeight(level = 1) {
+        const lv = Math.max(1, Math.min(30, Math.floor(Number(level) || 1)));
+        // Lv.1で +0.0kg、レベルが上がるほど成長量も少しずつ増えるカーブ
+        let total = 0;
+        for (let currentLv = 1; currentLv < lv; currentLv++) {
+          total += this.getWeightStepForLevel(currentLv);
+        }
+        return Number(total.toFixed(1));
+      }
+
+      getWeightStepForLevel(currentLevel = 1) {
+        const lv = Math.max(1, Math.min(29, Math.floor(Number(currentLevel) || 1)));
+        if (lv < 4) return 0.3;       // 赤ちゃん〜ビーバブ期
+        if (lv < 10) return 0.6;      // チビーバー期
+        if (lv < 20) return 0.9;      // 修行中〜若成体期
+        return 1.0;                   // 親方〜マスター期
+      }
+
+      ensureBeaverWeight(beaver = this.state && this.state.beaver) {
+        if (!beaver || typeof beaver !== 'object') return 0.7;
+        const lv = Math.max(1, Math.min(30, Math.floor(Number(beaver.damLevel) || 1)));
+        const initial = this.getInitialBeaverWeight(beaver);
+        const expectedByLevel = Number(Math.min(35.0, initial + this.getLevelGrowthWeight(lv)).toFixed(1));
+
+        const current = Number(beaver.weight);
+        if (!Number.isFinite(current) || current <= 0 || Math.abs(current - expectedByLevel) > 1.5) {
+          beaver.weight = expectedByLevel;
+          return beaver.weight;
+        }
+
+        beaver.weight = Number(Math.max(0.5, Math.min(35.0, current)).toFixed(1));
+        return beaver.weight;
+      }
+
+      applyLevelUpWeightChange(levelsGained = 1, beaver = this.state && this.state.beaver) {
+        if (!beaver || typeof beaver !== 'object') return 0;
+        const count = Math.max(0, Math.floor(Number(levelsGained) || 0));
+        if (count <= 0) return 0;
+
+        const current = this.ensureBeaverWeight(beaver);
+        const lvBefore = Math.max(1, Math.min(30, Math.floor(Number(beaver.damLevel) || 1))) - count;
+        let stepSum = 0;
+        for (let i = 0; i < count; i++) {
+          const stepLv = Math.max(1, Math.min(29, lvBefore + i));
+          stepSum += this.getWeightStepForLevel(stepLv);
+        }
+
+        const next = Number(Math.max(0.5, Math.min(35.0, current + stepSum)).toFixed(1));
+        const actualDiff = Number((next - current).toFixed(1));
+        beaver.weight = next;
+        return actualDiff;
+      }
+
       renderStartCustomizationOptions() {
         const paletteEl = document.getElementById('start-color-palette');
         const colorNameEl = document.getElementById('start-selected-color-name');
@@ -6198,6 +6266,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.state.beaver.damProgress -= required;
           this.state.beaver.damLevel += 1;
           leveledUp = true;
+          this.applyLevelUpWeightChange(1, this.state.beaver);
           this.syncMaxStamina(true);
           if (grantReward) {
             this.state.user.coins += 15;
@@ -7104,6 +7173,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
                 tailLength: this.pendingBeaverCustom.tailLength,
                 tailSize: this.pendingBeaverCustom.tailSize
               };
+              this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
               this.state.registered = true;
               this.addActivityLog(`${this.state.user.ownerName}さんと ${this.state.beaver.name}（ID: ${this.state.user.accountId}）が川辺デビューしました！`, '#ico-beaver');
               this.sound.playChime();
@@ -7856,7 +7926,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               hunger: this.visitingTarget.hunger,
               mood: this.visitingTarget.mood,
               color: this.visitingTarget.color || '#5c3317',
-              bodyStyle: this.visitingTarget.bodyStyle || null
+              bodyStyle: this.visitingTarget.bodyStyle || null,
+              weight: this.visitingTarget.weight
             }
           : this.state.beaver;
 
@@ -7877,8 +7948,11 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           if (el) el.style.width = `${pct}%`;
         };
 
+        const currentWeight = this.ensureBeaverWeight(activeBeaver);
+
         setText('ui-beaver-name', activeBeaver.name);
         setText('ui-beaver-birthday', this.formatBirthdayDate(activeBeaver.birthdayAtMs));
+        setText('ui-beaver-weight', `体重: ${currentWeight.toFixed(1)}kg`);
         setText('ui-owner-name', isVisit ? this.visitingTarget.ownerName : this.state.user.ownerName);
         setText('ui-my-account-id', this.formatSecretId(this.state.user.accountId));
         setText('ui-friends-badge', this.state.user.favoriteIds.length);
