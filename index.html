@@ -4260,6 +4260,13 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
         this.renderGuestbook();
         this.renderCollectionTab();
         this.updateDailyChestVisibility();
+        // ▼▼▼ ここから追加（起動時の初期レイアウト確定後にズームとキャンバスを再同期） ▼▼▼
+        this.applyResponsiveZoom(0, false);
+        if (typeof this.resizeCanvas === 'function') {
+          this.resizeCanvas();
+        }
+        // ▲▲▲ ここまで追加 ▲▲▲
+
 
         setInterval(async () => {
           const recovered = this.updateStaminaRegen(Date.now(), true);
@@ -4987,6 +4994,12 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
         if (pctEl) {
           pctEl.textContent = `${Math.round(targetScale * 100)}%`;
         }
+
+        // ▼▼▼ ここから追加（ズーム変更時にキャンバスサイズも追従させる） ▼▼▼
+        if (typeof this.resizeCanvas === 'function') {
+          this.resizeCanvas();
+        }
+        // ▲▲▲ ここまで追加 ▲▲▲
       }
 
       formatSecretId(accountId, forceVisible = false) {
