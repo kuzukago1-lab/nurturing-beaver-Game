@@ -4467,8 +4467,14 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
                   );
 
                   const finalWoodAmt = tId ? 0 : wAmt;
+                  // claimedSet に一度入ったIDは、Firestore側の反映遅れがあっても必ず受取済として扱う
                   const isClaimed = isAnyGift
-                    ? Boolean(claimedSet.has(docId) || (prevEntry && prevEntry.claimed) || d.woodClaimed || d.claimed)
+                    ? Boolean(
+                        claimedSet.has(docId) ||
+                        (prevEntry && prevEntry.claimed) ||
+                        d.woodClaimed ||
+                        d.claimed
+                      )
                     : true;
 
                   if (isClaimed && isAnyGift) {
@@ -4533,7 +4539,10 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
             const entryTreasureName = entryMeta.treasureName || (entryTreasureId > 0 ? `お宝No.${entryTreasureId}` : '');
             const isGift = entry.action === 'gift_wood' || entry.action === 'gift_treasure' || entryTreasureId > 0;
             const wAmt = isGift ? (entryTreasureId > 0 ? 0 : Math.max(1, Number(entry.woodAmount) || 1)) : 0;
-            const isClaimed = isGift ? Boolean(entry.claimed || claimedSet.has(entryId)) : true;
+            // claimedSet に入っているIDは必ず受取済として扱う
+            const isClaimed = isGift
+              ? Boolean(claimedSet.has(entryId) || entry.claimed)
+              : true;
 
             if (isGift && isClaimed) {
               claimedSet.add(entryId);
@@ -4909,6 +4918,19 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
             this.spawnParticles('wood', Math.min(8, grantedWood + 3));
           }
           this.showGiftReceivedBanner(bannerMsg, 3500);
+
+          // 1秒ごとの同期チェックで未受取に戻らないよう、Firestore側も即時で受取済みにする
+          const fb = this.storage && typeof this.storage.getFb === 'function' ? this.storage.getFb() : null;
+          const uid = (this.storage && this.storage.uid) || (this.state && this.state.user && this.state.user.uid);
+          if (fb && uid && this.storage && this.storage.onlineConnected && typeof fb.setDoc === 'function' && typeof fb.doc === 'function') {
+            fb.setDoc(
+              fb.doc(fb.db, 'players', uid, 'guestbook', giftId),
+              { woodClaimed: true, claimed: true },
+              { merge: true }
+            ).catch((e) => {
+              console.warn('ギフト受取済みの即時Firestore反映に失敗:', e);
+            });
+          }
 
           if (typeof this.enqueueGiftClaimWrite === 'function') {
             this.enqueueGiftClaimWrite(giftId, { woodClaimed: true, claimed: true });
