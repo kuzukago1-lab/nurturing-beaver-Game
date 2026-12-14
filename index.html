@@ -5657,7 +5657,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       isRealtimeMode() {
         // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
-        return false;
+        return true;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
@@ -6857,22 +6857,34 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           applySavedGuiScale(savedScaleAtBoot);
         }
 
+        // ▼▼▼ ここから差し替え（refreshZoomAndCanvas を定義して各ボタンから呼ぶ） ▼▼▼
+        const refreshZoomAndCanvas = (delta = 0, reset = false, persist = true) => {
+          this.applyResponsiveZoom(delta, reset);
+          if (persist) {
+            saveGuiZoomScale(readCurrentGuiScale());
+          }
+          if (typeof this.resizeCanvas === 'function') {
+            requestAnimationFrame(() => {
+              this.resizeCanvas();
+            });
+          }
+        };
+
         on('btn-zoom-out', 'click', () => {
-          this.applyResponsiveZoom(-0.1, false);
-          saveGuiZoomScale(readCurrentGuiScale());
+          refreshZoomAndCanvas(-0.1, false, true);
           this.sound.playPop(340);
         });
         on('btn-zoom-in', 'click', () => {
-          this.applyResponsiveZoom(0.1, false);
-          saveGuiZoomScale(readCurrentGuiScale());
+          refreshZoomAndCanvas(0.1, false, true);
           this.sound.playPop(460);
         });
         on('btn-zoom-reset', 'click', () => {
           clearGuiZoomScale();
-          this.applyResponsiveZoom(0, true);
+          refreshZoomAndCanvas(0, true, false);
           this.sound.playPop(400);
           this.showToast(`表示倍率を自動調整（${Math.round(readCurrentGuiScale() * 100)}%）に戻しました`);
         });
+        // ▲▲▲ ここまで差し替え ▲▲▲
 
         on('btn-toggle-start-transfer', 'click', () => {
           const box = document.getElementById('start-transfer-box');
@@ -11018,6 +11030,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
