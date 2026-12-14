@@ -5456,7 +5456,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         return diff;
       }
 
-      getBodyMetrics(bodyStyle = this.state && this.state.beaver && this.state.beaver.bodyStyle) {
+      getLevelVisualScale(damLevel = 1) {
+        const lv = Math.max(1, Math.min(30, Math.floor(Number(damLevel) || 1)));
+        // Lv.1で0.85、Lv.30で1.15まで段階的に大きくなる倍率
+        const progress = (lv - 1) / 29;
+        return Number((0.85 + progress * 0.30).toFixed(4));
+      }
+
+      getRawBodyMetrics(bodyStyle = this.state && this.state.beaver && this.state.beaver.bodyStyle) {
         const safe = bodyStyle || {};
         const headOpt = this.bodyOptionChoices.headSize.find((o) => o.id === safe.headSize) || this.bodyOptionChoices.headSize[1];
         const waistOpt = this.bodyOptionChoices.waistSize.find((o) => o.id === safe.waistSize) || this.bodyOptionChoices.waistSize[1];
@@ -5471,9 +5478,26 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         };
       }
 
+      getBodyMetrics(
+        bodyStyle = this.state && this.state.beaver && this.state.beaver.bodyStyle,
+        damLevel = this.state && this.state.beaver && this.state.beaver.damLevel
+      ) {
+        const raw = this.getRawBodyMetrics(bodyStyle);
+        const growthScale = this.getLevelVisualScale(damLevel);
+
+        return {
+          headScale: Number((raw.headScale * growthScale).toFixed(4)),
+          waistScaleX: Number((raw.waistScaleX * growthScale).toFixed(4)),
+          waistScaleY: Number((raw.waistScaleY * growthScale).toFixed(4)),
+          tailLengthScale: Number((raw.tailLengthScale * growthScale).toFixed(4)),
+          tailThicknessScale: Number((raw.tailThicknessScale * growthScale).toFixed(4)),
+          growthScale
+        };
+      }
+
       getInitialBeaverWeight(beaver = this.state && this.state.beaver) {
         const safeBeaver = beaver || {};
-        const metrics = this.getBodyMetrics(safeBeaver.bodyStyle);
+        const metrics = this.getRawBodyMetrics(safeBeaver.bodyStyle);
 
         // Lv.1は赤ちゃんビーバー基準（約0.5〜1.1kg前後）からスタート
         const baseWeight = 0.7;
