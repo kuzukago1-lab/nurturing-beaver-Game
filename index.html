@@ -1827,7 +1827,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       init() {
-        if (!this.isForegroundActive()) return;
+        if (!this.isForegroundActive() || this.isAudioBlocked()) return;
         this.clearSuspendTimer();
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1839,12 +1839,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             this.seMasterGain.gain.setValueAtTime(0, this.ctx.currentTime);
 
             // init() 内の masterCompressor 設定
-this.masterCompressor = this.ctx.createDynamicsCompressor();
-this.masterCompressor.threshold.setValueAtTime(-8, this.ctx.currentTime);  // -8dB からピークを抑制
-this.masterCompressor.knee.setValueAtTime(6, this.ctx.currentTime);
-this.masterCompressor.ratio.setValueAtTime(12, this.ctx.currentTime);     // しっかり抑えてクリップ防止
-this.masterCompressor.attack.setValueAtTime(0.003, this.ctx.currentTime); // 3ms で素早く反応
-this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+            this.masterCompressor = this.ctx.createDynamicsCompressor();
+            this.masterCompressor.threshold.setValueAtTime(-8, this.ctx.currentTime); // -8dB からピークを抑制
+            this.masterCompressor.knee.setValueAtTime(6, this.ctx.currentTime);
+            this.masterCompressor.ratio.setValueAtTime(12, this.ctx.currentTime); // しっかり抑えてクリップ防止
+            this.masterCompressor.attack.setValueAtTime(0.003, this.ctx.currentTime); // 3ms で素早く反応
+            this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
 
             this.bgmMasterGain.connect(this.masterCompressor);
             this.seMasterGain.connect(this.masterCompressor);
@@ -1855,7 +1855,7 @@ this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().then(() => {
-            if (this.isForegroundActive() && this.ctx) {
+            if (this.isForegroundActive() && !this.isAudioBlocked() && this.ctx) {
               this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
               this.applyGainLevels();
             }
@@ -1863,10 +1863,14 @@ this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
         }
       }
 
+      isAudioBlocked() {
+        return Boolean(this.duplicateTabBlocked || window.__BEAVER_DUP_TAB_BLOCKED__);
+      }
+
       applyGainLevels() {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
-        const active = this.isForegroundActive();
+        const active = this.isForegroundActive() && !this.isAudioBlocked();
         if (this.bgmMasterGain) {
           const targetBgm = (!active || this.muted || this.bgmMuted) ? 0 : (this.bgmVolume * this.masterBoost);
           this.bgmMasterGain.gain.cancelScheduledValues(now);
@@ -1904,11 +1908,11 @@ this.masterCompressor.release.setValueAtTime(0.12, this.ctx.currentTime);
         decayEndTime,
         stopMargin = 0.035
       }) {
-        if (!this.ctx || !dest) return;
+        if (!this.ctx || !dest || this.isAudioBlocked()) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         // scheduleTone() 内の safePeak 上限（必要に応じて少しだけ引き上げ）
-const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
+        const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
         const attackEnd = Math.max(startTime + 0.004, startTime + attack);
         const fadeOutEnd = Math.max(attackEnd + 0.015, decayEndTime);
         const zeroEnd = fadeOutEnd + 0.012;
@@ -1941,7 +1945,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       startBgm() {
-        if (!this.isForegroundActive()) return;
+        if (!this.isForegroundActive() || this.isAudioBlocked()) return;
         this.init();
         if (!this.ctx || this.bgmStarted) return;
         this.bgmStarted = true;
@@ -1964,7 +1968,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
         ];
 
         const scheduleStepAt = (stepIndex, noteTime) => {
-          if (!this.ctx || !this.bgmMasterGain) return;
+          if (!this.ctx || !this.bgmMasterGain || this.isAudioBlocked()) return;
           if (this.muted || this.bgmMuted || this.bgmVolume <= 0.001) return;
 
           const idx = stepIndex % melodyPattern.length;
@@ -2023,7 +2027,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
         };
 
         const schedulerTick = () => {
-          if (!this.isForegroundActive()) return;
+          if (!this.isForegroundActive() || this.isAudioBlocked()) return;
           if (!this.ctx || !this.bgmMasterGain) return;
           if (this.ctx.state !== 'running') {
             this.ctx.resume().catch(() => {});
@@ -2053,7 +2057,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       getSeTarget() {
-        if (!this.isForegroundActive()) return null;
+        if (!this.isForegroundActive() || this.isAudioBlocked()) return null;
         this.init();
         if (!this.ctx) return null;
         if (this.ctx.state === 'suspended') {
@@ -2063,7 +2067,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playPop(freq = 360) {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const now = this.ctx.currentTime + 0.005;
@@ -2082,7 +2086,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playFireworkBurst() {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const base = this.ctx.currentTime + 0.005;
@@ -2118,7 +2122,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playCrunch() {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const base = this.ctx.currentTime + 0.005;
@@ -2140,7 +2144,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playChime() {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const base = this.ctx.currentTime + 0.005;
@@ -2161,7 +2165,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playTravelOut() {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const base = this.ctx.currentTime + 0.005;
@@ -2189,7 +2193,7 @@ const safePeak = Math.max(0.0005, Math.min(0.45, peakGain));
       }
 
       playTravelReturn() {
-        if (this.muted || this.seMuted || this.seVolume <= 0.001) return;
+        if (this.muted || this.seMuted || this.seVolume <= 0.001 || this.isAudioBlocked()) return;
         const dest = this.getSeTarget();
         if (!dest) return;
         const base = this.ctx.currentTime + 0.005;
