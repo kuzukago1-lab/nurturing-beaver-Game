@@ -1051,7 +1051,7 @@
             </button>
           </div>
 
-          <button id="btn-reset-save" class="hidden text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
+          <button id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
             データ初期化
           </button>
         </div>
@@ -1331,7 +1331,7 @@
       <h3 id="modal-title" class="text-lg font-extrabold text-amber-950 mb-2">タイトル</h3>
       <p id="modal-desc" class="text-xs sm:text-sm text-amber-800 mb-3"></p>
       <input id="modal-input" type="text" maxlength="12" class="hidden w-full px-3 py-2 rounded-xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none font-bold text-amber-950 mb-4" placeholder="新しい名前（12文字まで）">
-      <input id="modal-password-input" type="password" inputmode="numeric" maxlength="8" class="hidden w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:border-rose-500 focus:outline-none font-extrabold text-amber-950 mb-4" placeholder="最初に設定した8桁の引き継ぎコードを入力">
+      <input id="modal-password-input" type="password" inputmode="numeric" maxlength="8" class="hidden w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:border-rose-500 focus:outline-none font-extrabold text-amber-950 mb-4" placeholder="設定した8桁の引き継ぎコードを入力">
       <div class="flex justify-end gap-2">
         <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm font-bold">
           キャンセル
@@ -7382,7 +7382,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             '【⚠️ 重要：データ完全削除の注意】',
             '初期化を実行すると、これまでの成長記録・流木・ツヤツヤのどんぐり・ダムLv・お気に入り・訪問ログ・お裾分け履歴がすべて完全削除され、二度と元に戻せません！',
             hasPass
-              ? '本当に初期化する場合は、最初に設定した8桁の引き継ぎコードを正確に入力してください。'
+              ? '本当に初期化する場合は、設定した8桁の引き継ぎコードを正確に入力してください。'
               : '本当に初期化してよろしいですか？（引き継ぎコード未設定のため、このまま決定すると即座に削除されます）'
           ].join('\n');
 
