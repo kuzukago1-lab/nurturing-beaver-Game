@@ -1051,11 +1051,6 @@
             </button>
           </div>
 
-          <button id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
-            データ初期化
-          </button>
-        </div>
-
         <div id="content-neighbors" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
 
         <div id="content-friends" class="hidden space-y-3">
@@ -1153,9 +1148,12 @@
       <!-- フッター -->
       <footer class="text-center text-[11px] text-amber-800/75 font-bold py-1 space-y-0.5">
         <div>もくもく川辺のビーバー育成記 &copy; 川辺の仲間たち</div>
-        <div>
+        <div class="inline-flex items-center justify-center gap-3">
           <button type="button" id="btn-open-terms" class="underline hover:text-amber-950 cursor-pointer">
             利用規約
+          </button>
+          <button type="button" id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
+            データ初期化
           </button>
         </div>
       </footer>
@@ -5525,7 +5523,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       getWeightStepForLevel(currentLevel = 1) {
         const lv = Math.max(1, Math.min(29, Math.floor(Number(currentLevel) || 1)));
-        if (lv < 4) return 0.3;       // 赤ちゃん〜ビーバブ期
+        if (lv < 5) return 0.3;       // 赤ちゃん〜ビーバブ期
         if (lv < 10) return 0.6;      // チビーバー期
         if (lv < 20) return 0.9;      // 修行中〜若成体期
         return 1.0;                   // 親方〜マスター期
@@ -8549,7 +8547,7 @@ renderGuestbook() {
         if (lv >= 10) {
           return { label: '修行中ビーバー', scale, badgeColor: 'bg-indigo-500' };
         }
-        if (lv >= 4) {
+        if (lv >= 5) {
           return { label: 'チビーバー', scale, badgeColor: 'bg-sky-500' };
         }
         return { label: 'ビーバブ', scale, badgeColor: 'bg-emerald-500' };
@@ -11200,6 +11198,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
