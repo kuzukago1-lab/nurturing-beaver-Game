@@ -2221,6 +2221,132 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
     }
 
+    (() => {
+      if (window.__BEAVER_TAB_GUARD_INSTALLED__) return;
+      window.__BEAVER_TAB_GUARD_INSTALLED__ = true;
+      window.__BEAVER_DUP_TAB_BLOCKED__ = false;
+
+      const tabId = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      const lockKey = 'beaver_game_active_tab_lock';
+      const channelName = 'beaver_game_tab_guard_channel';
+      const ttlMs = 4500;
+      let isBlocked = false;
+
+      const readLock = () => {
+        try {
+          const raw = localStorage.getItem(lockKey);
+          if (!raw) return null;
+          const data = JSON.parse(raw);
+          if (!data || !data.tabId || !data.ts) return null;
+          if ((Date.now() - Number(data.ts)) > ttlMs) return null;
+          return data;
+        } catch (_) {
+          return null;
+        }
+      };
+
+      const writeLock = () => {
+        if (isBlocked) return;
+        try {
+          localStorage.setItem(lockKey, JSON.stringify({ tabId, ts: Date.now() }));
+        } catch (_) {}
+      };
+
+      const releaseLock = () => {
+        try {
+          const cur = readLock();
+          if (cur && cur.tabId === tabId) {
+            localStorage.removeItem(lockKey);
+          }
+        } catch (_) {}
+      };
+
+      const enforceCloseOrLock = () => {
+        if (isBlocked) return;
+        isBlocked = true;
+        window.__BEAVER_DUP_TAB_BLOCKED__ = true;
+
+        try { window.stop(); } catch (_) {}
+        try {
+          window.opener = null;
+          window.open('', '_self');
+          window.close();
+        } catch (_) {}
+
+        setTimeout(() => {
+          try { window.close(); } catch (_) {}
+        }, 80);
+
+        const renderLockedScreen = () => {
+          if (!document.body) return;
+          document.body.innerHTML = `
+            <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#fef3c7;font-family:sans-serif;">
+              <div style="max-width:380px;width:100%;background:#ffffff;border:3px solid #f59e0b;border-radius:20px;padding:24px;text-align:center;box-shadow:0 12px 28px rgba(0,0,0,0.14);">
+                <div style="font-size:18px;font-weight:800;color:#451a03;margin-bottom:10px;">
+                  すでに別のタブで起動中です
+                </div>
+                <p style="font-size:13px;color:#78350f;line-height:1.6;margin:0;">
+                  二重起動を防ぐため、このタブは停止されました。<br>
+                  すでに開いているゲーム画面でお楽しみください。
+                </p>
+              </div>
+            </div>
+          `;
+        };
+
+        if (document.body) {
+          renderLockedScreen();
+        } else {
+          document.addEventListener('DOMContentLoaded', renderLockedScreen, { once: true });
+        }
+      };
+
+      let bc = null;
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          bc = new BroadcastChannel(channelName);
+          bc.onmessage = (ev) => {
+            const msg = ev && ev.data;
+            if (!msg || msg.tabId === tabId) return;
+            const cur = readLock();
+            if (cur && cur.tabId && cur.tabId !== tabId) {
+              enforceCloseOrLock();
+            }
+          };
+        } catch (_) {}
+      }
+
+      const existing = readLock();
+      if (existing && existing.tabId !== tabId) {
+        enforceCloseOrLock();
+      } else {
+        writeLock();
+        if (bc) {
+          try { bc.postMessage({ type: 'open', tabId }); } catch (_) {}
+        }
+      }
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === lockKey && !isBlocked) {
+          const cur = readLock();
+          if (cur && cur.tabId && cur.tabId !== tabId) {
+            enforceCloseOrLock();
+          }
+        }
+      });
+
+      setInterval(() => {
+        if (isBlocked) return;
+        writeLock();
+        if (bc) {
+          try { bc.postMessage({ type: 'ping', tabId }); } catch (_) {}
+        }
+      }, 1500);
+
+      window.addEventListener('pagehide', releaseLock);
+      window.addEventListener('beforeunload', releaseLock);
+    })();
+
     if (typeof CanvasRenderingContext2D !== 'undefined' && typeof CanvasRenderingContext2D.prototype.roundRect !== 'function') {
       CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, radii = 0) {
         const r = Array.isArray(radii) ? Number(radii[0] || 0) : Number(radii || 0);
