@@ -11250,12 +11250,14 @@ renderGuestbook() {
       }
 
       formatGenerationLabel(genNum) {
-        const n = Math.max(1, Number(genNum || 1));
+        const n = Math.max(1, Math.floor(Number(genNum) || 1));
+        if (n === 1) return '初代';
         return `${n}代目`;
       }
 
       cleanBeaverBaseName(rawName) {
         return String(rawName || 'ビーバー')
+          .replace(/^初代\s*/u, '')
           .replace(/\d+代目$/u, '')
           .replace(/代目$/u, '')
           .trim()
@@ -11266,21 +11268,37 @@ renderGuestbook() {
         const currentGen = this.getCurrentGenerationNumber();
         const label = this.formatGenerationLabel(currentGen);
 
-        let badge = document.getElementById('ui-beaver-generation-badge');
         const nameEl = document.getElementById('ui-beaver-name');
-        if (!badge && nameEl && nameEl.parentElement) {
-          badge = document.createElement('div');
+        if (!nameEl || !nameEl.parentElement) return;
+
+        let rowWrap = document.getElementById('ui-beaver-name-row');
+        if (!rowWrap) {
+          rowWrap = document.createElement('span');
+          rowWrap.id = 'ui-beaver-name-row';
+          rowWrap.className = 'inline-flex items-center gap-1.5 align-middle flex-nowrap';
+          nameEl.parentElement.insertBefore(rowWrap, nameEl);
+          rowWrap.appendChild(nameEl);
+        }
+
+        let badge = document.getElementById('ui-beaver-generation-badge');
+        if (!badge) {
+          badge = document.createElement('span');
           badge.id = 'ui-beaver-generation-badge';
-          badge.className = 'mb-0.5';
-          badge.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-amber-200 text-amber-950 border border-amber-400"></span>`;
-          nameEl.parentElement.insertBefore(badge, nameEl);
+          badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-amber-200 text-amber-950 border border-amber-400 shrink-0 whitespace-nowrap';
+          rowWrap.insertBefore(badge, nameEl);
         }
-        if (badge) {
-          const pill = badge.querySelector('span') || badge;
-          pill.textContent = label;
-          const isVisit = Boolean(this.visitingTarget);
-          badge.classList.toggle('hidden', isVisit);
+
+        // badge が名前の前に確実にいるように維持
+        if (badge.nextSibling !== nameEl) {
+          rowWrap.insertBefore(badge, nameEl);
         }
+
+        // 名前側も横並び内で折り返さず同じ行に収まるようにする
+        nameEl.classList.add('whitespace-nowrap');
+
+        badge.textContent = label;
+        const isVisit = Boolean(this.visitingTarget);
+        badge.classList.toggle('hidden', isVisit);
       }
 
       ensureHeirBeaverState() {
@@ -12046,6 +12064,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
