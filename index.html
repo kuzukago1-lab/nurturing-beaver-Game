@@ -5979,7 +5979,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       isRealtimeMode() {
         // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
-        return true;
+        return false;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
@@ -11687,6 +11687,37 @@ renderGuestbook() {
         this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
       }
 
+      getParentTailRidePose(parentBeaver, parentScale = 1, parentBodyStyle = null) {
+        const metrics = typeof this.getBodyMetrics === 'function'
+          ? this.getBodyMetrics(parentBodyStyle)
+          : { waistScaleX: 1, waistScaleY: 1, tailLengthScale: 1, tailThicknessScale: 1 };
+
+        const w = this.width || 480;
+        const h = this.height || 300;
+        const waterY = h * 0.56;
+        const facing = (this.beaverAnim && this.beaverAnim.facing) || 1;
+        const px = w * ((this.beaverAnim && this.beaverAnim.xRatio) || 0.78);
+        const py = waterY + 12 + ((this.beaverAnim && this.beaverAnim.yOffset) || 0) + ((this.beaverAnim && this.beaverAnim.bobOffset) || 0);
+
+        const tailAnchorXLocal = -25.5 * metrics.waistScaleX;
+        const tailAnchorYLocal = 8.5;
+        const tailAngleLocal = -0.46;
+
+        const rideDistLocal = -16.5 * metrics.tailLengthScale;
+        const rideLiftLocal = -(7.2 * metrics.tailThicknessScale + 5.5);
+
+        const cosA = Math.cos(tailAngleLocal);
+        const sinA = Math.sin(tailAngleLocal);
+        const rx = tailAnchorXLocal + rideDistLocal * cosA - rideLiftLocal * sinA;
+        const ry = tailAnchorYLocal + rideDistLocal * sinA + rideLiftLocal * cosA;
+
+        const worldX = px + rx * parentScale * facing;
+        const worldY = py + ry * parentScale;
+        const worldAngle = tailAngleLocal * facing;
+
+        return { x: worldX, y: worldY, angle: worldAngle, facing };
+      }
+
       updateHeirBeaverAnimation() {
         const heir = this.ensureHeirBeaverState();
         if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
@@ -11695,6 +11726,28 @@ renderGuestbook() {
         const parentX = (this.beaverAnim && this.beaverAnim.xRatio) || 0.45;
         const parentFacing = (this.beaverAnim && this.beaverAnim.facing) || 1;
         const parentAction = (this.beaverAnim && this.beaverAnim.action) || 'idle';
+        const isParentSleeping = parentAction === 'sleep';
+        const isParentAsleepOnTail = isParentSleeping && Boolean(this.beaverAnim && this.beaverAnim.sleepHasClosedEyes);
+
+        if (isParentSleeping) {
+          hAnim.targetXRatio = Math.max(0.18, Math.min(0.92, parentX - parentFacing * 0.05));
+          const dx = hAnim.targetXRatio - hAnim.xRatio;
+          if (Math.abs(dx) > 0.002) {
+            hAnim.xRatio += dx * 0.05;
+          }
+          hAnim.facing = parentFacing;
+          hAnim.pendingMimicAction = null;
+          hAnim.mimicDelayTimer = 0;
+          hAnim.actionTimer = 0;
+          hAnim.action = 'sleep';
+          hAnim.sleepHasClosedEyes = isParentAsleepOnTail;
+          hAnim.bobOffset = isParentAsleepOnTail
+            ? Math.sin(this.time * 1.4 + 0.9) * 1.2
+            : Math.sin(this.time * 3.2 + 0.9) * 2.8;
+          return;
+        }
+
+        hAnim.sleepHasClosedEyes = false;
 
         const offsetFromParent = -parentFacing * 0.11;
         hAnim.targetXRatio = Math.max(0.18, Math.min(0.82, parentX + offsetFromParent));
@@ -11735,9 +11788,25 @@ renderGuestbook() {
         if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
 
         const hAnim = this.heirBeaverAnim;
-        const hx = w * hAnim.xRatio;
-        const hy = waterY + 16 + hAnim.bobOffset;
-        const bubScale = 0.68;
+        const parentBeaver = (this.state && this.state.beaver) || {};
+        const parentScale = typeof this.getGrowthStage === 'function'
+          ? this.getGrowthStage(parentBeaver.damLevel || 1).scale
+          : 1;
+        const isParentSleeping = (this.beaverAnim && this.beaverAnim.action) === 'sleep';
+        const isParentAsleep = isParentSleeping && Boolean(this.beaverAnim && this.beaverAnim.sleepHasClosedEyes);
+
+        let hx = w * hAnim.xRatio;
+        let hy = waterY + 16 + hAnim.bobOffset;
+        let rideAngle = 0;
+        let bubScale = 0.68;
+
+        if (isParentAsleep && typeof this.getParentTailRidePose === 'function') {
+          const pose = this.getParentTailRidePose(parentBeaver, parentScale, parentBeaver.bodyStyle || null);
+          hx = pose.x;
+          hy = pose.y + hAnim.bobOffset * 0.45;
+          rideAngle = pose.angle;
+          bubScale = Math.max(0.52, Math.min(0.76, parentScale * 0.56));
+        }
 
         const saved = {
           xRatio: this.beaverAnim.xRatio,
@@ -11760,14 +11829,25 @@ renderGuestbook() {
         this.beaverAnim.yOffset = 0;
         this.beaverAnim.targetYOffset = 0;
         this.beaverAnim.facing = hAnim.facing;
-        this.beaverAnim.action = hAnim.action === 'sleep' ? 'idle' : hAnim.action;
+        this.beaverAnim.action = isParentAsleep ? 'sleep' : (hAnim.action === 'sleep' ? 'idle' : hAnim.action);
         this.beaverAnim.actionTimer = hAnim.actionTimer;
-        this.beaverAnim.sleepHasClosedEyes = false;
-        this.beaverAnim.bobOffset = hAnim.bobOffset;
+        this.beaverAnim.sleepHasClosedEyes = isParentAsleep;
+        this.beaverAnim.bobOffset = 0;
         this.beaverAnim.blinkTimer = hAnim.blinkTimer;
         this.beaverAnim.frontLookTimer = 0;
 
+        ctx.save();
+        if (rideAngle !== 0) {
+          ctx.translate(hx, hy);
+          ctx.rotate(rideAngle);
+          ctx.translate(-hx, -hy);
+        }
         this.drawBeaver(ctx, hx, hy, bubScale, heir.color || '#5c3317', 20, heir.bodyStyle || null);
+        ctx.restore();
+
+        if (isParentAsleep && typeof this.drawSleepZzz === 'function') {
+          this.drawSleepZzz(ctx, hx + 8 * bubScale, hy - 18 * bubScale);
+        }
 
         ctx.save();
         ctx.font = '800 9px "M PLUS Rounded 1c", sans-serif';
@@ -11775,8 +11855,12 @@ renderGuestbook() {
         ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
         ctx.strokeStyle = 'rgba(69, 26, 3, 0.85)';
         ctx.lineWidth = 2.4;
-        ctx.strokeText(heir.name || 'ビーバブ', hx, hy - 22 * bubScale);
-        ctx.fillText(heir.name || 'ビーバブ', hx, hy - 22 * bubScale);
+        // 尻尾の上で眠っているときだけ、頭やZzzと被らないようさらに上へ配置
+        const nameY = isParentAsleep
+          ? hy - 38 * bubScale
+          : hy - 22 * bubScale;
+        ctx.strokeText(heir.name || 'ビーバブ', hx, nameY);
+        ctx.fillText(heir.name || 'ビーバブ', hx, nameY);
         ctx.restore();
 
         Object.assign(this.beaverAnim, saved);
