@@ -3147,6 +3147,38 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         return fallbackData;
       }
 
+      normalizeHeirBeaverPayload(rawHeir = null, fallbackGen = 1, fallbackBeaver = null) {
+        const src = (rawHeir && typeof rawHeir === 'object') ? rawHeir : {};
+        const beaverSrc = (fallbackBeaver && typeof fallbackBeaver === 'object') ? fallbackBeaver : {};
+        const styleSrc = (src.bodyStyle && typeof src.bodyStyle === 'object') ? src.bodyStyle : {};
+        const fallbackStyle = (beaverSrc.bodyStyle && typeof beaverSrc.bodyStyle === 'object') ? beaverSrc.bodyStyle : {};
+
+        const cleanName = String(src.name || beaverSrc.name || 'ビーバブ')
+          .replace(/^初代\s*/u, '')
+          .replace(/\d+代目$/u, '')
+          .replace(/代目$/u, '')
+          .trim()
+          .slice(0, 12) || 'ビーバブ';
+
+        const generation = Math.max(
+          2,
+          Number(src.generation || (Number(fallbackGen || 1) + 1)) || (Number(fallbackGen || 1) + 1)
+        );
+
+        return {
+          unlocked: Boolean(src.unlocked),
+          name: cleanName,
+          color: src.color || src.furColor || '#5c3317',
+          bodyStyle: {
+            headSize: styleSrc.headSize || fallbackStyle.headSize || 'medium',
+            waistSize: styleSrc.waistSize || fallbackStyle.waistSize || 'medium',
+            tailLength: styleSrc.tailLength || fallbackStyle.tailLength || 'medium',
+            tailSize: styleSrc.tailSize || fallbackStyle.tailSize || 'medium'
+          },
+          generation
+        };
+      }
+
       async saveGameData(data) {
         try {
           if (!data || !data.user) return false;
@@ -3217,6 +3249,13 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
           }
 
+          const currentGen = Math.max(1, Number(data.generation || 1));
+          const normalizedHeir = this.normalizeHeirBeaverPayload(data.heirBeaver, currentGen, data.beaver);
+          data.heirBeaver = {
+            ...(data.heirBeaver && typeof data.heirBeaver === 'object' ? data.heirBeaver : {}),
+            ...normalizedHeir
+          };
+
           data.user.lastUpdatedAt = nowMs;
           if (this.uid) {
             data.user.uid = this.uid;
@@ -3228,6 +3267,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           if (fb && targetUid && this.onlineConnected) {
             const payload = {
               ...data,
+              heirBeaver: data.heirBeaver,
               publicProfile: {
                 uid: targetUid,
                 accountId: data.user.accountId,
@@ -3241,6 +3281,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 wood: data.user.wood,
                 color: data.beaver.color,
                 bodyStyle: data.beaver.bodyStyle,
+                heirBeaver: normalizedHeir,
                 registered: Boolean(data.registered),
                 updatedAt: nowMs
               },
@@ -3264,6 +3305,13 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           fresh.user.uid = this.uid;
           fresh.user.accountId = await this.reserveUniqueAccountId(null, this.uid);
         }
+        const freshGen = Math.max(1, Number(fresh.generation || 1));
+        const freshHeir = this.normalizeHeirBeaverPayload(fresh.heirBeaver, freshGen, fresh.beaver);
+        fresh.heirBeaver = {
+          ...(fresh.heirBeaver && typeof fresh.heirBeaver === 'object' ? fresh.heirBeaver : {}),
+          ...freshHeir
+        };
+
         const fb = this.getFb();
         const targetUid = this.uid || fresh.user.uid;
         if (fb && targetUid && this.onlineConnected) {
@@ -3274,6 +3322,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             }
             await fb.setDoc(fb.doc(fb.db, 'players', targetUid), {
               ...fresh,
+              heirBeaver: fresh.heirBeaver,
               publicProfile: {
                 uid: targetUid,
                 accountId: fresh.user.accountId,
@@ -3286,6 +3335,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 wood: fresh.user.wood,
                 color: fresh.beaver.color,
                 bodyStyle: fresh.beaver.bodyStyle,
+                heirBeaver: freshHeir,
                 registered: false,
                 updatedAt: Date.now()
               },
@@ -3332,6 +3382,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             // 自分と同じアカウントIDはよその川辺に表示しない
             if (normalizedMyAccountId && accountId === normalizedMyAccountId) return;
 
+            const rawHeir = prof.heirBeaver || raw.heirBeaver || beaverObj.heirBeaver || null;
+            const hostGen = Math.max(1, Number(prof.generation ?? raw.generation ?? 1));
+            const normalizedHeir = this.normalizeHeirBeaverPayload(rawHeir, hostGen, beaverObj);
+
             const updatedAt = Number(prof.updatedAt ?? userObj.lastUpdatedAt ?? 0);
             const candidate = {
               uid: docSnap.id,
@@ -3346,6 +3400,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               wood: Number(prof.wood ?? userObj.wood ?? 0),
               color: prof.color || beaverObj.color || '#5c3317',
               bodyStyle: prof.bodyStyle || beaverObj.bodyStyle || null,
+              heirBeaver: normalizedHeir,
               comment: (() => {
                 const hVal = Number(prof.hunger ?? beaverObj.hunger ?? 20);
                 const mVal = Number(prof.mood ?? beaverObj.mood ?? 80);
@@ -3374,8 +3429,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           return fallbackList;
         }
       }
-
-
 
       resolveTreasureGiftMeta(rawTreasureId = 0, rawTreasureName = '', message = '', catalog = []) {
         const catList = Array.isArray(catalog) ? catalog : [];
@@ -11704,41 +11757,77 @@ renderGuestbook() {
         this.updateUI();
         this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
       }
+      getActiveHostHeirBeaver() {
+        if (this.visitingTarget) {
+          const vt = this.visitingTarget;
+          const targetHeir =
+            (vt.heirBeaver && typeof vt.heirBeaver === 'object' ? vt.heirBeaver : null) ||
+            (vt.beaver && vt.beaver.heirBeaver && typeof vt.beaver.heirBeaver === 'object' ? vt.beaver.heirBeaver : null);
 
-      getParentTailRidePose(parentBeaver, parentScale = 1, parentBodyStyle = null) {
-        const metrics = typeof this.getBodyMetrics === 'function'
-          ? this.getBodyMetrics(parentBodyStyle)
-          : { waistScaleX: 1, waistScaleY: 1, tailLengthScale: 1, tailThicknessScale: 1 };
+          if (targetHeir && targetHeir.unlocked === false) {
+            return null;
+          }
 
-        const w = this.width || 480;
-        const h = this.height || 300;
-        const waterY = h * 0.56;
-        const facing = (this.beaverAnim && this.beaverAnim.facing) || 1;
-        const px = w * ((this.beaverAnim && this.beaverAnim.xRatio) || 0.78);
-        const py = waterY + 12 + ((this.beaverAnim && this.beaverAnim.yOffset) || 0) + ((this.beaverAnim && this.beaverAnim.bobOffset) || 0);
+          const baseName = this.cleanBeaverBaseName(
+            (targetHeir && targetHeir.name) ||
+            vt.heirBeaverName ||
+            vt.heirName ||
+            vt.childName ||
+            'ビーバブ'
+          );
 
-        const tailAnchorXLocal = -25.5 * metrics.waistScaleX;
-        const tailAnchorYLocal = 8.5;
-        const tailAngleLocal = -0.46;
+          // 親ビーバーの色（vt.color 等）にはフォールバックしない
+          const chosenColor =
+            (targetHeir && (targetHeir.color || targetHeir.furColor)) ||
+            vt.heirBeaverColor ||
+            vt.heirColor ||
+            vt.childColor ||
+            vt.subBeaverColor ||
+            '#5c3317';
 
-        const rideDistLocal = -16.5 * metrics.tailLengthScale;
-        const rideLiftLocal = -(7.2 * metrics.tailThicknessScale + 5.5);
+          const chosenBodyStyle =
+            (targetHeir && targetHeir.bodyStyle) ||
+            vt.heirBeaverBodyStyle ||
+            vt.heirBodyStyle ||
+            vt.childBodyStyle ||
+            null;
 
-        const cosA = Math.cos(tailAngleLocal);
-        const sinA = Math.sin(tailAngleLocal);
-        const rx = tailAnchorXLocal + rideDistLocal * cosA - rideLiftLocal * sinA;
-        const ry = tailAnchorYLocal + rideDistLocal * sinA + rideLiftLocal * cosA;
+          return {
+            unlocked: true,
+            name: baseName,
+            color: chosenColor,
+            bodyStyle: chosenBodyStyle,
+            generation: Number(
+              (targetHeir && targetHeir.generation) ||
+              (Number(vt.generation || 1) + 1)
+            )
+          };
+        }
 
-        const worldX = px + rx * parentScale * facing;
-        const worldY = py + ry * parentScale;
-        const worldAngle = tailAngleLocal * facing;
-
-        return { x: worldX, y: worldY, angle: worldAngle, facing };
+        const heir = this.ensureHeirBeaverState();
+        if (!heir || !heir.unlocked) return null;
+        return heir;
       }
 
       updateHeirBeaverAnimation() {
-        const heir = this.ensureHeirBeaverState();
-        if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
+        const heir = this.getActiveHostHeirBeaver();
+        if (!heir) return;
+
+        if (!this.heirBeaverAnim) {
+          this.heirBeaverAnim = {
+            xRatio: Math.max(0.2, ((this.beaverAnim && this.beaverAnim.xRatio) || 0.45) - 0.11),
+            targetXRatio: 0.34,
+            yOffset: 0,
+            bobOffset: 0,
+            facing: 1,
+            action: 'idle',
+            actionTimer: 0,
+            mimicDelayTimer: 0,
+            pendingMimicAction: null,
+            blinkTimer: 0,
+            nextBlinkIn: 120
+          };
+        }
 
         const hAnim = this.heirBeaverAnim;
         const parentX = (this.beaverAnim && this.beaverAnim.xRatio) || 0.45;
@@ -11802,11 +11891,13 @@ renderGuestbook() {
       }
 
       drawHeirBeaverIfNeeded(ctx, w, waterY) {
-        const heir = this.ensureHeirBeaverState();
-        if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
+        const heir = this.getActiveHostHeirBeaver();
+        if (!heir || !this.heirBeaverAnim) return;
 
         const hAnim = this.heirBeaverAnim;
-        const parentBeaver = (this.state && this.state.beaver) || {};
+        const parentBeaver = this.visitingTarget
+          ? this.visitingTarget
+          : ((this.state && this.state.beaver) || {});
         const parentScale = typeof this.getGrowthStage === 'function'
           ? this.getGrowthStage(parentBeaver.damLevel || 1).scale
           : 1;
@@ -11867,19 +11958,20 @@ renderGuestbook() {
           this.drawSleepZzz(ctx, hx + 8 * bubScale, hy - 18 * bubScale);
         }
 
-        ctx.save();
-        ctx.font = '800 9px "M PLUS Rounded 1c", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
-        ctx.strokeStyle = 'rgba(69, 26, 3, 0.85)';
-        ctx.lineWidth = 2.4;
-        // 尻尾の上で眠っているときだけ、頭やZzzと被らないようさらに上へ配置
-        const nameY = isParentAsleep
-          ? hy - 38 * bubScale
-          : hy - 22 * bubScale;
-        ctx.strokeText(heir.name || 'ビーバブ', hx, nameY);
-        ctx.fillText(heir.name || 'ビーバブ', hx, nameY);
-        ctx.restore();
+        if (!this.visitingTarget) {
+          ctx.save();
+          ctx.font = '800 9px "M PLUS Rounded 1c", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
+          ctx.strokeStyle = 'rgba(69, 26, 3, 0.85)';
+          ctx.lineWidth = 2.4;
+          const nameY = isParentAsleep
+            ? hy - 38 * bubScale
+            : hy - 22 * bubScale;
+          ctx.strokeText(heir.name || 'ビーバブ', hx, nameY);
+          ctx.fillText(heir.name || 'ビーバブ', hx, nameY);
+          ctx.restore();
+        }
 
         Object.assign(this.beaverAnim, saved);
       }
