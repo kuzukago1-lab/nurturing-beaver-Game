@@ -5627,26 +5627,52 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         };
       }
 
+      ensureBeaverWeightTrait(beaver = this.state && this.state.beaver) {
+        if (!beaver || typeof beaver !== 'object') return 1.0;
+        const saved = Number(beaver.weightTrait);
+        if (Number.isFinite(saved) && saved >= 0.85 && saved <= 1.2) {
+          return saved;
+        }
+        // 新規作成時や未設定データには 0.88〜1.15 の個体倍率を割り当てて保存
+        const seedSource = String(beaver.uid || beaver.accountId || beaver.name || '').trim();
+        let trait;
+        if (seedSource && beaver !== (this.state && this.state.beaver)) {
+          let hash = 0;
+          for (let i = 0; i < seedSource.length; i++) {
+            hash = ((hash << 5) - hash) + seedSource.charCodeAt(i);
+            hash |= 0;
+          }
+          const ratio = (Math.abs(hash) % 1000) / 1000;
+          trait = Number((0.88 + ratio * 0.27).toFixed(3));
+        } else {
+          trait = Number((0.88 + Math.random() * 0.27).toFixed(3));
+        }
+        beaver.weightTrait = trait;
+        return trait;
+      }
+
       getInitialBeaverWeight(beaver = this.state && this.state.beaver) {
         const safeBeaver = beaver || {};
         const metrics = this.getRawBodyMetrics(safeBeaver.bodyStyle);
+        const trait = this.ensureBeaverWeightTrait(safeBeaver);
 
-        // Lv.1は赤ちゃんビーバー基準（約0.5〜1.1kg前後）からスタート
+        // Lv.1は赤ちゃんビーバー基準（約0.5〜1.3kg前後）からスタート
         const baseWeight = 0.7;
         const waistDelta = ((metrics.waistScaleX + metrics.waistScaleY) / 2 - 1.0) * 0.35;
         const headDelta = (metrics.headScale - 1.0) * 0.15;
         const tailDelta = ((metrics.tailLengthScale - 1.0) * 0.1) + ((metrics.tailThicknessScale - 1.0) * 0.15);
 
-        const raw = baseWeight + waistDelta + headDelta + tailDelta;
+        const raw = (baseWeight + waistDelta + headDelta + tailDelta) * (0.95 + (trait - 1.0) * 0.5);
         return Number(Math.max(0.5, Math.min(1.5, raw)).toFixed(1));
       }
 
-      getLevelGrowthWeight(level = 1) {
+      getLevelGrowthWeight(level = 1, beaver = this.state && this.state.beaver) {
         const lv = Math.max(1, Math.min(30, Math.floor(Number(level) || 1)));
-        // Lv.1で +0.0kg、レベルが上がるほど成長量も少しずつ増えるカーブ
+        const trait = this.ensureBeaverWeightTrait(beaver);
+        // Lv.1で +0.0kg、レベルが上がるほど成長量も少しずつ増えるカーブ（個体倍率反映）
         let total = 0;
         for (let currentLv = 1; currentLv < lv; currentLv++) {
-          total += this.getWeightStepForLevel(currentLv);
+          total += this.getWeightStepForLevel(currentLv) * trait;
         }
         return Number(total.toFixed(1));
       }
@@ -5661,12 +5687,13 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       ensureBeaverWeight(beaver = this.state && this.state.beaver) {
         if (!beaver || typeof beaver !== 'object') return 0.7;
+        const hadTrait = Number.isFinite(Number(beaver.weightTrait));
         const lv = Math.max(1, Math.min(30, Math.floor(Number(beaver.damLevel) || 1)));
         const initial = this.getInitialBeaverWeight(beaver);
-        const expectedByLevel = Number(Math.min(35.0, initial + this.getLevelGrowthWeight(lv)).toFixed(1));
+        const expectedByLevel = Number(Math.min(35.0, initial + this.getLevelGrowthWeight(lv, beaver)).toFixed(1));
 
         const current = Number(beaver.weight);
-        if (!Number.isFinite(current) || current <= 0 || Math.abs(current - expectedByLevel) > 1.5) {
+        if (!hadTrait || !Number.isFinite(current) || current <= 0 || Math.abs(current - expectedByLevel) > 1.5) {
           beaver.weight = expectedByLevel;
           return beaver.weight;
         }
@@ -5681,11 +5708,12 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (count <= 0) return 0;
 
         const current = this.ensureBeaverWeight(beaver);
+        const trait = this.ensureBeaverWeightTrait(beaver);
         const lvBefore = Math.max(1, Math.min(30, Math.floor(Number(beaver.damLevel) || 1))) - count;
         let stepSum = 0;
         for (let i = 0; i < count; i++) {
           const stepLv = Math.max(1, Math.min(29, lvBefore + i));
-          stepSum += this.getWeightStepForLevel(stepLv);
+          stepSum += this.getWeightStepForLevel(stepLv) * trait;
         }
 
         const next = Number(Math.max(0.5, Math.min(35.0, current + stepSum)).toFixed(1));
@@ -6197,23 +6225,24 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         }
       }
 
-      syncFavoritesInternal(preferBackupIfEmpty = true) {
+      syncFavoritesInternal(preferBackupIfEmpty = false) {
         if (!this.state) return [];
         if (!this.state.user) this.state.user = {};
+
+        const isFreshOrUnregistered = this.state.registered === false;
+        const shouldUseBackup = Boolean(preferBackupIfEmpty) && !isFreshOrUnregistered;
 
         const currentIds = Array.isArray(this.state.user.favoriteIds)
           ? this.state.user.favoriteIds.map((id) => String(id || '').trim()).filter(Boolean)
           : [];
-        const backupIds = this.loadFavoritesBackup();
+        const backupIds = shouldUseBackup ? this.loadFavoritesBackup() : [];
 
-        const merged = (preferBackupIfEmpty && currentIds.length === 0 && backupIds.length > 0)
+        const merged = (shouldUseBackup && currentIds.length === 0 && backupIds.length > 0)
           ? backupIds
-          : Array.from(new Set([...currentIds, ...(currentIds.length > 0 ? backupIds : [])]));
+          : Array.from(new Set([...currentIds, ...(shouldUseBackup && currentIds.length > 0 ? backupIds : [])]));
 
         this.state.user.favoriteIds = merged;
-        if (merged.length > 0) {
-          this.saveFavoritesBackup(merged);
-        }
+        this.saveFavoritesBackup(merged);
         return merged;
       }
 
@@ -7529,6 +7558,11 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               }
               await this.storage.releaseSessionLock();
               this.state = await this.storage.resetGameData();
+              if (!this.state.user) this.state.user = {};
+              this.state.user.favoriteIds = [];
+              if (typeof this.saveFavoritesBackup === 'function') {
+                this.saveFavoritesBackup([]);
+              }
               this.pendingStartAccountId = this.state.user.accountId;
               this.pendingStartTransferCode = '';
               ['input-start-owner', 'input-start-beaver', 'input-start-pass-1', 'input-start-pass-2'].forEach((id) => {
@@ -7544,6 +7578,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               };
               this.visitingTarget = null;
               if (this.notifiedGiftToastIds) this.notifiedGiftToastIds.clear();
+              const favLabel = document.getElementById('ui-favorite-count-label');
+              if (favLabel) favLabel.textContent = 'お気に入り: 0人';
               this.syncStartScreenState();
               this.updateUI();
               this.renderActivityLogs();
@@ -11328,6 +11364,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
