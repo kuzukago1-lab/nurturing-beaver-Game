@@ -2469,55 +2469,58 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       getDefaultData() {
-        return {
-          registered: false,
-          user: {
-            uid: 'local_player_001',
-            accountId: this.generateAccountId(),
-            transferCode: '',
-            ownerName: 'あなた',
-            wood: 6,
-            coins: 35,
-            favoriteIds: [],
-            lastUpdatedAt: Date.now()
-          },
-          gameClock: {
-            mode: 'realtime',
-            hour: new Date().getHours(),
-            minute: new Date().getMinutes(),
-            lastTickAt: Date.now()
-          },
-          beaver: {
-            name: 'ぽんた',
-            hunger: 20,
-            mood: 85,
-            damLevel: 1,
-            damProgress: 0,
-            totalFed: 0,
-            color: '#5c3317',
-            bodyStyle: {
-              headSize: 'medium',
-              waistSize: 'medium',
-              tailLength: 'medium',
-              tailSize: 'medium'
-            }
-          },
-          stamina: {
-            current: 10,
-            max: 10,
-            lastRegenAt: Date.now()
-          },
-          activityLogs: [],
-          guestbook: [],
-          claimedGiftIds: [],
-          dailyChest: {
-            lastOpenedDate: '',
-            collectedIds: [],
-            itemCounts: {},
-            totalOpened: 0
-          }
-        };
+  return {
+    registered: false,
+    generation: 1,
+    heirBeaver: null,
+    user: {
+      uid: 'local_player_001',
+      accountId: this.generateAccountId(),
+      transferCode: '',
+      ownerName: 'あなた',
+      wood: 6,
+      coins: 35,
+      favoriteIds: [],
+      lastUpdatedAt: Date.now()
+    },
+    gameClock: {
+      mode: 'realtime',
+      hour: new Date().getHours(),
+      minute: new Date().getMinutes(),
+      lastTickAt: Date.now()
+    },
+    beaver: {
+      name: 'ぽんた',
+      generation: 1,
+      hunger: 20,
+      mood: 85,
+      damLevel: 1,
+      damProgress: 0,
+      totalFed: 0,
+      color: '#5c3317',
+      bodyStyle: {
+        headSize: 'medium',
+        waistSize: 'medium',
+        tailLength: 'medium',
+        tailSize: 'medium'
       }
+    },
+    stamina: {
+      current: 10,
+      max: 10,
+      lastRegenAt: Date.now()
+    },
+    activityLogs: [],
+    guestbook: [],
+    claimedGiftIds: [],
+    dailyChest: {
+      lastOpenedDate: '',
+      collectedIds: [],
+      itemCounts: {},
+      totalOpened: 0
+    }
+  };
+}
 
       generateAccountId() {
         const num = Math.floor(100000 + Math.random() * 900000);
@@ -2823,85 +2826,113 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       normalizeLoadedData(parsed) {
-        const def = this.getDefaultData();
-        const safeParsed = parsed || {};
-        const mergedUser = {
-          ...def.user,
-          ...(safeParsed.user || {})
-        };
+  const def = this.getDefaultData();
+  const safeParsed = parsed || {};
+  const mergedUser = {
+    ...def.user,
+    ...(safeParsed.user || {})
+  };
 
-        let existingLocalFavIds = [];
-        try {
-          const rawLocal = localStorage.getItem(this.storageKey);
-          if (rawLocal) {
-            const parsedLocal = JSON.parse(rawLocal);
-            if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
-              existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
-            }
-          }
-        } catch (_) {}
-
-        const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
-          ? safeParsed.user.favoriteIds.filter(Boolean)
-          : (Array.isArray(def.user?.favoriteIds) ? def.user.favoriteIds.filter(Boolean) : []);
-
-        mergedUser.favoriteIds = Array.from(new Set([...parsedFavIds, ...existingLocalFavIds]));
-
-        const rawCode = String(mergedUser.transferCode || '').trim();
-        mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
-
-        const rawVisitLog = (safeParsed.dailyVisitLog && typeof safeParsed.dailyVisitLog === 'object')
-          ? safeParsed.dailyVisitLog
-          : {};
-        const normalizedVisitLog = {};
-        Object.keys(rawVisitLog).forEach((dateKey) => {
-          if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(rawVisitLog[dateKey])) {
-            normalizedVisitLog[dateKey] = Array.from(
-              new Set(rawVisitLog[dateKey].map((id) => String(id || '').trim()).filter(Boolean))
-            );
-          }
-        });
-
-        return {
-          ...def,
-          registered: Boolean(safeParsed.registered),
-          user: mergedUser,
-          gameClock: {
-            ...def.gameClock,
-            ...(safeParsed.gameClock || {}),
-            mode: (safeParsed.gameClock && safeParsed.gameClock.mode === 'test') ? 'test' : 'realtime'
-          },
-          beaver: {
-            ...def.beaver,
-            ...(safeParsed.beaver || {}),
-            bodyStyle: {
-              ...def.beaver.bodyStyle,
-              ...((safeParsed.beaver && safeParsed.beaver.bodyStyle) || {})
-            }
-          },
-          stamina: {
-            ...def.stamina,
-            ...(safeParsed.stamina || {}),
-            max: 10 + (Math.max(1, Number((safeParsed.beaver && safeParsed.beaver.damLevel) || def.beaver.damLevel)) - 1) * 1
-          },
-          activityLogs: Array.isArray(safeParsed.activityLogs) ? safeParsed.activityLogs : def.activityLogs,
-          guestbook: Array.isArray(safeParsed.guestbook) ? safeParsed.guestbook : def.guestbook,
-          claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
-            ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
-            : [],
-          dailyVisitLog: normalizedVisitLog,
-          dailyChest: {
-            lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
-            collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
-              ? Array.from(new Set(safeParsed.dailyChest.collectedIds.map((x) => Number(x)).filter((n) => n >= 1 && n <= 100)))
-              : [],
-            itemCounts: (safeParsed.dailyChest && typeof safeParsed.dailyChest.itemCounts === 'object' && safeParsed.dailyChest.itemCounts !== null)
-              ? { ...safeParsed.dailyChest.itemCounts }
-              : {},
-            totalOpened: Math.max(0, Number((safeParsed.dailyChest && safeParsed.dailyChest.totalOpened) || 0))
-          }
-        };
+  let existingLocalFavIds = [];
+  try {
+    const rawLocal = localStorage.getItem(this.storageKey);
+    if (rawLocal) {
+      const parsedLocal = JSON.parse(rawLocal);
+      if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
+        existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
       }
+    }
+  } catch (_) {}
+
+  const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
+    ? safeParsed.user.favoriteIds.filter(Boolean)
+    : (Array.isArray(def.user?.favoriteIds) ? def.user.favoriteIds.filter(Boolean) : []);
+
+  mergedUser.favoriteIds = Array.from(new Set([...parsedFavIds, ...existingLocalFavIds]));
+
+  const rawCode = String(mergedUser.transferCode || '').trim();
+  mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
+
+  const rawVisitLog = (safeParsed.dailyVisitLog && typeof safeParsed.dailyVisitLog === 'object')
+    ? safeParsed.dailyVisitLog
+    : {};
+  const normalizedVisitLog = {};
+  Object.keys(rawVisitLog).forEach((dateKey) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(rawVisitLog[dateKey])) {
+      normalizedVisitLog[dateKey] = Array.from(
+        new Set(rawVisitLog[dateKey].map((id) => String(id || '').trim()).filter(Boolean))
+      );
+    }
+  });
+
+  const rawGen = Number(
+    safeParsed.generation ??
+    safeParsed.generationNumber ??
+    safeParsed.beaver?.generation ??
+    safeParsed.beaver?.generationNumber ??
+    0
+  );
+  const nameGenMatch = String(safeParsed.beaver?.name || '').match(/(\d+)代目$/u);
+  const resolvedGeneration = rawGen >= 1
+    ? Math.floor(rawGen)
+    : (nameGenMatch && Number(nameGenMatch[1]) >= 1 ? Math.floor(Number(nameGenMatch[1])) : 1);
+
+  const mergedBeaver = {
+    ...def.beaver,
+    ...(safeParsed.beaver || {}),
+    generation: resolvedGeneration,
+    bodyStyle: {
+      ...def.beaver.bodyStyle,
+      ...((safeParsed.beaver && safeParsed.beaver.bodyStyle) || {})
+    }
+  };
+
+  const mergedHeirBeaver = (safeParsed.heirBeaver && typeof safeParsed.heirBeaver === 'object')
+    ? {
+        ...safeParsed.heirBeaver,
+        generation: Math.max(resolvedGeneration + 1, Number(safeParsed.heirBeaver.generation) || (resolvedGeneration + 1)),
+        bodyStyle: {
+          ...def.beaver.bodyStyle,
+          ...(safeParsed.heirBeaver.bodyStyle || {})
+        }
+      }
+    : null;
+
+  return {
+    ...def,
+    registered: Boolean(safeParsed.registered),
+    generation: resolvedGeneration,
+    heirBeaver: mergedHeirBeaver,
+    user: mergedUser,
+    gameClock: {
+      ...def.gameClock,
+      ...(safeParsed.gameClock || {}),
+      mode: (safeParsed.gameClock && safeParsed.gameClock.mode === 'test') ? 'test' : 'realtime'
+    },
+    beaver: mergedBeaver,
+    stamina: {
+      ...def.stamina,
+      ...(safeParsed.stamina || {}),
+      max: 10 + (Math.max(1, Number(mergedBeaver.damLevel || def.beaver.damLevel)) - 1) * 1
+    },
+    activityLogs: Array.isArray(safeParsed.activityLogs) ? safeParsed.activityLogs : def.activityLogs,
+    guestbook: Array.isArray(safeParsed.guestbook) ? safeParsed.guestbook : def.guestbook,
+    claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
+      ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
+      : [],
+    dailyVisitLog: normalizedVisitLog,
+    dailyChest: {
+      lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
+      collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
+        ? Array.from(new Set(safeParsed.dailyChest.collectedIds.map((x) => Number(x)).filter((n) => n >= 1 && n <= 100)))
+        : [],
+      itemCounts: (safeParsed.dailyChest && typeof safeParsed.dailyChest.itemCounts === 'object' && safeParsed.dailyChest.itemCounts !== null)
+        ? { ...safeParsed.dailyChest.itemCounts }
+        : {},
+      totalOpened: Math.max(0, Number((safeParsed.dailyChest && safeParsed.dailyChest.totalOpened) || 0))
+    }
+  };
+}
 
       async loadGameData() {
         let localData = null;
@@ -5948,7 +5979,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       isRealtimeMode() {
         // ★ ここを true（本番リアルタイム）/ false（テスト：時間経過・1時間テスト有効） に変更するだけ
-        return false;
+        return true;
       }
 
       getTimeOfDayInfo(hour = (this.state && this.state.gameClock && this.state.gameClock.hour) || 12) {
@@ -6443,6 +6474,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (this.state.beaver.damLevel >= maxLv) {
           this.state.beaver.damLevel = maxLv;
           this.state.beaver.damProgress = 0;
+          if (typeof this.onReachMasterGenerationPrompt === 'function') {
+            this.onReachMasterGenerationPrompt();
+          }
           return false;
         }
         this.state.beaver.damProgress += amount;
@@ -6457,12 +6491,22 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           if (grantReward) {
             this.state.user.coins += 15;
           }
+          if (Number(this.state.beaver.damLevel || 1) >= 20 && typeof this.ensureHeirBeaverState === 'function') {
+            const heir = this.ensureHeirBeaverState();
+            if (heir && !heir.unlocked) {
+              heir.unlocked = true;
+              this.addActivityLog(`親方ビーバー到達！ビーバブ「${heir.name}」が生まれました`, '#ico-beaver');
+            }
+          }
           if (this.state.beaver.damLevel >= maxLv) {
             this.state.beaver.damLevel = maxLv;
             this.state.beaver.damProgress = 0;
             break;
           }
           required = this.getRequiredDamPoints(this.state.beaver.damLevel);
+        }
+        if (Number(this.state.beaver.damLevel || 1) >= maxLv && typeof this.onReachMasterGenerationPrompt === 'function') {
+          this.onReachMasterGenerationPrompt();
         }
         return leveledUp;
       }
@@ -8198,6 +8242,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         this.renderTransferStatusUI();
         this.updateVisitActionButtonsState();
+        if (typeof this.syncHeirBeaverButtonUI === 'function') {
+          this.syncHeirBeaverButtonUI();
+        }
       }
 
       renderNeighbors() {
@@ -9104,6 +9151,9 @@ renderGuestbook() {
           const gAmp = g.action === 'happy' ? 6.2 : g.action === 'swim' ? 4.0 : 2.5;
           g.bobOffset = Math.sin(this.time * gSpeed + 1.1) * gAmp;
         }
+        if (typeof this.updateHeirBeaverAnimation === 'function') {
+          this.updateHeirBeaverAnimation();
+        }
       }
 
 
@@ -9259,6 +9309,9 @@ renderGuestbook() {
         ctx.beginPath();
         ctx.ellipse(bx, by + 18 * stage.scale, 34 * stage.scale, 7 * stage.scale, 0, 0, Math.PI * 2);
         ctx.fill();
+        if (typeof this.drawHeirBeaverIfNeeded === 'function') {
+          this.drawHeirBeaverIfNeeded(ctx, w, waterY);
+        }
 
         if (this.visitingTarget && this.state && this.state.beaver) {
           const myBeaver = this.state.beaver;
@@ -11183,6 +11236,550 @@ renderGuestbook() {
           window.history.back();
         }
         return true;
+      }
+
+      // ========================================================================
+      // 2代目ビーバブ（おめかし・追従マネ・Lv.30世代交代ループ）
+      // ========================================================================
+      getCurrentGenerationNumber() {
+        return Math.max(1, Number((this.state && this.state.generation) || 1));
+      }
+
+      getHeirGenerationNumber() {
+        return this.getCurrentGenerationNumber() + 1;
+      }
+
+      formatGenerationLabel(genNum) {
+        const n = Math.max(1, Number(genNum || 1));
+        return `${n}代目`;
+      }
+
+      cleanBeaverBaseName(rawName) {
+        return String(rawName || 'ビーバー')
+          .replace(/\d+代目$/u, '')
+          .replace(/代目$/u, '')
+          .trim()
+          .slice(0, 12) || 'ビーバー';
+      }
+
+      syncGenerationBadgeUI() {
+        const currentGen = this.getCurrentGenerationNumber();
+        const label = this.formatGenerationLabel(currentGen);
+
+        let badge = document.getElementById('ui-beaver-generation-badge');
+        const nameEl = document.getElementById('ui-beaver-name');
+        if (!badge && nameEl && nameEl.parentElement) {
+          badge = document.createElement('div');
+          badge.id = 'ui-beaver-generation-badge';
+          badge.className = 'mb-0.5';
+          badge.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-extrabold bg-amber-200 text-amber-950 border border-amber-400"></span>`;
+          nameEl.parentElement.insertBefore(badge, nameEl);
+        }
+        if (badge) {
+          const pill = badge.querySelector('span') || badge;
+          pill.textContent = label;
+          const isVisit = Boolean(this.visitingTarget);
+          badge.classList.toggle('hidden', isVisit);
+        }
+      }
+
+      ensureHeirBeaverState() {
+        if (!this.state) return null;
+        const heirGen = this.getHeirGenerationNumber();
+        const baseBeaver = this.state.beaver || {};
+        const defaultName = this.cleanBeaverBaseName(baseBeaver.name);
+
+        if (!this.state.heirBeaver || typeof this.state.heirBeaver !== 'object') {
+          this.state.heirBeaver = {
+            unlocked: false,
+            name: defaultName,
+            color: baseBeaver.color || '#5c3317',
+            bodyStyle: {
+              headSize: (baseBeaver.bodyStyle && baseBeaver.bodyStyle.headSize) || 'medium',
+              waistSize: (baseBeaver.bodyStyle && baseBeaver.bodyStyle.waistSize) || 'medium',
+              tailLength: (baseBeaver.bodyStyle && baseBeaver.bodyStyle.tailLength) || 'medium',
+              tailSize: (baseBeaver.bodyStyle && baseBeaver.bodyStyle.tailSize) || 'medium'
+            },
+            weight: 0.7,
+            generation: heirGen
+          };
+        } else {
+          this.state.heirBeaver.generation = heirGen;
+          this.state.heirBeaver.name = this.cleanBeaverBaseName(this.state.heirBeaver.name || defaultName);
+        }
+
+        if (!this.heirBeaverAnim) {
+          this.heirBeaverAnim = {
+            xRatio: Math.max(0.2, (this.beaverAnim && this.beaverAnim.xRatio ? this.beaverAnim.xRatio : 0.45) - 0.11),
+            targetXRatio: 0.34,
+            yOffset: 0,
+            bobOffset: 0,
+            facing: 1,
+            action: 'idle',
+            actionTimer: 0,
+            mimicDelayTimer: 0,
+            pendingMimicAction: null,
+            blinkTimer: 0,
+            nextBlinkIn: 120
+          };
+        }
+        return this.state.heirBeaver;
+      }
+
+      canShowHeirBeaverButton() {
+        if (!this.state || !this.state.registered || this.visitingTarget) return false;
+        if (typeof this.isRealtimeMode === 'function' && !this.isRealtimeMode()) {
+          return true;
+        }
+        const heir = this.ensureHeirBeaverState();
+        const lv = Number((this.state.beaver && this.state.beaver.damLevel) || 1);
+        return Boolean((heir && heir.unlocked) || lv >= 20);
+      }
+
+      syncHeirBeaverButtonUI() {
+        this.syncGenerationBadgeUI();
+
+        const wrapper = document.getElementById('canvas-wrapper');
+        if (!wrapper) return;
+
+        const heir = this.ensureHeirBeaverState();
+        const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
+
+        let btn = document.getElementById('btn-heir-beaver-customize');
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.id = 'btn-heir-beaver-customize';
+          btn.type = 'button';
+          btn.className = 'absolute top-2.5 right-2.5 z-20 px-3 py-1.5 rounded-xl bg-amber-50/95 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 text-[11px] sm:text-xs font-extrabold shadow-md backdrop-blur-xs transition inline-flex items-center gap-1';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.openHeirBeaverModal();
+          });
+          wrapper.appendChild(btn);
+        }
+
+        btn.innerHTML = `<span>${heirGenLabel}ビーバブのおめかし</span>`;
+        const visible = this.canShowHeirBeaverButton() && Boolean(heir);
+        btn.classList.toggle('hidden', !visible);
+      }
+
+      openHeirBeaverModal() {
+        const heir = this.ensureHeirBeaverState();
+        if (!heir) return;
+
+        const heirGen = this.getHeirGenerationNumber();
+        const heirGenLabel = this.formatGenerationLabel(heirGen);
+        const isTestMode = typeof this.isRealtimeMode === 'function' && !this.isRealtimeMode();
+        if (!heir.unlocked && isTestMode) {
+          heir.unlocked = true;
+        }
+
+        const currentLv = Number((this.state && this.state.beaver && this.state.beaver.damLevel) || 1);
+        const canChangeGenerationNow = currentLv >= 30 || isTestMode;
+
+        let modal = document.getElementById('heir-beaver-modal-overlay');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'heir-beaver-modal-overlay';
+          modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-3';
+          modal.innerHTML = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl max-w-md w-full p-4 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="heir-modal-title" class="text-sm sm:text-base font-extrabold text-amber-950"></h3>
+                  <span id="heir-generation-badge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-200 text-amber-950 border border-amber-400"></span>
+                </div>
+                <button type="button" id="btn-close-heir-modal" class="px-2.5 py-1 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold">✕</button>
+              </div>
+              <p class="text-[11px] text-amber-800 font-bold">
+                世代交代するまでビーバブは成長しません。親の後ろをややマネしてついて回ります。
+              </p>
+              <div class="space-y-1.5">
+                <div>
+                  <span id="heir-generation-slot-label" class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-xs font-extrabold text-amber-950"></span>
+                </div>
+                <div>
+                  <label class="block text-xs font-extrabold text-amber-950 mb-1">名前（12文字まで）</label>
+                  <input id="input-heir-name" type="text" maxlength="12" class="w-full px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs sm:text-sm font-bold text-amber-950">
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-extrabold text-amber-950 mb-1">毛色</div>
+                <div id="heir-color-palette" class="grid grid-cols-5 gap-1.5"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <div class="text-[11px] font-extrabold text-amber-950 mb-1">あたま</div>
+                  <div id="heir-head-options" class="grid grid-cols-3 gap-1"></div>
+                </div>
+                <div>
+                  <div class="text-[11px] font-extrabold text-amber-950 mb-1">どう・こし</div>
+                  <div id="heir-waist-options" class="grid grid-cols-3 gap-1"></div>
+                </div>
+                <div>
+                  <div class="text-[11px] font-extrabold text-amber-950 mb-1">しっぽの長さ</div>
+                  <div id="heir-tail-length-options" class="grid grid-cols-3 gap-1"></div>
+                </div>
+                <div>
+                  <div class="text-[11px] font-extrabold text-amber-950 mb-1">しっぽの太さ</div>
+                  <div id="heir-tail-size-options" class="grid grid-cols-3 gap-1"></div>
+                </div>
+              </div>
+              <div id="heir-generation-action-box" class="bg-emerald-50 border border-emerald-300 rounded-2xl p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-extrabold text-emerald-950">世代交代（1匹・ダムLv.1から再スタート）</span>
+                  <span id="heir-generation-status-label" class="text-[10px] font-extrabold text-emerald-700"></span>
+                </div>
+                <button type="button" id="btn-heir-do-generation" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition"></button>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="btn-cancel-heir-modal" class="px-3.5 py-1.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-extrabold">キャンセル</button>
+                <button type="button" id="btn-save-heir-modal" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow">決定する</button>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(modal);
+
+          const closeFn = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          };
+          modal.querySelector('#btn-close-heir-modal').addEventListener('click', closeFn);
+          modal.querySelector('#btn-cancel-heir-modal').addEventListener('click', closeFn);
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeFn();
+          });
+        }
+
+        const titleEl = modal.querySelector('#heir-modal-title');
+        if (titleEl) titleEl.textContent = 'ビーバブのおめかし';
+        const genBadgeEl = modal.querySelector('#heir-generation-badge');
+        if (genBadgeEl) genBadgeEl.textContent = heirGenLabel;
+        const genSlotEl = modal.querySelector('#heir-generation-slot-label');
+        if (genSlotEl) genSlotEl.textContent = `世代枠：${heirGenLabel}`;
+
+        const draft = {
+          name: this.cleanBeaverBaseName(heir.name),
+          color: heir.color || '#5c3317',
+          headSize: (heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
+          waistSize: (heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
+          tailLength: (heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
+          tailSize: (heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
+        };
+
+        const nameInput = modal.querySelector('#input-heir-name');
+        if (nameInput) nameInput.value = draft.name;
+
+        const rerenderOptions = () => {
+          const paletteEl = modal.querySelector('#heir-color-palette');
+          if (paletteEl) {
+            paletteEl.innerHTML = '';
+            (this.colorChoices || []).forEach((c) => {
+              const active = c.hex.toLowerCase() === draft.color.toLowerCase();
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = `flex flex-col items-center gap-0.5 p-1 rounded-xl border text-[10px] font-extrabold ${
+                active ? 'bg-amber-200 border-amber-700 ring-2 ring-amber-500' : 'bg-white border-amber-200'
+              }`;
+              b.innerHTML = `<span class="w-4 h-4 rounded-full border border-black/20" style="background:${c.hex}"></span><span>${c.name}</span>`;
+              b.addEventListener('click', () => {
+                draft.color = c.hex;
+                this.sound.playPop(430);
+                rerenderOptions();
+              });
+              paletteEl.appendChild(b);
+            });
+          }
+
+          const bindGroup = (elId, key) => {
+            const box = modal.querySelector(`#${elId}`);
+            if (!box) return;
+            box.innerHTML = '';
+            (this.bodyOptionChoices[key] || []).forEach((opt) => {
+              const active = draft[key] === opt.id;
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = `py-1 px-1 rounded-lg border text-[10px] font-extrabold ${
+                active ? 'bg-amber-500 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-200'
+              }`;
+              b.textContent = opt.label;
+              b.addEventListener('click', () => {
+                draft[key] = opt.id;
+                this.sound.playPop(410);
+                rerenderOptions();
+              });
+              box.appendChild(b);
+            });
+          };
+
+          bindGroup('heir-head-options', 'headSize');
+          bindGroup('heir-waist-options', 'waistSize');
+          bindGroup('heir-tail-length-options', 'tailLength');
+          bindGroup('heir-tail-size-options', 'tailSize');
+        };
+
+        rerenderOptions();
+
+        const applyDraftToHeir = () => {
+          const cleanName = this.cleanBeaverBaseName(nameInput && nameInput.value);
+          heir.unlocked = true;
+          heir.generation = heirGen;
+          heir.name = cleanName;
+          heir.color = draft.color;
+          heir.bodyStyle = {
+            headSize: draft.headSize,
+            waistSize: draft.waistSize,
+            tailLength: draft.tailLength,
+            tailSize: draft.tailSize
+          };
+        };
+
+        const genBtn = modal.querySelector('#btn-heir-do-generation');
+        const genStatusEl = modal.querySelector('#heir-generation-status-label');
+        if (genStatusEl) {
+          genStatusEl.textContent = currentLv >= 30
+            ? '伝説の川辺マスター達成中'
+            : (isTestMode ? 'テストモード（いつでも実行可）' : 'ダムLv.30で解放');
+        }
+        if (genBtn) {
+          genBtn.textContent = `この${heirGenLabel}へ世代交代する`;
+          genBtn.disabled = !canChangeGenerationNow;
+          genBtn.classList.toggle('opacity-50', !canChangeGenerationNow);
+          genBtn.classList.toggle('cursor-not-allowed', !canChangeGenerationNow);
+          genBtn.onclick = async () => {
+            if (!canChangeGenerationNow) {
+              this.showToast('ダムLv.30「伝説の川辺マスター」到達後に世代交代できます');
+              return;
+            }
+            applyDraftToHeir();
+
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            this.openModal({
+              title: `世代交代して${heirGenLabel}へ進みますか？`,
+              desc: [
+                `ビーバブ「${heir.name}（${heirGenLabel}）」へ世代交代し、1匹でダムLv.1からスタートします。`,
+                `※流木・ツヤツヤのどんぐり・お宝図鑑などの所持アイテムはそのまま引き継がれます。`
+              ].join('\n'),
+              showInput: false,
+              showPasswordInput: false,
+              onConfirm: async () => {
+                await this.executeGenerationChange();
+              }
+            });
+
+            const descEl = document.getElementById('modal-desc');
+            const confirmBtn = document.getElementById('modal-confirm');
+            const cancelBtn = document.getElementById('modal-cancel');
+            if (descEl) {
+              descEl.className = 'text-xs sm:text-sm text-amber-950 bg-amber-100 border-2 border-amber-300 rounded-2xl p-3 mb-3 whitespace-pre-line font-bold leading-relaxed';
+            }
+            if (cancelBtn) {
+              cancelBtn.textContent = 'やめる';
+            }
+            if (confirmBtn) {
+              confirmBtn.textContent = '世代交代を実行する';
+            }
+          };
+        }
+
+        const saveBtn = modal.querySelector('#btn-save-heir-modal');
+        saveBtn.onclick = async () => {
+          applyDraftToHeir();
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          this.sound.playChime();
+          if (this.storage && typeof this.storage.saveGameData === 'function') {
+            await this.storage.saveGameData(this.state);
+          }
+          this.updateUI();
+          this.showToast(`ビーバブ「${heir.name}（${heirGenLabel}）」を設定しました！`);
+        };
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      onReachMasterGenerationPrompt() {
+        const heir = this.ensureHeirBeaverState();
+        const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
+        if (!heir.unlocked) {
+          heir.unlocked = true;
+        }
+        if (this._masterPromptShownForMaxLv) return;
+        this._masterPromptShownForMaxLv = true;
+
+        this.openModal({
+          title: '伝説の川辺マスター到達！世代交代出来ようになりました',
+          desc: [
+            `ダムLv.30「伝説の川辺マスター」に到達しました！`,
+            `そのまま続けるか、ビーバブ「${heir.name}（${heirGenLabel}）」へ世代交代して1匹でダムLv.1から再スタートするか選べます。`,
+            `※後からでも選択できます。世代交代しても流木・ツヤツヤのどんぐり・お宝図鑑などの所持アイテムはそのまま引き継がれます。`
+          ].join('\n'),
+          showInput: false,
+          showPasswordInput: false,
+          onConfirm: async () => {
+            await this.executeGenerationChange();
+          }
+        });
+
+        const descEl = document.getElementById('modal-desc');
+        const confirmBtn = document.getElementById('modal-confirm');
+        const cancelBtn = document.getElementById('modal-cancel');
+        if (descEl) {
+          descEl.className = 'text-xs sm:text-sm text-amber-950 bg-amber-100 border-2 border-amber-300 rounded-2xl p-3 mb-3 whitespace-pre-line font-bold leading-relaxed';
+        }
+        if (cancelBtn) {
+          cancelBtn.textContent = 'そのまま続ける';
+        }
+        if (confirmBtn) {
+          confirmBtn.textContent = `世代交代して${heirGenLabel}へ（Lv.1から）`;
+        }
+      }
+
+      async executeGenerationChange() {
+        const heir = this.ensureHeirBeaverState();
+        const nextGeneration = this.getHeirGenerationNumber();
+        const nextGenLabel = this.formatGenerationLabel(nextGeneration);
+        const oldBirthday = this.state.beaver.birthdayAtMs || Date.now();
+        const nextName = this.cleanBeaverBaseName(heir.name || this.state.beaver.name);
+
+        this.state.generation = nextGeneration;
+        this.state.beaver = {
+          ...this.state.beaver,
+          name: nextName,
+          color: heir.color || this.state.beaver.color,
+          bodyStyle: {
+            headSize: (heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
+            waistSize: (heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
+            tailLength: (heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
+            tailSize: (heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
+          },
+          damLevel: 1,
+          damProgress: 0,
+          hunger: 20,
+          mood: 85,
+          weightTrait: undefined,
+          weight: 0.7,
+          birthdayAtMs: oldBirthday
+        };
+        this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
+
+        const afterGen = nextGeneration + 1;
+        this.state.heirBeaver = {
+          unlocked: false,
+          name: nextName,
+          color: this.state.beaver.color,
+          bodyStyle: { ...this.state.beaver.bodyStyle },
+          weight: 0.7,
+          generation: afterGen
+        };
+        this._masterPromptShownForMaxLv = false;
+        this.syncMaxStamina(true);
+        this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
+        this.sound.playChime();
+        if (this.storage && typeof this.storage.saveGameData === 'function') {
+          await this.storage.saveGameData(this.state);
+        }
+        this.updateUI();
+        this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
+      }
+
+      updateHeirBeaverAnimation() {
+        const heir = this.ensureHeirBeaverState();
+        if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
+
+        const hAnim = this.heirBeaverAnim;
+        const parentX = (this.beaverAnim && this.beaverAnim.xRatio) || 0.45;
+        const parentFacing = (this.beaverAnim && this.beaverAnim.facing) || 1;
+        const parentAction = (this.beaverAnim && this.beaverAnim.action) || 'idle';
+
+        const offsetFromParent = -parentFacing * 0.11;
+        hAnim.targetXRatio = Math.max(0.18, Math.min(0.82, parentX + offsetFromParent));
+        const dx = hAnim.targetXRatio - hAnim.xRatio;
+        if (Math.abs(dx) > 0.002) {
+          hAnim.xRatio += dx * 0.025;
+          hAnim.facing = dx >= 0 ? 1 : -1;
+        } else {
+          hAnim.facing = parentFacing;
+        }
+
+        if (parentAction !== 'idle' && parentAction !== hAnim.pendingMimicAction && hAnim.mimicDelayTimer <= 0) {
+          hAnim.pendingMimicAction = parentAction;
+          hAnim.mimicDelayTimer = 28;
+        }
+        if (hAnim.mimicDelayTimer > 0) {
+          hAnim.mimicDelayTimer -= 1;
+          if (hAnim.mimicDelayTimer === 0 && hAnim.pendingMimicAction) {
+            hAnim.action = hAnim.pendingMimicAction;
+            hAnim.actionTimer = 75;
+            hAnim.pendingMimicAction = null;
+          }
+        }
+        if (hAnim.actionTimer > 0) {
+          hAnim.actionTimer -= 1;
+          if (hAnim.actionTimer <= 0) {
+            hAnim.action = 'idle';
+          }
+        }
+
+        const speed = hAnim.action === 'happy' ? 5.2 : hAnim.action === 'swim' ? 3.5 : 2.5;
+        const amp = hAnim.action === 'happy' ? 5.5 : hAnim.action === 'swim' ? 3.8 : 2.5;
+        hAnim.bobOffset = Math.sin(this.time * speed + 0.9) * amp;
+      }
+
+      drawHeirBeaverIfNeeded(ctx, w, waterY) {
+        const heir = this.ensureHeirBeaverState();
+        if (!heir || !heir.unlocked || this.visitingTarget || !this.heirBeaverAnim) return;
+
+        const hAnim = this.heirBeaverAnim;
+        const hx = w * hAnim.xRatio;
+        const hy = waterY + 16 + hAnim.bobOffset;
+        const bubScale = 0.68;
+
+        const saved = {
+          xRatio: this.beaverAnim.xRatio,
+          targetXRatio: this.beaverAnim.targetXRatio,
+          yOffset: this.beaverAnim.yOffset,
+          targetYOffset: this.beaverAnim.targetYOffset,
+          facing: this.beaverAnim.facing,
+          action: this.beaverAnim.action,
+          eatingItem: this.beaverAnim.eatingItem,
+          actionTimer: this.beaverAnim.actionTimer,
+          sleepHasClosedEyes: this.beaverAnim.sleepHasClosedEyes,
+          bobOffset: this.beaverAnim.bobOffset,
+          blinkTimer: this.beaverAnim.blinkTimer,
+          frontLookTimer: this.beaverAnim.frontLookTimer,
+          refuseDuration: this.beaverAnim.refuseDuration
+        };
+
+        this.beaverAnim.xRatio = hAnim.xRatio;
+        this.beaverAnim.targetXRatio = hAnim.targetXRatio;
+        this.beaverAnim.yOffset = 0;
+        this.beaverAnim.targetYOffset = 0;
+        this.beaverAnim.facing = hAnim.facing;
+        this.beaverAnim.action = hAnim.action === 'sleep' ? 'idle' : hAnim.action;
+        this.beaverAnim.actionTimer = hAnim.actionTimer;
+        this.beaverAnim.sleepHasClosedEyes = false;
+        this.beaverAnim.bobOffset = hAnim.bobOffset;
+        this.beaverAnim.blinkTimer = hAnim.blinkTimer;
+        this.beaverAnim.frontLookTimer = 0;
+
+        this.drawBeaver(ctx, hx, hy, bubScale, heir.color || '#5c3317', 20, heir.bodyStyle || null);
+
+        ctx.save();
+        ctx.font = '800 9px "M PLUS Rounded 1c", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.92)';
+        ctx.strokeStyle = 'rgba(69, 26, 3, 0.85)';
+        ctx.lineWidth = 2.4;
+        ctx.strokeText(heir.name || 'ビーバブ', hx, hy - 22 * bubScale);
+        ctx.fillText(heir.name || 'ビーバブ', hx, hy - 22 * bubScale);
+        ctx.restore();
+
+        Object.assign(this.beaverAnim, saved);
       }
 
     }
