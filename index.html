@@ -6524,6 +6524,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
       addDamProgress(amount, grantReward = true) {
         if (!Number.isFinite(amount) || amount <= 0) return false;
         const maxLv = 30;
+        const prevLevel = Number(this.state.beaver.damLevel || 1);
         if (this.state.beaver.damLevel >= maxLv) {
           this.state.beaver.damLevel = maxLv;
           this.state.beaver.damProgress = 0;
@@ -6548,7 +6549,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             const heir = this.ensureHeirBeaverState();
             if (heir && !heir.unlocked) {
               heir.unlocked = true;
-              this.addActivityLog(`親方ビーバー到達！ビーバブ「${heir.name}」が生まれました`, '#ico-beaver');
+              this.addActivityLog(`親方ビーバー到達！ビーバブ「${heir.name}」の子が生まれました`, '#ico-beaver');
             }
           }
           if (this.state.beaver.damLevel >= maxLv) {
@@ -6557,6 +6558,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             break;
           }
           required = this.getRequiredDamPoints(this.state.beaver.damLevel);
+        }
+        if (leveledUp && typeof this.handleDamLevelReached === 'function') {
+          this.handleDamLevelReached(this.state.beaver.damLevel, prevLevel);
         }
         if (Number(this.state.beaver.damLevel || 1) >= maxLv && typeof this.onReachMasterGenerationPrompt === 'function') {
           this.onReachMasterGenerationPrompt();
@@ -9548,6 +9552,121 @@ renderGuestbook() {
         ctx.restore();
       }
 
+      drawHeirBirthBanner(ctx) {
+        const now = performance.now();
+        if (!this.heirBirthBannerEndTime || now >= this.heirBirthBannerEndTime) return;
+
+        const duration = Math.max(1, this.heirBirthBannerEndTime - this.heirBirthBannerStartTime);
+        const elapsed = Math.max(0, now - this.heirBirthBannerStartTime);
+
+        let scale = 1.0;
+        let alpha = 1.0;
+        if (elapsed < 260) {
+          const t = elapsed / 260;
+          scale = 0.25 + Math.sin(t * Math.PI * 0.68) * 0.92;
+        } else if (elapsed < 400) {
+          const t = (elapsed - 260) / 140;
+          scale = 1.14 - t * 0.14;
+        } else {
+          scale = 1.0 + Math.sin(elapsed * 0.011) * 0.04;
+        }
+
+        if (elapsed > duration - 550) {
+          alpha = Math.max(0, (duration - elapsed) / 550);
+        }
+
+        const w = this.width || 480;
+        const h = this.height || 300;
+        const hasLevelUpOverlap = Boolean(this.levelUpBannerEndTime && now < this.levelUpBannerEndTime);
+        const cx = w * 0.5;
+        const cy = (hasLevelUpOverlap ? h * 0.44 : h * 0.27) + Math.sin(elapsed * 0.007) * 3.5;
+
+        const titleText = this.heirBirthBannerTitle || '次世代ビーバー誕生！！';
+        const subText = this.heirBirthBannerSubtitle || '';
+        const fontSize = Math.max(20, Math.min(36, Math.round(w * 0.066)));
+        const subFontSize = Math.max(12, Math.min(18, Math.round(fontSize * 0.52)));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        const glowRadius = Math.max(fontSize * 4.2, w * 0.34);
+        const auraGrad = ctx.createRadialGradient(0, 0, fontSize * 0.3, 0, 0, glowRadius);
+        auraGrad.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+        auraGrad.addColorStop(0.55, 'rgba(52, 211, 153, 0.22)');
+        auraGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, glowRadius, fontSize * 1.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const starPalette = ['#fde047', '#34d399', '#38bdf8', '#fb7185', '#facc15', '#a78bfa'];
+        for (let i = 0; i < 10; i++) {
+          const angle = (Math.PI * 2 * i) / 10 + elapsed * 0.0024;
+          const rx = Math.cos(angle) * (fontSize * 3.55);
+          const ry = Math.sin(angle) * (fontSize * 1.05);
+          const sr = 4.2 + Math.sin(elapsed * 0.016 + i) * 1.4;
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(elapsed * 0.0045 + i);
+          ctx.fillStyle = starPalette[i % starPalette.length];
+          ctx.beginPath();
+          for (let p = 0; p < 8; p++) {
+            const rad = p % 2 === 0 ? sr : sr * 0.42;
+            const a = (Math.PI * p) / 4;
+            if (p === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        ctx.font = `900 ${fontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
+        ctx.shadowColor = 'rgba(6, 78, 59, 0.55)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.23));
+        ctx.strokeStyle = '#065f46';
+        ctx.strokeText(titleText, 0, -4);
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.11));
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(titleText, 0, -4);
+
+        const titleGrad = ctx.createLinearGradient(-fontSize * 3.0, -fontSize * 0.6, fontSize * 3.0, fontSize * 0.6);
+        titleGrad.addColorStop(0, '#10b981');
+        titleGrad.addColorStop(0.35, '#facc15');
+        titleGrad.addColorStop(0.7, '#fb923c');
+        titleGrad.addColorStop(1, '#ec4899');
+        ctx.fillStyle = titleGrad;
+        ctx.fillText(titleText, 0, -4);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillText(titleText, 0, -5.5);
+
+        if (subText) {
+          const subY = fontSize * 0.86;
+          ctx.font = `800 ${subFontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
+          ctx.lineWidth = Math.max(3.5, Math.round(subFontSize * 0.24));
+          ctx.strokeStyle = 'rgba(69, 26, 3, 0.9)';
+          ctx.strokeText(subText, 0, subY);
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillText(subText, 0, subY);
+        }
+
+        ctx.restore();
+      }
+
       drawFireworks(ctx) {
         if (this.fireworks.length === 0 && this.fireworkSparks.length === 0) return;
         ctx.save();
@@ -9589,6 +9708,9 @@ renderGuestbook() {
         });
 
         ctx.restore();
+        if (typeof this.drawHeirBirthBanner === 'function') {
+          this.drawHeirBirthBanner(ctx);
+        }
       }
 
       drawSleepZzz(ctx, x, y) {
@@ -11974,6 +12096,197 @@ renderGuestbook() {
         }
 
         Object.assign(this.beaverAnim, saved);
+      }
+
+      triggerHeirBirthCelebration(opts = {}) {
+        const heir = typeof this.ensureHeirBeaverState === 'function'
+          ? this.ensureHeirBeaverState()
+          : null;
+        if (heir) {
+          heir.unlocked = true;
+          if (typeof this.getHeirGenerationNumber === 'function') {
+            heir.generation = this.getHeirGenerationNumber();
+          }
+        }
+
+        const genLabel = typeof this.formatGenerationLabel === 'function' && typeof this.getHeirGenerationNumber === 'function'
+          ? this.formatGenerationLabel(this.getHeirGenerationNumber())
+          : '次世代';
+        const heirName = (heir && heir.name) ? heir.name : 'ビーバブ';
+
+        const now = performance.now();
+        this.heirBirthBannerStartTime = now;
+        this.heirBirthBannerEndTime = now + 3800;
+        this.heirBirthBannerTitle = `${genLabel}ビーバブ誕生！！`;
+        
+
+        // 花火を連続打ち上げ（既存の花火仕組みを活用）
+        const burstCount = Math.max(4, Number(opts.fireworkCount || 6));
+        this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 2600);
+        this.nextFireworkLaunchAt = now;
+        for (let i = 0; i < burstCount; i++) {
+          setTimeout(() => {
+            if (typeof this.launchSingleFirework === 'function') {
+              this.launchSingleFirework();
+            }
+          }, i * 240);
+        }
+
+        // ハート＆キラキラを川辺一帯に散らす
+        if (typeof this.spawnParticles === 'function') {
+          this.spawnParticles('sparkle', 14);
+          this.spawnParticles('heart', 10);
+        }
+
+        // 次世代ビーバブのアニメーション位置を親のそばへ呼び寄せ＆ご機嫌モーション
+        if (typeof this.updateHeirBeaverAnimation === 'function') {
+          this.updateHeirBeaverAnimation();
+        }
+        if (this.heirBeaverAnim) {
+          this.heirBeaverAnim.action = 'happy';
+          this.heirBeaverAnim.actionTimer = 110;
+        }
+        if (typeof this.triggerBeaverAction === 'function') {
+          this.triggerBeaverAction('happy', 90);
+        }
+
+        if (this.sound && typeof this.sound.playChime === 'function') {
+          this.sound.playChime();
+          setTimeout(() => {
+            try { this.sound.playChime(); } catch (_) {}
+          }, 260);
+        }
+
+        if (typeof this.syncHeirBeaverButtonUI === 'function') {
+          this.syncHeirBeaverButtonUI();
+        }
+
+        if (opts.showToast !== false && typeof this.showToast === 'function') {
+          this.showToast(`🎉 ${genLabel}ビーバブ「${heirName}」が誕生しました！`);
+        }
+      }
+
+      handleDamLevelReached(newLevel, prevLevel = 0) {
+        const lv = Number(newLevel || 0);
+        const prev = Number(prevLevel || 0);
+        if (lv >= 20 && prev < 20) {
+          this.triggerHeirBirthCelebration();
+        }
+      }
+
+      drawHeirBirthBanner(ctx) {
+        const now = performance.now();
+        if (!this.heirBirthBannerEndTime || now >= this.heirBirthBannerEndTime) return;
+
+        const duration = Math.max(1, this.heirBirthBannerEndTime - this.heirBirthBannerStartTime);
+        const elapsed = Math.max(0, now - this.heirBirthBannerStartTime);
+
+        let scale = 1.0;
+        let alpha = 1.0;
+        if (elapsed < 260) {
+          const t = elapsed / 260;
+          scale = 0.25 + Math.sin(t * Math.PI * 0.68) * 0.92;
+        } else if (elapsed < 400) {
+          const t = (elapsed - 260) / 140;
+          scale = 1.14 - t * 0.14;
+        } else {
+          scale = 1.0 + Math.sin(elapsed * 0.011) * 0.04;
+        }
+
+        if (elapsed > duration - 550) {
+          alpha = Math.max(0, (duration - elapsed) / 550);
+        }
+
+        const w = this.width || 480;
+        const h = this.height || 300;
+        const hasLevelUpOverlap = Boolean(this.levelUpBannerEndTime && now < this.levelUpBannerEndTime);
+        const cx = w * 0.5;
+        const cy = (hasLevelUpOverlap ? h * 0.44 : h * 0.27) + Math.sin(elapsed * 0.007) * 3.5;
+
+        const titleText = this.heirBirthBannerTitle || '次世代ビーバブ誕生！！';
+        const subText = this.heirBirthBannerSubtitle || '';
+        const fontSize = Math.max(20, Math.min(36, Math.round(w * 0.066)));
+        const subFontSize = Math.max(12, Math.min(18, Math.round(fontSize * 0.52)));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        const glowRadius = Math.max(fontSize * 4.2, w * 0.34);
+        const auraGrad = ctx.createRadialGradient(0, 0, fontSize * 0.3, 0, 0, glowRadius);
+        auraGrad.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+        auraGrad.addColorStop(0.55, 'rgba(52, 211, 153, 0.22)');
+        auraGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, glowRadius, fontSize * 1.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const starPalette = ['#fde047', '#34d399', '#38bdf8', '#fb7185', '#facc15', '#a78bfa'];
+        for (let i = 0; i < 10; i++) {
+          const angle = (Math.PI * 2 * i) / 10 + elapsed * 0.0024;
+          const rx = Math.cos(angle) * (fontSize * 3.55);
+          const ry = Math.sin(angle) * (fontSize * 1.05);
+          const sr = 4.2 + Math.sin(elapsed * 0.016 + i) * 1.4;
+          ctx.save();
+          ctx.translate(rx, ry);
+          ctx.rotate(elapsed * 0.0045 + i);
+          ctx.fillStyle = starPalette[i % starPalette.length];
+          ctx.beginPath();
+          for (let p = 0; p < 8; p++) {
+            const rad = p % 2 === 0 ? sr : sr * 0.42;
+            const a = (Math.PI * p) / 4;
+            if (p === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        ctx.font = `900 ${fontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
+        ctx.shadowColor = 'rgba(6, 78, 59, 0.55)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.23));
+        ctx.strokeStyle = '#065f46';
+        ctx.strokeText(titleText, 0, -4);
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.11));
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(titleText, 0, -4);
+
+        const titleGrad = ctx.createLinearGradient(-fontSize * 3.0, -fontSize * 0.6, fontSize * 3.0, fontSize * 0.6);
+        titleGrad.addColorStop(0, '#10b981');
+        titleGrad.addColorStop(0.35, '#facc15');
+        titleGrad.addColorStop(0.7, '#fb923c');
+        titleGrad.addColorStop(1, '#ec4899');
+        ctx.fillStyle = titleGrad;
+        ctx.fillText(titleText, 0, -4);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillText(titleText, 0, -5.5);
+
+        if (subText) {
+          const subY = fontSize * 0.86;
+          ctx.font = `800 ${subFontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
+          ctx.lineWidth = Math.max(3.5, Math.round(subFontSize * 0.24));
+          ctx.strokeStyle = 'rgba(69, 26, 3, 0.9)';
+          ctx.strokeText(subText, 0, subY);
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillText(subText, 0, subY);
+        }
+
+        ctx.restore();
       }
 
     }
