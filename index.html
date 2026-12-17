@@ -4482,6 +4482,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         // ▲▲▲ ここまで追加 ▲▲▲
 
 
+        let lastGiftSaveAt = 0;
         setInterval(async () => {
           const recovered = this.updateStaminaRegen(Date.now(), true);
           const clockChanged = this.isRealtimeMode()
@@ -4494,7 +4495,8 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             this.updateTimeOfDayUI();
           }
           const giftChanged = await this.autoReceiveGiftsAndLogVisitors(true);
-          if (giftChanged) {
+          if (giftChanged && (Date.now() - lastGiftSaveAt > 5000)) {
+            lastGiftSaveAt = Date.now();
             await this.storage.saveGameData(this.state);
           }
           this.updateStaminaUI();
@@ -11779,17 +11781,48 @@ renderGuestbook() {
         }
 
         const saveBtn = modal.querySelector('#btn-save-heir-modal');
-        saveBtn.onclick = async () => {
-          applyDraftToHeir();
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          this.sound.playChime();
-          if (this.storage && typeof this.storage.saveGameData === 'function') {
-            await this.storage.saveGameData(this.state);
-          }
-          this.updateUI();
-          this.showToast(`ビーバブ「${heir.name}（${heirGenLabel}）」を設定しました！`);
-        };
+        if (saveBtn) {
+          saveBtn.onclick = async () => {
+            const targetHeir = (typeof this.ensureHeirBeaverState === 'function')
+              ? this.ensureHeirBeaverState()
+              : (this.state && this.state.heirBeaver ? this.state.heirBeaver : heir);
+
+            const cleanName = this.cleanBeaverBaseName(nameInput && nameInput.value);
+            const nextBodyStyle = {
+              headSize: draft.headSize,
+              waistSize: draft.waistSize,
+              tailLength: draft.tailLength,
+              tailSize: draft.tailSize
+            };
+
+            if (targetHeir && typeof targetHeir === 'object') {
+              targetHeir.unlocked = true;
+              targetHeir.generation = heirGen;
+              targetHeir.name = cleanName;
+              targetHeir.color = draft.color;
+              targetHeir.bodyStyle = nextBodyStyle;
+            }
+            if (this.state) {
+              this.state.heirBeaver = targetHeir;
+            }
+
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (this.sound && typeof this.sound.playChime === 'function') {
+              this.sound.playChime();
+            }
+            if (this.storage && typeof this.storage.saveGameData === 'function') {
+              await this.storage.saveGameData(this.state);
+            }
+            if (typeof this.updateUI === 'function') {
+              this.updateUI();
+            }
+            if (typeof this.showToast === 'function') {
+              this.showToast(`ビーバブ「${cleanName}（${heirGenLabel}）」を設定しました！`);
+            }
+          };
+        }
 
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -12010,6 +12043,42 @@ renderGuestbook() {
         const speed = hAnim.action === 'happy' ? 5.2 : hAnim.action === 'swim' ? 3.5 : 2.5;
         const amp = hAnim.action === 'happy' ? 5.5 : hAnim.action === 'swim' ? 3.8 : 2.5;
         hAnim.bobOffset = Math.sin(this.time * speed + 0.9) * amp;
+      }
+
+      getParentTailRidePose(parentBeaver, parentScale, parentBodyStyle) {
+        const bAnim = this.beaverAnim || {};
+        const w = this.width || (this.canvas && this.canvas.width) || 800;
+        const h = this.height || (this.canvas && this.canvas.height) || 450;
+        const waterY = typeof this.getWaterLineY === 'function'
+          ? this.getWaterLineY(h)
+          : h * 0.56;
+
+        const parentX = w * ((typeof bAnim.xRatio === 'number') ? bAnim.xRatio : 0.45);
+        const parentBob = (typeof bAnim.bobOffset === 'number') ? bAnim.bobOffset : 0;
+        const parentYOffset = (typeof bAnim.yOffset === 'number') ? bAnim.yOffset : 0;
+        const parentY = waterY + 16 + parentBob + parentYOffset;
+        const facing = (bAnim.facing === -1) ? -1 : 1;
+
+        const style = parentBodyStyle || (parentBeaver && parentBeaver.bodyStyle) || {};
+        const tailLenOption = (this.bodyOptionChoices && this.bodyOptionChoices.tailLength || [])
+          .find(o => o.id === (style.tailLength || 'medium'));
+        const tailSizeOption = (this.bodyOptionChoices && this.bodyOptionChoices.tailSize || [])
+          .find(o => o.id === (style.tailSize || 'medium'));
+
+        const lenScale = tailLenOption ? tailLenOption.lengthScale : 1.0;
+        const thickScale = tailSizeOption ? tailSizeOption.thicknessScale : 1.0;
+        const s = parentScale || 1;
+
+        // 腰より後ろの尻尾部分へしっかりずらす（大きいほど後ろへ）
+        const tailOffsetX = -facing * 44 * s * lenScale;
+        // 尻尾の平らな背中に乗る高さに合わせる（マイナスが大きいほど上へ）
+        const tailOffsetY = 2 * s * thickScale;
+
+        return {
+          x: parentX + tailOffsetX,
+          y: parentY + tailOffsetY,
+          angle: -facing * 0.05
+        };
       }
 
       drawHeirBeaverIfNeeded(ctx, w, waterY) {
@@ -12469,6 +12538,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
