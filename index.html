@@ -11833,7 +11833,7 @@ renderGuestbook() {
           modal.id = 'beaver-history-modal-overlay';
           modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-3';
           modal.innerHTML = `
-            <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl max-w-lg w-full p-4 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl max-w-xl w-full p-4 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm sm:text-base font-extrabold text-amber-950">歴代ビーバーの記録（初代〜）</h3>
                 <button type="button" id="btn-close-beaver-history" class="px-2.5 py-1 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold">✕</button>
@@ -11897,11 +11897,11 @@ renderGuestbook() {
                   <span class="text-xs sm:text-sm font-extrabold text-amber-950 truncate">${item.name || 'ビーバー'}</span>
                 </div>
                 <div class="text-[11px] font-bold text-amber-900">
-                  誕生日：${this.formatBeaverBirthday(item.birthdayAtMs)} ／ 交代日：${this.formatBeaverBirthday(item.retiredAtMs)}
+                  誕生日：${String(this.formatBeaverBirthday(item.birthdayAtMs) || '').replace(/^誕生日[：:]\s*/, '').trim() || '----年--月--日'} ／ 交代日：${String(this.formatBeaverBirthday(item.retiredAtMs) || '').replace(/^誕生日[：:]\s*/, '').trim() || '----年--月--日'}
                 </div>
-                <div class="text-[10px] font-bold text-stone-600 flex items-center gap-1.5">
-                  <span class="inline-block w-3 h-3 rounded-full border border-black/20 shrink-0" style="background:${item.color || '#5c3317'}"></span>
-                  <span class="truncate">${this.getBodyStyleSummaryText(item.bodyStyle)}</span>
+                <div class="text-[10px] font-bold text-stone-600 flex items-start gap-1.5">
+                  <span class="inline-block w-3 h-3 mt-0.5 rounded-full border border-black/20 shrink-0" style="background:${item.color || '#5c3317'}"></span>
+                  <span class="break-words leading-snug">${this.getBodyStyleSummaryText(item.bodyStyle)}</span>
                 </div>
               `;
 
