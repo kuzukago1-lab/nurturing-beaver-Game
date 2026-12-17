@@ -12262,7 +12262,291 @@ renderGuestbook() {
         }
       }
 
-      async executeGenerationChange() {
+      grantGenerationChangeTreasureBonus() {
+        if (!this.state) return null;
+        if (!this.state.dailyChest || typeof this.state.dailyChest !== 'object') {
+          this.state.dailyChest = {
+            lastOpenedDate: '',
+            collectedIds: [],
+            itemCounts: {},
+            totalOpened: 0
+          };
+        }
+
+        const dc = this.state.dailyChest;
+        if (!dc.itemCounts || typeof dc.itemCounts !== 'object') {
+          dc.itemCounts = {};
+        }
+
+        const catalog = Array.isArray(this.collectionCatalog) && this.collectionCatalog.length > 0
+          ? this.collectionCatalog
+          : Array.from({ length: 100 }, (_, i) => ({
+              id: i + 1,
+              name: `お宝No.${i + 1}`,
+              emoji: '🎁',
+              rarity: 'common'
+            }));
+
+        const ownedSet = new Set(
+          Array.isArray(dc.collectedIds)
+            ? dc.collectedIds.map((n) => Number(n)).filter((n) => n >= 1 && n <= 100)
+            : []
+        );
+        Object.entries(dc.itemCounts).forEach(([idKey, qty]) => {
+          const idNum = Number(idKey);
+          if (idNum >= 1 && idNum <= 100 && Number(qty) > 0) {
+            ownedSet.add(idNum);
+          }
+        });
+
+        const allIds = catalog.map((item) => Number(item.id)).filter((id) => id >= 1 && id <= 100);
+        const unownedIds = allIds.filter((id) => !ownedSet.has(id));
+
+        const isAllCollected = unownedIds.length === 0;
+        const pool = isAllCollected ? allIds : unownedIds;
+        if (pool.length === 0) return null;
+
+        const chosenId = pool[Math.floor(Math.random() * pool.length)];
+        const chosenItem = catalog.find((item) => Number(item.id) === chosenId) || {
+          id: chosenId,
+          name: `お宝No.${chosenId}`,
+          emoji: '🎁',
+          rarity: 'common'
+        };
+
+        const prevQty = Math.max(0, Math.floor(Number(dc.itemCounts[chosenId]) || 0));
+        dc.itemCounts[chosenId] = prevQty + 1;
+        ownedSet.add(chosenId);
+        dc.collectedIds = Array.from(ownedSet).sort((a, b) => a - b);
+
+        const result = {
+          item: chosenItem,
+          isAllCollected,
+          newCount: dc.itemCounts[chosenId],
+          totalCollectedKinds: dc.collectedIds.length
+        };
+
+        if (Array.isArray(this.state.activityLogs)) {
+          this.state.activityLogs.unshift({
+            id: `gen_bonus_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            icon: '#ico-sparkle',
+            text: isAllCollected
+              ? `✨世代交代ボーナス（100種コンプ特典）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」をゲット！（所持${result.newCount}個目）`
+              : `✨世代交代ボーナス（新発見！）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」を初ゲット！（図鑑${result.totalCollectedKinds}/100種）`,
+            timestamp: Date.now()
+          });
+        }
+
+        return result;
+      }
+
+      triggerGenerationBonusCelebration(bonusResult, nextGenLabel = '', nextBeaverName = '') {
+        if (!bonusResult || !bonusResult.item) return;
+        const { item, isAllCollected, newCount, totalCollectedKinds } = bonusResult;
+        const emoji = item.emoji || '💎';
+        const name = item.name || `お宝No.${item.id}`;
+
+        // 以前のクリック待ちやタイマーが残っていればクリーンアップ
+        if (this._genBonusClickHandler) {
+          document.removeEventListener('click', this._genBonusClickHandler, true);
+          this._genBonusClickHandler = null;
+        }
+        if (this._genBonusReadyTimerId) {
+          clearTimeout(this._genBonusReadyTimerId);
+          this._genBonusReadyTimerId = null;
+        }
+        if (this._genBonusFallbackTimerId) {
+          clearTimeout(this._genBonusFallbackTimerId);
+          this._genBonusFallbackTimerId = null;
+        }
+
+        const cleanupWait = () => {
+          if (this._genBonusClickHandler) {
+            document.removeEventListener('click', this._genBonusClickHandler, true);
+            this._genBonusClickHandler = null;
+          }
+          if (this._genBonusReadyTimerId) {
+            clearTimeout(this._genBonusReadyTimerId);
+            this._genBonusReadyTimerId = null;
+          }
+          if (this._genBonusFallbackTimerId) {
+            clearTimeout(this._genBonusFallbackTimerId);
+            this._genBonusFallbackTimerId = null;
+          }
+          this._pendingGenBonusResult = null;
+        };
+
+        this._pendingGenBonusResult = {
+          bonusResult,
+          nextGenLabel,
+          nextBeaverName
+        };
+
+        // 1. まずキャンバス上の派手な演出（バナー・花火・パーティクル・チャイム）を再生
+        const now = performance.now();
+        this.heirBirthBannerStartTime = now;
+        this.heirBirthBannerEndTime = Math.max(this.heirBirthBannerEndTime || 0, now + 4500);
+        this.heirBirthBannerTitle = isAllCollected
+          ? `🎊 世代交代お宝ボーナス！！`
+          : `✨ 新発見お宝ゲット！！`;
+        this.heirBirthBannerSubtitle = `${emoji} ${name}（${isAllCollected ? `所持${newCount}個目` : `図鑑${totalCollectedKinds}/100種`}）`;
+
+        this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 3200);
+        this.nextFireworkLaunchAt = now;
+        for (let i = 0; i < 8; i++) {
+          setTimeout(() => {
+            if (typeof this.launchSingleFirework === 'function') {
+              this.launchSingleFirework();
+            }
+          }, i * 210);
+        }
+
+        if (typeof this.spawnParticles === 'function') {
+          this.spawnParticles('sparkle', 24);
+          this.spawnParticles('heart', 14);
+        }
+
+        if (this.sound && typeof this.sound.playChime === 'function') {
+          [0, 180, 360].forEach((delay) => {
+            setTimeout(() => {
+              try { this.sound.playChime(); } catch (_) {}
+            }, delay);
+          });
+        }
+
+        // 2. 演出がひと段落（1.8秒後）してから、画面クリックでお宝ゲットモーダルを開く待ち受けを有効化
+        const minEffectWaitMs = 1800;
+        let canOpenOnClick = false;
+
+        const openBonusNow = () => {
+          const pending = this._pendingGenBonusResult;
+          cleanupWait();
+          if (pending && pending.bonusResult) {
+            this.showGenerationTreasureBonusModal(
+              pending.bonusResult,
+              pending.nextGenLabel,
+              pending.nextBeaverName
+            );
+          }
+        };
+
+        this._genBonusReadyTimerId = setTimeout(() => {
+          canOpenOnClick = true;
+          this._genBonusReadyTimerId = null;
+          if (this._pendingGenBonusResult && typeof this.showToast === 'function') {
+            this.showToast('🎁 画面をクリックしてお宝ボーナスを受け取ろう！');
+          }
+        }, minEffectWaitMs);
+
+        this._genBonusClickHandler = (event) => {
+          if (!canOpenOnClick || !this._pendingGenBonusResult) return;
+          const overlay = document.getElementById('gen-treasure-bonus-modal-overlay');
+          if (overlay && !overlay.classList.contains('hidden')) {
+            cleanupWait();
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
+          openBonusNow();
+        };
+
+        document.addEventListener('click', this._genBonusClickHandler, true);
+
+        // クリックされなかった場合の自動表示保険（12秒後）
+        this._genBonusFallbackTimerId = setTimeout(() => {
+          openBonusNow();
+        }, 12000);
+      }
+
+      showGenerationTreasureBonusModal(bonusResult, nextGenLabel = '', nextBeaverName = '') {
+        if (!bonusResult || !bonusResult.item) return;
+        const { item, isAllCollected, newCount, totalCollectedKinds } = bonusResult;
+        const emoji = item.emoji || '💎';
+        const name = item.name || `お宝No.${item.id}`;
+        const rarity = String(item.rarity || '').toUpperCase();
+
+        let modal = document.getElementById('gen-treasure-bonus-modal-overlay');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'gen-treasure-bonus-modal-overlay';
+          modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-black/65 p-4';
+          modal.innerHTML = `
+            <div class="relative bg-gradient-to-b from-amber-50 via-yellow-50 to-amber-100 border-4 border-amber-400 rounded-3xl max-w-md w-full p-5 shadow-2xl text-center space-y-3 overflow-hidden">
+              <div id="gen-bonus-ribbon" class="inline-block px-3.5 py-1 rounded-full text-xs font-black tracking-wider bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 text-white shadow">
+                世代交代スペシャルボーナス！
+              </div>
+              <h3 id="gen-bonus-heading" class="text-lg sm:text-xl font-black text-amber-950"></h3>
+              <p id="gen-bonus-sub" class="text-xs font-bold text-amber-800"></p>
+
+              <div class="bg-white/95 border-2 border-amber-300 rounded-2xl p-4 shadow-inner space-y-1.5">
+                <div id="gen-bonus-emoji" class="text-5xl sm:text-6xl leading-none animate-bounce"></div>
+                <div id="gen-bonus-rarity" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-950"></div>
+                <div id="gen-bonus-name" class="text-base sm:text-lg font-black text-amber-950"></div>
+                <div id="gen-bonus-progress" class="text-xs font-extrabold text-emerald-700"></div>
+              </div>
+
+              <button type="button" id="btn-close-gen-treasure-bonus" class="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm font-black shadow-lg transition">
+                やったね！受け取る
+              </button>
+            </div>
+          `;
+          document.body.appendChild(modal);
+
+          const closeBonusModal = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          };
+          modal.querySelector('#btn-close-gen-treasure-bonus')?.addEventListener('click', closeBonusModal);
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeBonusModal();
+          });
+        }
+
+        const ribbonEl = modal.querySelector('#gen-bonus-ribbon');
+        if (ribbonEl) {
+          ribbonEl.textContent = isAllCollected
+            ? '👑 100種コンプ達成特典ボーナス！'
+            : '🌟 世代交代 新発見ボーナス！';
+        }
+
+        const headingEl = modal.querySelector('#gen-bonus-heading');
+        if (headingEl) {
+          headingEl.textContent = isAllCollected
+            ? '伝説のコンプ特典でお宝獲得！！'
+            : '未発見のお宝をゲット！！';
+        }
+
+        const subEl = modal.querySelector('#gen-bonus-sub');
+        if (subEl) {
+          const genPart = [nextGenLabel, nextBeaverName].filter(Boolean).join(' ');
+          subEl.textContent = genPart
+            ? `${genPart} への世代交代お祝いプレゼント！`
+            : '世代交代のお祝いプレゼント！';
+        }
+
+        const emojiEl = modal.querySelector('#gen-bonus-emoji');
+        if (emojiEl) emojiEl.textContent = emoji;
+
+        const rarityEl = modal.querySelector('#gen-bonus-rarity');
+        if (rarityEl) {
+          rarityEl.textContent = rarity ? `No.${item.id} ／ ${rarity}` : `お宝図鑑 No.${item.id}`;
+        }
+
+        const nameEl = modal.querySelector('#gen-bonus-name');
+        if (nameEl) nameEl.textContent = `「${name}」`;
+
+        const progEl = modal.querySelector('#gen-bonus-progress');
+        if (progEl) {
+          progEl.textContent = isAllCollected
+            ? `全100種コンプリート中！（このお宝の所持数：${newCount}個）`
+            : `お宝図鑑コレクション：${totalCollectedKinds} / 100種 達成！`;
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+async executeGenerationChange() {
   const heir = this.ensureHeirBeaverState();
   const currentGeneration = this.getCurrentGenerationNumber();
   const nextGeneration = this.getHeirGenerationNumber();
@@ -12324,12 +12608,30 @@ renderGuestbook() {
   this._masterPromptShownForMaxLv = false;
   this.syncMaxStamina(true);
   this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
+
+  // 世代交代ボーナス：未発見のお宝（1〜100種）から1つ、100種コンプ済みの場合はランダムで1つ付与
+  const bonusResult = typeof this.grantGenerationChangeTreasureBonus === 'function'
+    ? this.grantGenerationChangeTreasureBonus()
+    : null;
+
   this.sound.playChime();
   if (this.storage && typeof this.storage.saveGameData === 'function') {
     await this.storage.saveGameData(this.state);
   }
   this.updateUI();
-  this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
+
+  if (bonusResult && bonusResult.item) {
+    const { item, isAllCollected, totalCollectedKinds } = bonusResult;
+    const bonusText = isAllCollected
+      ? `🎊「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！コンプ特典でお宝「${item.name}」をゲット！！`
+      : `✨「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！未発見のお宝「${item.name}」を初ゲット（${totalCollectedKinds}/100種）！！`;
+    this.showToast(bonusText);
+    if (typeof this.triggerGenerationBonusCelebration === 'function') {
+      this.triggerGenerationBonusCelebration(bonusResult, nextGenLabel, this.state.beaver.name);
+    }
+  } else {
+    this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
+  }
 }
 
       getActiveHostHeirBeaver() {
