@@ -2825,121 +2825,247 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
       }
 
+      normalizeBeaverHistoryArray(rawHistory) {
+        if (!Array.isArray(rawHistory)) return [];
+        const byGen = new Map();
+        const nowFallback = Date.now();
+        const formatGenLabel = (g) => {
+          const n = Math.max(1, Math.floor(Number(g) || 1));
+          if (n === 1) return '初代';
+          if (typeof this.formatGenerationLabel === 'function') {
+            const lbl = String(this.formatGenerationLabel(n) || '').trim();
+            if (lbl && lbl !== '1代目') return lbl;
+          }
+          return `${n}代目`;
+        };
+        const cleanNameFn = (n) => {
+          if (typeof this.cleanBeaverBaseName === 'function') {
+            return this.cleanBeaverBaseName(n || 'ビーバー');
+          }
+          return String(n || 'ビーバー').trim() || 'ビーバー';
+        };
+
+        rawHistory.forEach((rawItem, idx) => {
+          if (!rawItem || typeof rawItem !== 'object') return;
+          const gen = Math.max(
+            1,
+            Math.floor(Number(rawItem.generation ?? rawItem.generationNumber ?? (idx + 1)) || 1)
+          );
+          const bs = rawItem.bodyStyle || {};
+          const entry = {
+            id: String(rawItem.id || `gen-${gen}-${Number(rawItem.retiredAtMs) || 0}`),
+            generation: gen,
+            generationLabel: formatGenLabel(gen),
+            name: cleanNameFn(rawItem.name),
+            color: String(rawItem.color || '#5c3317'),
+            bodyStyle: {
+              headSize: String(bs.headSize || 'medium'),
+              waistSize: String(bs.waistSize || 'medium'),
+              tailLength: String(bs.tailLength || 'medium'),
+              tailSize: String(bs.tailSize || 'medium')
+            },
+            birthdayAtMs: Number(rawItem.birthdayAtMs || rawItem.retiredAtMs || nowFallback),
+            retiredAtMs: Number(rawItem.retiredAtMs || nowFallback),
+            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(rawItem.reachedDamLevel) || 30)))
+          };
+
+          if (!byGen.has(gen)) {
+            byGen.set(gen, entry);
+          }
+        });
+
+        return Array.from(byGen.values()).sort((a, b) => Number(a.generation) - Number(b.generation));
+      }
+
       normalizeLoadedData(parsed) {
-  const def = this.getDefaultData();
-  const safeParsed = parsed || {};
-  const mergedUser = {
-    ...def.user,
-    ...(safeParsed.user || {})
-  };
+        const def = this.getDefaultData();
+        const safeParsed = parsed || {};
+        const mergedUser = {
+          ...def.user,
+          ...(safeParsed.user || {})
+        };
 
-  let existingLocalFavIds = [];
-  try {
-    const rawLocal = localStorage.getItem(this.storageKey);
-    if (rawLocal) {
-      const parsedLocal = JSON.parse(rawLocal);
-      if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
-        existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
+        let existingLocalFavIds = [];
+        try {
+          const rawLocal = localStorage.getItem(this.storageKey);
+          if (rawLocal) {
+            const parsedLocal = JSON.parse(rawLocal);
+            if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
+              existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
+            }
+          }
+        } catch (_) {}
+
+        const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
+          ? safeParsed.user.favoriteIds.filter(Boolean)
+          : (Array.isArray(def.user?.favoriteIds) ? def.user.favoriteIds.filter(Boolean) : []);
+
+        mergedUser.favoriteIds = Array.from(new Set([...parsedFavIds, ...existingLocalFavIds]));
+
+        const rawCode = String(mergedUser.transferCode || '').trim();
+        mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
+
+        const rawVisitLog = (safeParsed.dailyVisitLog && typeof safeParsed.dailyVisitLog === 'object')
+          ? safeParsed.dailyVisitLog
+          : {};
+        const normalizedVisitLog = {};
+        Object.keys(rawVisitLog).forEach((dateKey) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(rawVisitLog[dateKey])) {
+            normalizedVisitLog[dateKey] = Array.from(
+              new Set(rawVisitLog[dateKey].map((id) => String(id || '').trim()).filter(Boolean))
+            );
+          }
+        });
+
+        const rawGen = Number(
+          safeParsed.generation ??
+          safeParsed.generationNumber ??
+          safeParsed.beaver?.generation ??
+          safeParsed.beaver?.generationNumber ??
+          0
+        );
+        const nameGenMatch = String(safeParsed.beaver?.name || '').match(/(\d+)代目$/u);
+        const resolvedGeneration = rawGen >= 1
+          ? Math.floor(rawGen)
+          : (nameGenMatch && Number(nameGenMatch[1]) >= 1 ? Math.floor(Number(nameGenMatch[1])) : 1);
+
+        const mergedBeaver = {
+          ...def.beaver,
+          ...(safeParsed.beaver || {}),
+          generation: resolvedGeneration,
+          bodyStyle: {
+            ...def.beaver.bodyStyle,
+            ...((safeParsed.beaver && safeParsed.beaver.bodyStyle) || {})
+          }
+        };
+
+        const mergedHeirBeaver = (safeParsed.heirBeaver && typeof safeParsed.heirBeaver === 'object')
+          ? {
+              ...safeParsed.heirBeaver,
+              generation: Math.max(resolvedGeneration + 1, Number(safeParsed.heirBeaver.generation) || (resolvedGeneration + 1)),
+              bodyStyle: {
+                ...def.beaver.bodyStyle,
+                ...(safeParsed.heirBeaver.bodyStyle || {})
+              }
+            }
+          : null;
+
+        const rawHistory = Array.isArray(safeParsed.beaverHistory)
+          ? safeParsed.beaverHistory
+          : (Array.isArray(def.beaverHistory) ? def.beaverHistory : []);
+        const normalizedBeaverHistory = this.normalizeBeaverHistoryArray(rawHistory);
+
+        return {
+          ...def,
+          registered: Boolean(safeParsed.registered),
+          generation: resolvedGeneration,
+          heirBeaver: mergedHeirBeaver,
+          beaverHistory: normalizedBeaverHistory,
+          user: mergedUser,
+          gameClock: {
+            ...def.gameClock,
+            ...(safeParsed.gameClock || {}),
+            mode: (safeParsed.gameClock && safeParsed.gameClock.mode === 'test') ? 'test' : 'realtime'
+          },
+          beaver: mergedBeaver,
+          stamina: {
+            ...def.stamina,
+            ...(safeParsed.stamina || {}),
+            max: 10 + (Math.max(1, Number(mergedBeaver.damLevel || def.beaver.damLevel)) - 1) * 1
+          },
+          activityLogs: Array.isArray(safeParsed.activityLogs) ? safeParsed.activityLogs : def.activityLogs,
+          guestbook: Array.isArray(safeParsed.guestbook) ? safeParsed.guestbook : def.guestbook,
+          claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
+            ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
+            : [],
+          dailyVisitLog: normalizedVisitLog,
+          dailyChest: {
+            lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
+            collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
+              ? Array.from(new Set(safeParsed.dailyChest.collectedIds.map((x) => Number(x)).filter((n) => n >= 1 && n <= 100)))
+              : [],
+            itemCounts: (safeParsed.dailyChest && typeof safeParsed.dailyChest.itemCounts === 'object' && safeParsed.dailyChest.itemCounts !== null)
+              ? { ...safeParsed.dailyChest.itemCounts }
+              : {},
+            totalOpened: Math.max(0, Number((safeParsed.dailyChest && safeParsed.dailyChest.totalOpened) || 0))
+          }
+        };
       }
-    }
-  } catch (_) {}
 
-  const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
-    ? safeParsed.user.favoriteIds.filter(Boolean)
-    : (Array.isArray(def.user?.favoriteIds) ? def.user.favoriteIds.filter(Boolean) : []);
+      normalizeBeaverHistoryArray(rawHistory) {
+        if (!Array.isArray(rawHistory)) return [];
+        const byGen = new Map();
+        const nowFallback = Date.now();
+        const formatGenLabel = (g) => {
+          const n = Math.max(1, Math.floor(Number(g) || 1));
+          if (n === 1) return '初代';
+          if (typeof this.formatGenerationLabel === 'function') {
+            const lbl = String(this.formatGenerationLabel(n) || '').trim();
+            if (lbl && lbl !== '1代目') return lbl;
+          }
+          return `${n}代目`;
+        };
+        const cleanNameFn = (n) => {
+          if (typeof this.cleanBeaverBaseName === 'function') {
+            return this.cleanBeaverBaseName(n || 'ビーバー');
+          }
+          return String(n || 'ビーバー').trim() || 'ビーバー';
+        };
 
-  mergedUser.favoriteIds = Array.from(new Set([...parsedFavIds, ...existingLocalFavIds]));
+        rawHistory.forEach((rawItem, idx) => {
+          if (!rawItem || typeof rawItem !== 'object') return;
+          const gen = Math.max(
+            1,
+            Math.floor(Number(rawItem.generation ?? rawItem.generationNumber ?? (idx + 1)) || 1)
+          );
+          const bs = rawItem.bodyStyle || {};
+          const entry = {
+            id: String(rawItem.id || `gen-${gen}-${Number(rawItem.retiredAtMs) || 0}`),
+            generation: gen,
+            generationLabel: formatGenLabel(gen),
+            name: cleanNameFn(rawItem.name),
+            color: String(rawItem.color || '#5c3317'),
+            bodyStyle: {
+              headSize: String(bs.headSize || 'medium'),
+              waistSize: String(bs.waistSize || 'medium'),
+              tailLength: String(bs.tailLength || 'medium'),
+              tailSize: String(bs.tailSize || 'medium')
+            },
+            birthdayAtMs: Number(rawItem.birthdayAtMs || rawItem.retiredAtMs || nowFallback),
+            retiredAtMs: Number(rawItem.retiredAtMs || nowFallback),
+            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(rawItem.reachedDamLevel) || 30)))
+          };
 
-  const rawCode = String(mergedUser.transferCode || '').trim();
-  mergedUser.transferCode = /^\d{8}$/.test(rawCode) ? rawCode : '';
+          if (!byGen.has(gen)) {
+            byGen.set(gen, entry);
+          }
+        });
 
-  const rawVisitLog = (safeParsed.dailyVisitLog && typeof safeParsed.dailyVisitLog === 'object')
-    ? safeParsed.dailyVisitLog
-    : {};
-  const normalizedVisitLog = {};
-  Object.keys(rawVisitLog).forEach((dateKey) => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Array.isArray(rawVisitLog[dateKey])) {
-      normalizedVisitLog[dateKey] = Array.from(
-        new Set(rawVisitLog[dateKey].map((id) => String(id || '').trim()).filter(Boolean))
-      );
-    }
-  });
+        return Array.from(byGen.values()).sort((a, b) => Number(a.generation) - Number(b.generation));
+      }
 
-  const rawGen = Number(
-    safeParsed.generation ??
-    safeParsed.generationNumber ??
-    safeParsed.beaver?.generation ??
-    safeParsed.beaver?.generationNumber ??
-    0
-  );
-  const nameGenMatch = String(safeParsed.beaver?.name || '').match(/(\d+)代目$/u);
-  const resolvedGeneration = rawGen >= 1
-    ? Math.floor(rawGen)
-    : (nameGenMatch && Number(nameGenMatch[1]) >= 1 ? Math.floor(Number(nameGenMatch[1])) : 1);
-
-  const mergedBeaver = {
-    ...def.beaver,
-    ...(safeParsed.beaver || {}),
-    generation: resolvedGeneration,
-    bodyStyle: {
-      ...def.beaver.bodyStyle,
-      ...((safeParsed.beaver && safeParsed.beaver.bodyStyle) || {})
-    }
-  };
-
-  const mergedHeirBeaver = (safeParsed.heirBeaver && typeof safeParsed.heirBeaver === 'object')
-    ? {
-        ...safeParsed.heirBeaver,
-        generation: Math.max(resolvedGeneration + 1, Number(safeParsed.heirBeaver.generation) || (resolvedGeneration + 1)),
-        bodyStyle: {
-          ...def.beaver.bodyStyle,
-          ...(safeParsed.heirBeaver.bodyStyle || {})
+      mergeBeaverHistoryArrays(primaryHistory, secondaryHistory) {
+        const merged = new Map();
+        for (const item of this.normalizeBeaverHistoryArray(primaryHistory)) {
+          merged.set(Number(item.generation), item);
         }
+        for (const item of this.normalizeBeaverHistoryArray(secondaryHistory)) {
+          const gen = Number(item.generation);
+          if (!merged.has(gen)) {
+            merged.set(gen, item);
+          }
+        }
+        return Array.from(merged.values()).sort((a, b) => Number(a.generation) - Number(b.generation));
       }
-    : null;
-
-  return {
-    ...def,
-    registered: Boolean(safeParsed.registered),
-    generation: resolvedGeneration,
-    heirBeaver: mergedHeirBeaver,
-    user: mergedUser,
-    gameClock: {
-      ...def.gameClock,
-      ...(safeParsed.gameClock || {}),
-      mode: (safeParsed.gameClock && safeParsed.gameClock.mode === 'test') ? 'test' : 'realtime'
-    },
-    beaver: mergedBeaver,
-    stamina: {
-      ...def.stamina,
-      ...(safeParsed.stamina || {}),
-      max: 10 + (Math.max(1, Number(mergedBeaver.damLevel || def.beaver.damLevel)) - 1) * 1
-    },
-    activityLogs: Array.isArray(safeParsed.activityLogs) ? safeParsed.activityLogs : def.activityLogs,
-    guestbook: Array.isArray(safeParsed.guestbook) ? safeParsed.guestbook : def.guestbook,
-    claimedGiftIds: Array.isArray(safeParsed.claimedGiftIds)
-      ? Array.from(new Set(safeParsed.claimedGiftIds)).slice(-300)
-      : [],
-    dailyVisitLog: normalizedVisitLog,
-    dailyChest: {
-      lastOpenedDate: String((safeParsed.dailyChest && safeParsed.dailyChest.lastOpenedDate) || ''),
-      collectedIds: Array.isArray(safeParsed.dailyChest && safeParsed.dailyChest.collectedIds)
-        ? Array.from(new Set(safeParsed.dailyChest.collectedIds.map((x) => Number(x)).filter((n) => n >= 1 && n <= 100)))
-        : [],
-      itemCounts: (safeParsed.dailyChest && typeof safeParsed.dailyChest.itemCounts === 'object' && safeParsed.dailyChest.itemCounts !== null)
-        ? { ...safeParsed.dailyChest.itemCounts }
-        : {},
-      totalOpened: Math.max(0, Number((safeParsed.dailyChest && safeParsed.dailyChest.totalOpened) || 0))
-    }
-  };
-}
 
       async loadGameData() {
         let localData = null;
         try {
           const raw = localStorage.getItem(this.storageKey);
           if (raw) {
-            localData = this.normalizeLoadedData(JSON.parse(raw));
+            const parsedLocal = JSON.parse(raw);
+            localData = this.normalizeLoadedData(parsedLocal);
+            localData.beaverHistory = this.normalizeBeaverHistoryArray(parsedLocal?.beaverHistory);
           }
         } catch (e) {
           console.error('ローカルセーブデータの読み込みに失敗:', e);
@@ -2963,7 +3089,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 Array.isArray(targetData.claimedGiftIds) ? targetData.claimedGiftIds : []
               );
 
-              // 1. guestbook の整理（10日以内のみ保持／未受取ギフト保護＋受取済・通常履歴は最新50件まで）
               const rawGb = Array.isArray(targetData.guestbook) ? targetData.guestbook : [];
               const validGb = rawGb.filter((item) => {
                 if (!item || typeof item !== 'object') return false;
@@ -2992,7 +3117,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               targetData.guestbook = [...unclaimedGb, ...historyGb]
                 .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
 
-              // 2. activityLogs の整理（10日以内のみ保持／10日以内の未受取通知保護＋その他は最新50件まで）
               if (Array.isArray(targetData.activityLogs)) {
                 const validLogs = targetData.activityLogs.filter((entry) => {
                   if (!entry || typeof entry !== 'object') return false;
@@ -3043,7 +3167,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                     const d = docSnap.data() || {};
                     const ts = Number(d.timestamp || existingEntry.timestamp || nowMs);
 
-                    // 10日以上経過した古い履歴・未受取お裾分けは取り込まずスキップ
                     if ((nowMs - ts) > TEN_DAYS_MS) {
                       map.delete(docId);
                       continue;
@@ -3103,15 +3226,41 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             };
 
             if (snap.exists()) {
-              const cloudData = this.normalizeLoadedData(snap.data());
+              const rawCloud = snap.data() || {};
+              const cloudData = this.normalizeLoadedData(rawCloud);
               cloudData.user.uid = this.uid;
+
+              // クラウド側に beaverHistory 配列が存在する場合はクラウド側を正とする（削除した世代の復活防止）
+              const hasCloudHistoryField = Array.isArray(rawCloud.beaverHistory);
+              if (hasCloudHistoryField) {
+                cloudData.beaverHistory = this.normalizeBeaverHistoryArray(rawCloud.beaverHistory);
+              } else {
+                cloudData.beaverHistory = this.mergeBeaverHistoryArrays(
+                  [],
+                  localData && localData.beaverHistory
+                );
+              }
+
               if (localData && (localData.user.lastUpdatedAt || 0) > (cloudData.user.lastUpdatedAt || 0)) {
                 localData.user.uid = this.uid;
+                if (hasCloudHistoryField) {
+                  const cloudGenSet = new Set(cloudData.beaverHistory.map((item) => Number(item.generation)));
+                  const localOnlyNew = this.normalizeBeaverHistoryArray(localData.beaverHistory).filter(
+                    (item) => !cloudGenSet.has(Number(item.generation)) && Number(item.retiredAtMs || 0) > Number(rawCloud.user?.lastUpdatedAt || 0)
+                  );
+                  localData.beaverHistory = this.mergeBeaverHistoryArrays(cloudData.beaverHistory, localOnlyNew);
+                } else {
+                  localData.beaverHistory = this.mergeBeaverHistoryArrays(
+                    localData.beaverHistory,
+                    cloudData.beaverHistory
+                  );
+                }
                 await mergeRemoteGuestbook(localData);
                 localStorage.setItem(this.storageKey, JSON.stringify(localData));
                 this.updateSyncBadge('オンライン同期済 (Firebase)', true);
                 return localData;
               }
+
               await mergeRemoteGuestbook(cloudData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
@@ -3120,6 +3269,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
             const base = localData || this.getDefaultData();
             base.user.uid = this.uid;
+            base.beaverHistory = this.normalizeBeaverHistoryArray(base.beaverHistory);
             base.user.accountId = await this.reserveUniqueAccountId(base.user.accountId, this.uid);
             await mergeRemoteGuestbook(base);
             localStorage.setItem(this.storageKey, JSON.stringify(base));
@@ -3136,6 +3286,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
 
         const fallbackData = localData || this.getDefaultData();
+        fallbackData.beaverHistory = this.normalizeBeaverHistoryArray(fallbackData.beaverHistory);
         if (Array.isArray(fallbackData.guestbook)) {
           const nowMs = Date.now();
           const TEN_DAYS_FALLBACK = 10 * 24 * 60 * 60 * 1000;
@@ -3255,6 +3406,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             ...(data.heirBeaver && typeof data.heirBeaver === 'object' ? data.heirBeaver : {}),
             ...normalizedHeir
           };
+          data.beaverHistory = this.normalizeBeaverHistoryArray(data.beaverHistory);
 
           data.user.lastUpdatedAt = nowMs;
           if (this.uid) {
@@ -9554,120 +9706,7 @@ renderGuestbook() {
         ctx.restore();
       }
 
-      drawHeirBirthBanner(ctx) {
-        const now = performance.now();
-        if (!this.heirBirthBannerEndTime || now >= this.heirBirthBannerEndTime) return;
-
-        const duration = Math.max(1, this.heirBirthBannerEndTime - this.heirBirthBannerStartTime);
-        const elapsed = Math.max(0, now - this.heirBirthBannerStartTime);
-
-        let scale = 1.0;
-        let alpha = 1.0;
-        if (elapsed < 260) {
-          const t = elapsed / 260;
-          scale = 0.25 + Math.sin(t * Math.PI * 0.68) * 0.92;
-        } else if (elapsed < 400) {
-          const t = (elapsed - 260) / 140;
-          scale = 1.14 - t * 0.14;
-        } else {
-          scale = 1.0 + Math.sin(elapsed * 0.011) * 0.04;
-        }
-
-        if (elapsed > duration - 550) {
-          alpha = Math.max(0, (duration - elapsed) / 550);
-        }
-
-        const w = this.width || 480;
-        const h = this.height || 300;
-        const hasLevelUpOverlap = Boolean(this.levelUpBannerEndTime && now < this.levelUpBannerEndTime);
-        const cx = w * 0.5;
-        const cy = (hasLevelUpOverlap ? h * 0.44 : h * 0.27) + Math.sin(elapsed * 0.007) * 3.5;
-
-        const titleText = this.heirBirthBannerTitle || '次世代ビーバー誕生！！';
-        const subText = this.heirBirthBannerSubtitle || '';
-        const fontSize = Math.max(20, Math.min(36, Math.round(w * 0.066)));
-        const subFontSize = Math.max(12, Math.min(18, Math.round(fontSize * 0.52)));
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(cx, cy);
-        ctx.scale(scale, scale);
-
-        const glowRadius = Math.max(fontSize * 4.2, w * 0.34);
-        const auraGrad = ctx.createRadialGradient(0, 0, fontSize * 0.3, 0, 0, glowRadius);
-        auraGrad.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
-        auraGrad.addColorStop(0.55, 'rgba(52, 211, 153, 0.22)');
-        auraGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
-        ctx.fillStyle = auraGrad;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, glowRadius, fontSize * 1.55, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        const starPalette = ['#fde047', '#34d399', '#38bdf8', '#fb7185', '#facc15', '#a78bfa'];
-        for (let i = 0; i < 10; i++) {
-          const angle = (Math.PI * 2 * i) / 10 + elapsed * 0.0024;
-          const rx = Math.cos(angle) * (fontSize * 3.55);
-          const ry = Math.sin(angle) * (fontSize * 1.05);
-          const sr = 4.2 + Math.sin(elapsed * 0.016 + i) * 1.4;
-          ctx.save();
-          ctx.translate(rx, ry);
-          ctx.rotate(elapsed * 0.0045 + i);
-          ctx.fillStyle = starPalette[i % starPalette.length];
-          ctx.beginPath();
-          for (let p = 0; p < 8; p++) {
-            const rad = p % 2 === 0 ? sr : sr * 0.42;
-            const a = (Math.PI * p) / 4;
-            if (p === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-
-        ctx.font = `900 ${fontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
-        ctx.shadowColor = 'rgba(6, 78, 59, 0.55)';
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 4;
-        ctx.lineWidth = Math.max(6, Math.round(fontSize * 0.23));
-        ctx.strokeStyle = '#065f46';
-        ctx.strokeText(titleText, 0, -4);
-
-        ctx.shadowColor = 'transparent';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
-        ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.11));
-        ctx.strokeStyle = '#ffffff';
-        ctx.strokeText(titleText, 0, -4);
-
-        const titleGrad = ctx.createLinearGradient(-fontSize * 3.0, -fontSize * 0.6, fontSize * 3.0, fontSize * 0.6);
-        titleGrad.addColorStop(0, '#10b981');
-        titleGrad.addColorStop(0.35, '#facc15');
-        titleGrad.addColorStop(0.7, '#fb923c');
-        titleGrad.addColorStop(1, '#ec4899');
-        ctx.fillStyle = titleGrad;
-        ctx.fillText(titleText, 0, -4);
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.fillText(titleText, 0, -5.5);
-
-        if (subText) {
-          const subY = fontSize * 0.86;
-          ctx.font = `800 ${subFontSize}px "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Kosugi Maru", "Meiryo", sans-serif`;
-          ctx.lineWidth = Math.max(3.5, Math.round(subFontSize * 0.24));
-          ctx.strokeStyle = 'rgba(69, 26, 3, 0.9)';
-          ctx.strokeText(subText, 0, subY);
-          ctx.fillStyle = '#fef9c3';
-          ctx.fillText(subText, 0, subY);
-        }
-
-        ctx.restore();
-      }
+      
 
       drawFireworks(ctx) {
         if (this.fireworks.length === 0 && this.fireworkSparks.length === 0) return;
@@ -11432,11 +11471,16 @@ renderGuestbook() {
         return `${n}代目`;
       }
 
+      getDefaultHeirBirthName(generationNum = null) {
+        const gen = Math.max(
+          2,
+          Math.floor(Number(generationNum ?? this.getHeirGenerationNumber()) || 2)
+        );
+        return `${gen}代目`;
+      }
+
       cleanBeaverBaseName(rawName) {
-        return String(rawName || 'ビーバー')
-          .replace(/^初代\s*/u, '')
-          .replace(/\d+代目$/u, '')
-          .replace(/代目$/u, '')
+        return String(rawName || '')
           .trim()
           .slice(0, 12) || 'ビーバー';
       }
@@ -11480,14 +11524,14 @@ renderGuestbook() {
 
       ensureHeirBeaverState() {
         if (!this.state) return null;
-        const heirGen = this.getHeirGenerationNumber();
+        const heirGen = Math.max(2, this.getHeirGenerationNumber());
         const baseBeaver = this.state.beaver || {};
-        const defaultName = this.cleanBeaverBaseName(baseBeaver.name);
+        const defaultBirthName = this.getDefaultHeirBirthName(heirGen);
 
         if (!this.state.heirBeaver || typeof this.state.heirBeaver !== 'object') {
           this.state.heirBeaver = {
             unlocked: false,
-            name: defaultName,
+            name: defaultBirthName,
             color: baseBeaver.color || '#5c3317',
             bodyStyle: {
               headSize: (baseBeaver.bodyStyle && baseBeaver.bodyStyle.headSize) || 'medium',
@@ -11500,7 +11544,13 @@ renderGuestbook() {
           };
         } else {
           this.state.heirBeaver.generation = heirGen;
-          this.state.heirBeaver.name = this.cleanBeaverBaseName(this.state.heirBeaver.name || defaultName);
+          const currentName = String(this.state.heirBeaver.name || '').trim();
+          const parentName = String(baseBeaver.name || '').trim();
+          if (!currentName || currentName === parentName) {
+            this.state.heirBeaver.name = defaultBirthName;
+          } else {
+            this.state.heirBeaver.name = this.cleanBeaverBaseName(currentName);
+          }
         }
 
         if (!this.heirBeaverAnim) {
@@ -11531,6 +11581,10 @@ renderGuestbook() {
         return Boolean((heir && heir.unlocked) || lv >= 20);
       }
 
+      canShowBeaverHistoryButton() {
+        return Boolean(this.state && this.state.registered && !this.visitingTarget);
+      }
+
       syncHeirBeaverButtonUI() {
         this.syncGenerationBadgeUI();
 
@@ -11539,24 +11593,360 @@ renderGuestbook() {
 
         const heir = this.ensureHeirBeaverState();
         const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
+        const historyCount = typeof this.ensureBeaverHistoryState === 'function'
+          ? this.ensureBeaverHistoryState().length
+          : 0;
+
+        let btnGroup = document.getElementById('heir-beaver-action-group');
+        if (!btnGroup) {
+          btnGroup = document.createElement('div');
+          btnGroup.id = 'heir-beaver-action-group';
+          btnGroup.className = 'absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5';
+          wrapper.appendChild(btnGroup);
+        }
+
+        let histBtn = document.getElementById('btn-canvas-beaver-history');
+        if (!histBtn) {
+          histBtn = document.createElement('button');
+          histBtn.id = 'btn-canvas-beaver-history';
+          histBtn.type = 'button';
+          histBtn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-900/95 hover:bg-amber-950 text-amber-50 border-2 border-amber-300 text-[11px] sm:text-xs font-extrabold shadow-md backdrop-blur-xs transition inline-flex items-center gap-1 whitespace-nowrap';
+          histBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof this.openBeaverHistoryModal === 'function') {
+              this.openBeaverHistoryModal();
+            }
+          });
+          btnGroup.appendChild(histBtn);
+        }
 
         let btn = document.getElementById('btn-heir-beaver-customize');
         if (!btn) {
           btn = document.createElement('button');
           btn.id = 'btn-heir-beaver-customize';
           btn.type = 'button';
-          btn.className = 'absolute top-2.5 right-2.5 z-20 px-3 py-1.5 rounded-xl bg-amber-50/95 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 text-[11px] sm:text-xs font-extrabold shadow-md backdrop-blur-xs transition inline-flex items-center gap-1';
+          btn.className = 'px-3 py-1.5 rounded-xl bg-amber-50/95 hover:bg-amber-100 text-amber-950 border-2 border-amber-400 text-[11px] sm:text-xs font-extrabold shadow-md backdrop-blur-xs transition inline-flex items-center gap-1 whitespace-nowrap';
           btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
             this.openHeirBeaverModal();
           });
-          wrapper.appendChild(btn);
+          btnGroup.appendChild(btn);
         }
 
+        // 左側：歴代履歴ボタン、右側：おめかしボタン の順に並べる
+        if (histBtn.nextSibling !== btn) {
+          btnGroup.insertBefore(histBtn, btn);
+        }
+
+        histBtn.innerHTML = `<span>歴代履歴（${historyCount}）</span>`;
+        const showHistory = this.canShowBeaverHistoryButton();
+        histBtn.classList.toggle('hidden', !showHistory);
+
         btn.innerHTML = `<span>${heirGenLabel}ビーバブのおめかし</span>`;
-        const visible = this.canShowHeirBeaverButton() && Boolean(heir);
-        btn.classList.toggle('hidden', !visible);
+        const showCustomize = this.canShowHeirBeaverButton() && Boolean(heir);
+        btn.classList.toggle('hidden', !showCustomize);
+
+        btnGroup.classList.toggle('hidden', !showHistory && !showCustomize);
+      }
+
+      formatBeaverBirthday(ms) {
+        if (!ms) return '未記録';
+        if (typeof this.formatBirthdayDate === 'function') {
+          return this.formatBirthdayDate(ms);
+        }
+        const d = new Date(Number(ms));
+        if (Number.isNaN(d.getTime())) return '未記録';
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}/${m}/${day}`;
+      }
+
+      ensureHeirBirthdayRecorded(heirObj = null, bornAtMs = null) {
+        const target = heirObj || (typeof this.ensureHeirBeaverState === 'function' ? this.ensureHeirBeaverState() : null);
+        if (!target) return null;
+        if (!target.birthdayAtMs) {
+          target.birthdayAtMs = Number(bornAtMs) || Date.now();
+        }
+        return target.birthdayAtMs;
+      }
+
+      ensureBeaverHistoryState() {
+        if (!this.state) return [];
+        if (!Array.isArray(this.state.beaverHistory)) {
+          this.state.beaverHistory = [];
+        }
+
+        const resolveGenLabel = (g, rawLbl = '') => {
+          const n = Math.max(1, Math.floor(Number(g) || 1));
+          if (n === 1) return '初代';
+          const trimmed = String(rawLbl || '').trim();
+          if (trimmed && trimmed !== '1代目') return trimmed;
+          if (typeof this.formatGenerationLabel === 'function') {
+            const formatted = String(this.formatGenerationLabel(n) || '').trim();
+            if (formatted && formatted !== '1代目') return formatted;
+          }
+          return `${n}代目`;
+        };
+
+  // 配列内の各要素を独立したオブジェクトに正規化し、世代番号順に並べる
+  // ※ 現在活動中の this.state.beaver から過去世代を捏造しない（現在ビーバーによる上書き防止）
+  const byGen = new Map();
+  for (const raw of this.state.beaverHistory) {
+    if (!raw || typeof raw !== 'object') continue;
+    const gen = Math.max(1, Math.floor(Number(raw.generation) || 1));
+    const normalized = {
+      id: String(raw.id || `gen-${gen}-${Number(raw.retiredAtMs) || 0}`),
+      generation: gen,
+      generationLabel: resolveGenLabel(gen, raw.generationLabel),
+      name: this.cleanBeaverBaseName(raw.name || 'ビーバー'),
+      color: String(raw.color || '#5c3317'),
+      bodyStyle: {
+        headSize: (raw.bodyStyle && raw.bodyStyle.headSize) || 'medium',
+        waistSize: (raw.bodyStyle && raw.bodyStyle.waistSize) || 'medium',
+        tailLength: (raw.bodyStyle && raw.bodyStyle.tailLength) || 'medium',
+        tailSize: (raw.bodyStyle && raw.bodyStyle.tailSize) || 'medium'
+      },
+      birthdayAtMs: Number(raw.birthdayAtMs || raw.retiredAtMs || Date.now()),
+      retiredAtMs: Number(raw.retiredAtMs || Date.now()),
+      reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(raw.reachedDamLevel) || 30)))
+    };
+
+    if (!byGen.has(gen)) {
+      byGen.set(gen, normalized);
+    }
+  }
+
+  this.state.beaverHistory = Array.from(byGen.values()).sort(
+    (a, b) => Number(a.generation) - Number(b.generation)
+  );
+  return this.state.beaverHistory;
+}
+
+      recordRetiredBeaverHistory(retiredBeaver, generationNum, retiredAtMs = Date.now()) {
+  if (!retiredBeaver) return null;
+  const history = this.ensureBeaverHistoryState();
+  const gen = Math.max(1, Math.floor(Number(generationNum || 1)));
+
+  // すでに記録済みの世代（特に初代 gen === 1）は後から別データで上書きしない
+  const existing = history.find((item) => Number(item.generation) === gen);
+  if (existing) {
+    return existing;
+  }
+
+  const bs = retiredBeaver.bodyStyle || {};
+  const resolvedGenLabel = gen === 1
+    ? '初代'
+    : (typeof this.formatGenerationLabel === 'function'
+        ? (() => {
+            const lbl = String(this.formatGenerationLabel(gen) || '').trim();
+            return (lbl && lbl !== '1代目') ? lbl : `${gen}代目`;
+          })()
+        : `${gen}代目`);
+
+  const entry = {
+    id: `gen-${gen}-${Number(retiredAtMs) || Date.now()}`,
+    generation: gen,
+    generationLabel: resolvedGenLabel,
+    name: this.cleanBeaverBaseName(retiredBeaver.name || 'ビーバー'),
+    color: String(retiredBeaver.color || '#5c3317'),
+    bodyStyle: {
+      headSize: String(bs.headSize || 'medium'),
+      waistSize: String(bs.waistSize || 'medium'),
+      tailLength: String(bs.tailLength || 'medium'),
+      tailSize: String(bs.tailSize || 'medium')
+    },
+    birthdayAtMs: Number(retiredBeaver.birthdayAtMs || retiredAtMs || Date.now()),
+    retiredAtMs: Number(retiredAtMs || Date.now()),
+    reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(retiredBeaver.damLevel) || 30)))
+  };
+
+  history.push(entry);
+  history.sort((a, b) => Number(a.generation) - Number(b.generation));
+  return entry;
+}
+
+      getBodyStyleSummaryText(bodyStyle) {
+        const st = bodyStyle || {};
+        const findLabel = (key, id) => {
+          const list = (this.bodyOptionChoices && this.bodyOptionChoices[key]) || [];
+          const hit = list.find((item) => item.id === id);
+          return hit ? hit.label : (id || 'ふつう');
+        };
+        return [
+          `あたま:${findLabel('headSize', st.headSize)}`,
+          `どう・こし:${findLabel('waistSize', st.waistSize)}`,
+          `しっぽ長:${findLabel('tailLength', st.tailLength)}`,
+          `しっぽ太:${findLabel('tailSize', st.tailSize)}`
+        ].join(' / ');
+      }
+
+      renderHeirBirthdayAndHistoryUI(modal, heir) {
+        if (!modal || !heir) return;
+        const bornMs = heir.unlocked ? this.ensureHeirBirthdayRecorded(heir) : heir.birthdayAtMs;
+        const bornText = bornMs ? this.formatBeaverBirthday(bornMs) : 'まだ誕生していません';
+        const historyCount = this.ensureBeaverHistoryState().length;
+
+        let infoBox = modal.querySelector('#heir-birthday-history-box');
+        if (!infoBox) {
+          infoBox = document.createElement('div');
+          infoBox.id = 'heir-birthday-history-box';
+          infoBox.className = 'bg-amber-100/80 border border-amber-300 rounded-2xl p-2.5 flex items-center justify-between gap-2';
+          infoBox.innerHTML = `
+            <div class="text-xs font-extrabold text-amber-950">
+              <div class="text-[10px] text-amber-800">次世代ビーバブの誕生日</div>
+              <div id="heir-birthday-value" class="text-xs sm:text-sm font-extrabold text-amber-950"></div>
+            </div>
+            <button type="button" id="btn-open-beaver-history" class="px-3 py-1.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-amber-50 text-[11px] font-extrabold shadow shrink-0 transition">
+              歴代ビーバー履歴（0）
+            </button>
+          `;
+
+          const genBox = modal.querySelector('#heir-generation-action-box');
+          if (genBox && genBox.parentElement) {
+            genBox.parentElement.insertBefore(infoBox, genBox);
+          } else {
+            modal.firstElementChild?.appendChild(infoBox);
+          }
+
+          infoBox.querySelector('#btn-open-beaver-history')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.openBeaverHistoryModal();
+          });
+        }
+
+        const valEl = infoBox.querySelector('#heir-birthday-value');
+        if (valEl) valEl.textContent = bornText;
+
+        const histBtn = infoBox.querySelector('#btn-open-beaver-history');
+        if (histBtn) histBtn.textContent = `歴代ビーバー履歴（${historyCount}）`;
+      }
+
+      openBeaverHistoryModal() {
+        const history = this.ensureBeaverHistoryState();
+        let modal = document.getElementById('beaver-history-modal-overlay');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'beaver-history-modal-overlay';
+          modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-black/55 p-3';
+          modal.innerHTML = `
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-3xl max-w-lg w-full p-4 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm sm:text-base font-extrabold text-amber-950">歴代ビーバーの記録（初代〜）</h3>
+                <button type="button" id="btn-close-beaver-history" class="px-2.5 py-1 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold">✕</button>
+              </div>
+              <p class="text-[11px] text-amber-800 font-bold">
+                世代交代でバトンをつないだビーバーたちの記録です。
+              </p>
+              <div id="beaver-history-list" class="space-y-2.5 overflow-y-auto pr-1 flex-1"></div>
+              <div class="flex justify-end pt-1">
+                <button type="button" id="btn-done-beaver-history" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow">閉じる</button>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(modal);
+
+          const closeFn = () => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          };
+          modal.querySelector('#btn-close-beaver-history')?.addEventListener('click', closeFn);
+          modal.querySelector('#btn-done-beaver-history')?.addEventListener('click', closeFn);
+          modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeFn();
+          });
+        }
+
+        const listEl = modal.querySelector('#beaver-history-list');
+        if (listEl) {
+          listEl.innerHTML = '';
+          if (history.length === 0) {
+            listEl.innerHTML = `
+              <div class="bg-white/90 border border-amber-200 rounded-2xl p-4 text-center text-xs font-bold text-amber-800">
+                まだ世代交代したビーバーの履歴はありません。<br>世代交代を行うと、ここに初代からの記録が残ります。
+              </div>
+            `;
+          } else {
+            history.forEach((item) => {
+              const genNum = Math.max(1, Math.floor(Number(item.generation) || 1));
+              const rawLbl = String(item.generationLabel || '').trim();
+              const displayGenLabel = genNum === 1
+                ? '初代'
+                : ((rawLbl && rawLbl !== '1代目')
+                    ? rawLbl
+                    : (typeof this.formatGenerationLabel === 'function'
+                        ? String(this.formatGenerationLabel(genNum) || `${genNum}代目`)
+                        : `${genNum}代目`));
+
+              const card = document.createElement('div');
+              card.className = 'bg-white border border-amber-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-2xs';
+
+              const previewCanvas = document.createElement('canvas');
+              previewCanvas.width = 96;
+              previewCanvas.height = 76;
+              previewCanvas.className = 'w-24 h-19 rounded-xl border border-amber-200 bg-sky-100 shrink-0';
+
+              const meta = document.createElement('div');
+              meta.className = 'min-w-0 flex-1 space-y-0.5';
+              meta.innerHTML = `
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-950">${displayGenLabel}</span>
+                  <span class="text-xs sm:text-sm font-extrabold text-amber-950 truncate">${item.name || 'ビーバー'}</span>
+                </div>
+                <div class="text-[11px] font-bold text-amber-900">
+                  誕生日：${this.formatBeaverBirthday(item.birthdayAtMs)} ／ 交代日：${this.formatBeaverBirthday(item.retiredAtMs)}
+                </div>
+                <div class="text-[10px] font-bold text-stone-600 flex items-center gap-1.5">
+                  <span class="inline-block w-3 h-3 rounded-full border border-black/20 shrink-0" style="background:${item.color || '#5c3317'}"></span>
+                  <span class="truncate">${this.getBodyStyleSummaryText(item.bodyStyle)}</span>
+                </div>
+              `;
+
+              card.appendChild(previewCanvas);
+              card.appendChild(meta);
+              listEl.appendChild(card);
+
+              const pCtx = previewCanvas.getContext('2d');
+              if (pCtx && typeof this.drawBeaver === 'function') {
+                pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                pCtx.fillStyle = '#e0f2fe';
+                pCtx.fillRect(0, 0, previewCanvas.width, 46);
+                pCtx.fillStyle = '#38bdf8';
+                pCtx.fillRect(0, 46, previewCanvas.width, 30);
+
+                const savedAnim = this.beaverAnim ? { ...this.beaverAnim } : null;
+                this.beaverAnim = {
+                  ...(this.beaverAnim || {}),
+                  facing: 1,
+                  frontLookTimer: 0,
+                  action: 'idle',
+                  actionTimer: 0,
+                  blinkTimer: 0,
+                  eatQuestionTimer: 0,
+                  feedGestureTimer: 0
+                };
+                this.drawBeaver(
+                  pCtx,
+                  52,
+                  48,
+                  0.82,
+                  item.color || '#5c3317',
+                  20,
+                  item.bodyStyle || null
+                );
+                if (savedAnim) {
+                  this.beaverAnim = savedAnim;
+                }
+              }
+            });
+          }
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
       }
 
       openHeirBeaverModal() {
@@ -11568,6 +11958,9 @@ renderGuestbook() {
         const isTestMode = typeof this.isRealtimeMode === 'function' && !this.isRealtimeMode();
         if (!heir.unlocked && isTestMode) {
           heir.unlocked = true;
+        }
+        if (heir.unlocked) {
+          this.ensureHeirBirthdayRecorded(heir);
         }
 
         const currentLv = Number((this.state && this.state.beaver && this.state.beaver.damLevel) || 1);
@@ -11715,6 +12108,7 @@ renderGuestbook() {
         };
 
         rerenderOptions();
+        this.renderHeirBirthdayAndHistoryUI(modal, heir);
 
         const applyDraftToHeir = () => {
           const cleanName = this.cleanBeaverBaseName(nameInput && nameInput.value);
@@ -11728,6 +12122,7 @@ renderGuestbook() {
             tailLength: draft.tailLength,
             tailSize: draft.tailSize
           };
+          this.ensureHeirBirthdayRecorded(heir);
         };
 
         const genBtn = modal.querySelector('#btn-heir-do-generation');
@@ -11801,6 +12196,7 @@ renderGuestbook() {
               targetHeir.name = cleanName;
               targetHeir.color = draft.color;
               targetHeir.bodyStyle = nextBodyStyle;
+              this.ensureHeirBirthdayRecorded(targetHeir);
             }
             if (this.state) {
               this.state.heirBeaver = targetHeir;
@@ -11833,6 +12229,7 @@ renderGuestbook() {
         const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
         if (!heir.unlocked) {
           heir.unlocked = true;
+          this.ensureHeirBirthdayRecorded(heir);
         }
         if (this._masterPromptShownForMaxLv) return;
         this._masterPromptShownForMaxLv = true;
@@ -11866,52 +12263,75 @@ renderGuestbook() {
       }
 
       async executeGenerationChange() {
-        const heir = this.ensureHeirBeaverState();
-        const nextGeneration = this.getHeirGenerationNumber();
-        const nextGenLabel = this.formatGenerationLabel(nextGeneration);
-        const oldBirthday = this.state.beaver.birthdayAtMs || Date.now();
-        const nextName = this.cleanBeaverBaseName(heir.name || this.state.beaver.name);
+  const heir = this.ensureHeirBeaverState();
+  const currentGeneration = this.getCurrentGenerationNumber();
+  const nextGeneration = this.getHeirGenerationNumber();
+  const nextGenLabel = this.formatGenerationLabel(nextGeneration);
+  const nowMs = Date.now();
 
-        this.state.generation = nextGeneration;
-        this.state.beaver = {
-          ...this.state.beaver,
-          name: nextName,
-          color: heir.color || this.state.beaver.color,
-          bodyStyle: {
-            headSize: (heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
-            waistSize: (heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
-            tailLength: (heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
-            tailSize: (heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
-          },
-          damLevel: 1,
-          damProgress: 0,
-          hunger: 20,
-          mood: 85,
-          weightTrait: undefined,
-          weight: 0.7,
-          birthdayAtMs: oldBirthday
-        };
-        this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
+  // 引退するビーバー（現在の this.state.beaver）を先に完全コピーして履歴へ記録
+  const retiredSnapshot = {
+    name: this.cleanBeaverBaseName(this.state.beaver && this.state.beaver.name),
+    color: String((this.state.beaver && this.state.beaver.color) || '#5c3317'),
+    bodyStyle: {
+      headSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.headSize) || 'medium',
+      waistSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.waistSize) || 'medium',
+      tailLength: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailLength) || 'medium',
+      tailSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailSize) || 'medium'
+    },
+    birthdayAtMs: Number((this.state.beaver && this.state.beaver.birthdayAtMs) || nowMs),
+    damLevel: Number((this.state.beaver && this.state.beaver.damLevel) || 30)
+  };
 
-        const afterGen = nextGeneration + 1;
-        this.state.heirBeaver = {
-          unlocked: false,
-          name: nextName,
-          color: this.state.beaver.color,
-          bodyStyle: { ...this.state.beaver.bodyStyle },
-          weight: 0.7,
-          generation: afterGen
-        };
-        this._masterPromptShownForMaxLv = false;
-        this.syncMaxStamina(true);
-        this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
-        this.sound.playChime();
-        if (this.storage && typeof this.storage.saveGameData === 'function') {
-          await this.storage.saveGameData(this.state);
-        }
-        this.updateUI();
-        this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
-      }
+  this.recordRetiredBeaverHistory(retiredSnapshot, currentGeneration, nowMs);
+
+  const heirBirthday = Number((heir && heir.birthdayAtMs) || nowMs);
+  const nextName = this.cleanBeaverBaseName((heir && heir.name) || retiredSnapshot.name);
+  const nextColor = String((heir && heir.color) || retiredSnapshot.color);
+  const nextBodyStyle = {
+    headSize: (heir && heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
+    waistSize: (heir && heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
+    tailLength: (heir && heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
+    tailSize: (heir && heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
+  };
+
+  this.state.generation = nextGeneration;
+  this.state.beaver = {
+    ...this.state.beaver,
+    name: nextName,
+    color: nextColor,
+    bodyStyle: { ...nextBodyStyle },
+    damLevel: 1,
+    damProgress: 0,
+    hunger: 20,
+    mood: 85,
+    weightTrait: undefined,
+    weight: 0.7,
+    birthdayAtMs: heirBirthday
+  };
+  this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
+
+  const afterGen = nextGeneration + 1;
+  this.state.heirBeaver = {
+    unlocked: false,
+    name: nextName,
+    color: nextColor,
+    bodyStyle: { ...nextBodyStyle },
+    weight: 0.7,
+    generation: afterGen,
+    birthdayAtMs: null
+  };
+  this._masterPromptShownForMaxLv = false;
+  this.syncMaxStamina(true);
+  this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
+  this.sound.playChime();
+  if (this.storage && typeof this.storage.saveGameData === 'function') {
+    await this.storage.saveGameData(this.state);
+  }
+  this.updateUI();
+  this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
+}
+
       getActiveHostHeirBeaver() {
         if (this.visitingTarget) {
           const vt = this.visitingTarget;
@@ -11931,7 +12351,6 @@ renderGuestbook() {
             'ビーバブ'
           );
 
-          // 親ビーバーの色（vt.color 等）にはフォールバックしない
           const chosenColor =
             (targetHeir && (targetHeir.color || targetHeir.furColor)) ||
             vt.heirBeaverColor ||
@@ -12069,9 +12488,7 @@ renderGuestbook() {
         const thickScale = tailSizeOption ? tailSizeOption.thicknessScale : 1.0;
         const s = parentScale || 1;
 
-        // 腰より後ろの尻尾部分へしっかりずらす（大きいほど後ろへ）
         const tailOffsetX = -facing * 44 * s * lenScale;
-        // 尻尾の平らな背中に乗る高さに合わせる（マイナスが大きいほど上へ）
         const tailOffsetY = 2 * s * thickScale;
 
         return {
@@ -12168,6 +12585,8 @@ renderGuestbook() {
       }
 
       triggerHeirBirthCelebration(opts = {}) {
+        const now = performance.now();
+        const bornAtMs = Number(opts.bornAtMs || Date.now());
         const heir = typeof this.ensureHeirBeaverState === 'function'
           ? this.ensureHeirBeaverState()
           : null;
@@ -12176,6 +12595,7 @@ renderGuestbook() {
           if (typeof this.getHeirGenerationNumber === 'function') {
             heir.generation = this.getHeirGenerationNumber();
           }
+          this.ensureHeirBirthdayRecorded(heir, bornAtMs);
         }
 
         const genLabel = typeof this.formatGenerationLabel === 'function' && typeof this.getHeirGenerationNumber === 'function'
@@ -12183,13 +12603,10 @@ renderGuestbook() {
           : '次世代';
         const heirName = (heir && heir.name) ? heir.name : 'ビーバブ';
 
-        const now = performance.now();
         this.heirBirthBannerStartTime = now;
         this.heirBirthBannerEndTime = now + 3800;
         this.heirBirthBannerTitle = `${genLabel}ビーバブ誕生！！`;
-        
 
-        // 花火を連続打ち上げ（既存の花火仕組みを活用）
         const burstCount = Math.max(4, Number(opts.fireworkCount || 6));
         this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 2600);
         this.nextFireworkLaunchAt = now;
@@ -12201,13 +12618,11 @@ renderGuestbook() {
           }, i * 240);
         }
 
-        // ハート＆キラキラを川辺一帯に散らす
         if (typeof this.spawnParticles === 'function') {
           this.spawnParticles('sparkle', 14);
           this.spawnParticles('heart', 10);
         }
 
-        // 次世代ビーバブのアニメーション位置を親のそばへ呼び寄せ＆ご機嫌モーション
         if (typeof this.updateHeirBeaverAnimation === 'function') {
           this.updateHeirBeaverAnimation();
         }
@@ -12538,6 +12953,7 @@ renderGuestbook() {
   </script>
 </body>
 </html>
+
 
 
 
