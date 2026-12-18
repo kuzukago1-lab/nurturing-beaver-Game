@@ -9080,7 +9080,7 @@ renderGuestbook() {
 
         const weightRatio = weight / baseWeight;
         const lvStepBonus = Math.max(0, (lv - 1) * 0.001);
-        const weightFactor = Math.max(0.90, Math.min(1.02, Math.pow(weightRatio, 0.05) + lvStepBonus));
+        const weightFactor = Math.max(0.90, Math.min(1.005, Math.pow(weightRatio, 0.05) + lvStepBonus));
 
         return Number((baseScale * weightFactor).toFixed(4));
       }
