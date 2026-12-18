@@ -4915,22 +4915,42 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           if (!Array.isArray(this.state.activityLogs)) this.state.activityLogs = [];
           if (!Array.isArray(this.state.claimedGiftIds)) this.state.claimedGiftIds = [];
 
-          const claimedSet = new Set(this.state.claimedGiftIds);
+          const claimedSet = new Set(
+            this.state.claimedGiftIds.map((id) => String(id || '')).filter(Boolean)
+          );
           this.state.guestbook.forEach((g) => {
-            if (g && g.id && g.claimed) claimedSet.add(g.id);
+            if (g && g.id && g.claimed) claimedSet.add(String(g.id));
           });
           this.state.activityLogs.forEach((l) => {
-            if (l && l.giftId && l.giftClaimed) claimedSet.add(l.giftId);
+            if (!l || typeof l !== 'object') return;
+            const hasClaimedText = typeof l.text === 'string' && l.text.includes('（受取済み）');
+            if (l.giftClaimed || hasClaimedText) {
+              l.giftClaimed = true;
+              l.claimed = true;
+              const refId = String(l.giftId || l.guestbookId || '');
+              if (refId) claimedSet.add(refId);
+              if (typeof l.id === 'string' && l.id.startsWith('visit_gb_')) {
+                claimedSet.add(l.id.slice('visit_gb_'.length));
+              }
+            }
           });
 
           const existingLogById = new Map();
+          const existingLogByGiftId = new Map();
           this.state.activityLogs.forEach((l) => {
-            if (l && l.id) existingLogById.set(l.id, l);
+            if (!l || typeof l !== 'object') return;
+            if (l.id) existingLogById.set(String(l.id), l);
+            const gId = String(l.giftId || l.guestbookId || '');
+            if (gId) existingLogByGiftId.set(gId, l);
+            if (typeof l.id === 'string' && l.id.startsWith('visit_gb_')) {
+              existingLogByGiftId.set(l.id.slice('visit_gb_'.length), l);
+            }
           });
 
           const guestbookMap = new Map();
           this.state.guestbook.forEach((g) => {
             if (g && g.id) {
+              const gId = String(g.id);
               const gMeta = this.resolveTreasureGiftMeta(g.treasureId, g.treasureName, g.message, this.collectionCatalog || []);
               const gTid = gMeta.treasureId || 0;
               const gTname = gMeta.treasureName || '';
@@ -4939,13 +4959,14 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 : g.action;
               const isGiftItem = normAction === 'gift_wood' || normAction === 'gift_treasure';
               const isAlreadyClaimed = isGiftItem
-                ? Boolean(g.claimed || claimedSet.has(g.id))
+                ? Boolean(g.claimed || claimedSet.has(gId))
                 : true;
               if (isAlreadyClaimed && isGiftItem) {
-                claimedSet.add(g.id);
+                claimedSet.add(gId);
               }
               const nextG = {
                 ...g,
+                id: gId,
                 action: normAction,
                 woodAmount: gTid > 0 ? 0 : g.woodAmount,
                 claimed: isAlreadyClaimed
@@ -4954,7 +4975,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 nextG.treasureId = gTid;
                 nextG.treasureName = gTname;
               }
-              guestbookMap.set(g.id, nextG);
+              guestbookMap.set(gId, nextG);
             }
           });
 
@@ -4971,7 +4992,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               if (gbSnap && !gbSnap.empty) {
                 for (const docSnap of gbSnap.docs) {
                   const d = docSnap.data() || {};
-                  const docId = docSnap.id;
+                  const docId = String(docSnap.id);
                   const visitorName = d.visitorName || 'ななしの訪問者';
                   const beaverName = d.beaverName || 'ビーバー';
                   const ts = Number(d.timestamp || Date.now());
@@ -5059,7 +5080,8 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             }
           }
 
-          for (const [entryId, entry] of guestbookMap.entries()) {
+          for (const [rawEntryId, entry] of guestbookMap.entries()) {
+            const entryId = String(rawEntryId || '');
             if (!entry || !entryId) continue;
             const vName = entry.visitorName || 'ななしの訪問者';
             const bName = entry.beaverName || 'ビーバー';
@@ -5099,16 +5121,26 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               const vLogId = `visit_gb_${entryId}`;
               const giftSubject = entryTreasureId > 0 ? `お宝「${entryTreasureName}」` : `流木+${wAmt}本`;
               const expectedText = `【お裾分け通知】${vName}さんから${giftSubject}が届きました！（${isClaimed ? '受取済み' : '未受取・受取ボタンで受取可'}）`;
-              const existingLog = existingLogById.get(vLogId);
+              const existingLog = existingLogById.get(vLogId) || existingLogByGiftId.get(entryId) || null;
+              const effectiveClaimed = Boolean(
+                isClaimed ||
+                (existingLog && (existingLog.giftClaimed || (typeof existingLog.text === 'string' && existingLog.text.includes('（受取済み）'))))
+              );
+              if (effectiveClaimed) {
+                claimedSet.add(entryId);
+                entry.claimed = true;
+              }
+              const finalText = `【お裾分け通知】${vName}さんから${giftSubject}が届きました！（${effectiveClaimed ? '受取済み' : '未受取・受取ボタンで受取可'}）`;
               if (!existingLog) {
                 const newLog = {
                   id: vLogId,
                   icon: entryTreasureId > 0 ? '#ico-sparkle' : '#ico-gift',
-                  text: expectedText,
+                  text: finalText,
                   timestamp: ts,
                   isGiftNotice: true,
                   giftId: entryId,
-                  giftClaimed: isClaimed,
+                  giftClaimed: effectiveClaimed,
+                  claimed: effectiveClaimed,
                   visitorName: vName,
                   woodAmount: wAmt,
                   treasureId: entryTreasureId || null,
@@ -5116,13 +5148,17 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 };
                 this.state.activityLogs.unshift(newLog);
                 existingLogById.set(vLogId, newLog);
+                existingLogByGiftId.set(entryId, newLog);
                 changed = true;
               } else if (
-                existingLog.giftClaimed !== isClaimed ||
-                existingLog.text !== expectedText
+                Boolean(existingLog.giftClaimed) !== effectiveClaimed ||
+                existingLog.text !== finalText ||
+                String(existingLog.giftId || '') !== entryId
               ) {
-                existingLog.giftClaimed = isClaimed;
-                existingLog.text = expectedText;
+                existingLog.giftId = entryId;
+                existingLog.giftClaimed = effectiveClaimed;
+                existingLog.claimed = effectiveClaimed;
+                existingLog.text = finalText;
                 existingLog.treasureId = entryTreasureId || null;
                 existingLog.treasureName = entryTreasureName;
                 changed = true;
