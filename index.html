@@ -3499,6 +3499,18 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
           }
 
+          // ▼▼▼ ここにこれを入れる ▼▼▼
+          try {
+            const rawLocal = localStorage.getItem(this.storageKey);
+            if (rawLocal) {
+              const parsedLocal = JSON.parse(rawLocal);
+              if (Array.isArray(parsedLocal?.activityLogs) && typeof this.mergeActivityLogs === 'function') {
+                data.activityLogs = this.mergeActivityLogs(data.activityLogs, parsedLocal.activityLogs);
+              }
+            }
+          } catch (_) {}
+          // ▲▲▲ ここまで ▲▲▲
+
           // 2. activityLogs の整理（10日以内のみ保持／未受取通知保護＋その他は最新50件まで）
           if (Array.isArray(data.activityLogs)) {
             const validLogs = data.activityLogs.filter((entry) => {
