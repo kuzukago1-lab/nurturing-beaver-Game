@@ -12147,6 +12147,15 @@ renderGuestbook() {
                 <div class="text-xs font-extrabold text-amber-950 mb-1">毛色</div>
                 <div id="heir-color-palette" class="grid grid-cols-5 gap-1.5"></div>
               </div>
+              <div>
+                <div class="text-xs font-extrabold text-amber-950 mb-1">毛色</div>
+                <div id="heir-color-palette" class="grid grid-cols-5 gap-1.5"></div>
+                <div class="flex items-center gap-2 mt-2 bg-white border border-amber-200 rounded-xl px-2.5 py-1.5">
+                  <input id="input-heir-custom-color" type="color" class="w-9 h-7 rounded border border-amber-300 cursor-pointer shrink-0">
+                  <input id="input-heir-custom-color-hex" type="text" maxlength="7" placeholder="#7c4a27" class="w-24 px-2 py-1 rounded-lg border border-amber-200 text-xs font-mono font-bold text-amber-950">
+                  <span class="text-[11px] font-bold text-amber-800">好きな色</span>
+                </div>
+              </div>
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <div class="text-[11px] font-extrabold text-amber-950 mb-1">あたま</div>
@@ -12210,6 +12219,49 @@ renderGuestbook() {
         const nameInput = modal.querySelector('#input-heir-name');
         if (nameInput) nameInput.value = draft.name;
 
+        const normalizeHex = (val, fallback = '#7c4a27') => {
+          const raw = String(val || '').trim();
+          const withHash = raw.startsWith('#') ? raw : `#${raw}`;
+          return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash.toLowerCase() : fallback;
+        };
+
+        draft.color = normalizeHex(draft.color, '#7c4a27');
+
+        const customColorPicker = modal.querySelector('#input-heir-custom-color');
+        const customColorHex = modal.querySelector('#input-heir-custom-color-hex');
+
+        const syncCustomColorInputs = () => {
+          const hex = normalizeHex(draft.color, '#7c4a27');
+          if (customColorPicker) customColorPicker.value = hex;
+          if (customColorHex && document.activeElement !== customColorHex) {
+            customColorHex.value = hex;
+          }
+        };
+
+        if (customColorPicker) {
+          customColorPicker.oninput = (e) => {
+            draft.color = normalizeHex(e.target.value, draft.color);
+            if (customColorHex) customColorHex.value = draft.color;
+            rerenderOptions();
+          };
+        }
+
+        if (customColorHex) {
+          customColorHex.oninput = (e) => {
+            const val = e.target.value.trim();
+            const candidate = val.startsWith('#') ? val : `#${val}`;
+            if (/^#[0-9a-fA-F]{6}$/.test(candidate)) {
+              draft.color = candidate.toLowerCase();
+              if (customColorPicker) customColorPicker.value = draft.color;
+              rerenderOptions();
+            }
+          };
+          customColorHex.onchange = (e) => {
+            draft.color = normalizeHex(e.target.value, draft.color);
+            rerenderOptions();
+          };
+        }
+
         const rerenderOptions = () => {
           const paletteEl = modal.querySelector('#heir-color-palette');
           if (paletteEl) {
@@ -12223,13 +12275,15 @@ renderGuestbook() {
               }`;
               b.innerHTML = `<span class="w-4 h-4 rounded-full border border-black/20" style="background:${c.hex}"></span><span>${c.name}</span>`;
               b.addEventListener('click', () => {
-                draft.color = c.hex;
+                draft.color = normalizeHex(c.hex, draft.color);
                 this.sound.playPop(430);
                 rerenderOptions();
               });
               paletteEl.appendChild(b);
             });
           }
+
+          syncCustomColorInputs();
 
           const bindGroup = (elId, key) => {
             const box = modal.querySelector(`#${elId}`);
