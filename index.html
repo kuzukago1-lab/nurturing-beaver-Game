@@ -9053,7 +9053,7 @@ renderGuestbook() {
 
         // 例：Lv.1で 0.85倍 → Lv.30で 1.45倍まで滑らかに大きくなる設定
         const minScale = 0.85;
-        const maxScale = 1.45;
+        const maxScale = 1.20;
         return Number((minScale + ratio * (maxScale - minScale)).toFixed(4));
       }
 
@@ -9080,7 +9080,7 @@ renderGuestbook() {
 
         const weightRatio = weight / baseWeight;
         const lvStepBonus = Math.max(0, (lv - 1) * 0.001);
-        const weightFactor = Math.max(0.90, Math.min(1.005, Math.pow(weightRatio, 0.05) + lvStepBonus));
+        const weightFactor = Math.max(0.90, Math.min(1.12, Math.pow(weightRatio, 0.05) + lvStepBonus));
 
         return Number((baseScale * weightFactor).toFixed(4));
       }
