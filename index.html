@@ -5942,11 +5942,34 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         // 【修正後】お裾分け通知 ＋ 実際の操作・イベント発生ログの両方を表示する箇所
         const logs = rawLogs
           .map((entry, idx) => ({ entry, idx }))
+          // ▼▼▼ ここから差し替え ▼▼▼
           .filter(({ entry }) => {
             if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
             if (entry.id === 'log_init') return false;
+
+            const isGiftNotice = Boolean(
+              entry.isGiftNotice || entry.text.includes('【お裾分け通知】')
+            );
+            if (isGiftNotice) {
+              const refId = String(entry.giftId || entry.guestbookId || '');
+              const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
+                ? entry.id.slice('visit_gb_'.length)
+                : '';
+              const claimedIds = Array.isArray(this.state && this.state.claimedGiftIds)
+                ? this.state.claimedGiftIds.map((id) => String(id || ''))
+                : [];
+              const isClaimed = Boolean(
+                entry.giftClaimed ||
+                entry.claimed ||
+                entry.text.includes('（受取済み）') ||
+                (refId && claimedIds.includes(refId)) ||
+                (visitRefId && claimedIds.includes(visitRefId))
+              );
+              if (isClaimed) return false;
+            }
             return true;
           })
+          // ▲▲▲ ここまで差し替え ▲▲▲
           .sort((a, b) => {
             const ta = Number(a.entry.timestamp) || 0;
             const tb = Number(b.entry.timestamp) || 0;
@@ -13637,6 +13660,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
