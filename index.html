@@ -2852,6 +2852,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             Math.floor(Number(rawItem.generation ?? rawItem.generationNumber ?? (idx + 1)) || 1)
           );
           const bs = rawItem.bodyStyle || {};
+          const rawWeight = rawItem.retiredWeight ?? rawItem.weight ?? rawItem.bodyWeight ?? rawItem.finalWeight;
+          const numWeight = Number(rawWeight);
+          const retiredWeight = Number.isFinite(numWeight) && numWeight > 0
+            ? Number(numWeight.toFixed(1))
+            : null;
+
           const entry = {
             id: String(rawItem.id || `gen-${gen}-${Number(rawItem.retiredAtMs) || 0}`),
             generation: gen,
@@ -2866,7 +2872,8 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             },
             birthdayAtMs: Number(rawItem.birthdayAtMs || rawItem.retiredAtMs || nowFallback),
             retiredAtMs: Number(rawItem.retiredAtMs || nowFallback),
-            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(rawItem.reachedDamLevel) || 30)))
+            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(rawItem.reachedDamLevel) || 30))),
+            retiredWeight
           };
 
           if (!byGen.has(gen)) {
@@ -3060,12 +3067,30 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
       async loadGameData() {
         let localData = null;
+        let localRetiredWeightMap = new Map();
         try {
           const raw = localStorage.getItem(this.storageKey);
           if (raw) {
             const parsedLocal = JSON.parse(raw);
+            if (Array.isArray(parsedLocal?.beaverHistory)) {
+              parsedLocal.beaverHistory.forEach((item) => {
+                const gen = Number(item?.generation ?? item?.generationNumber);
+                const w = Number(item?.retiredWeight ?? item?.weight);
+                if (Number.isFinite(gen) && gen > 0 && Number.isFinite(w) && w > 0) {
+                  localRetiredWeightMap.set(gen, Number(w.toFixed(1)));
+                }
+              });
+            }
             localData = this.normalizeLoadedData(parsedLocal);
-            localData.beaverHistory = this.normalizeBeaverHistoryArray(parsedLocal?.beaverHistory);
+            localData.beaverHistory = this.normalizeBeaverHistoryArray(parsedLocal?.beaverHistory).map((item) => {
+              const gen = Number(item?.generation ?? item?.generationNumber);
+              const curW = Number(item?.retiredWeight);
+              const locW = localRetiredWeightMap.get(gen);
+              return {
+                ...item,
+                retiredWeight: Number.isFinite(curW) && curW > 0 ? Number(curW.toFixed(1)) : (locW ?? null)
+              };
+            });
           }
         } catch (e) {
           console.error('ローカルセーブデータの読み込みに失敗:', e);
@@ -3227,17 +3252,39 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
             if (snap.exists()) {
               const rawCloud = snap.data() || {};
+              const cloudRetiredWeightMap = new Map();
+              if (Array.isArray(rawCloud.beaverHistory)) {
+                rawCloud.beaverHistory.forEach((item) => {
+                  const gen = Number(item?.generation ?? item?.generationNumber);
+                  const w = Number(item?.retiredWeight ?? item?.weight);
+                  if (Number.isFinite(gen) && gen > 0 && Number.isFinite(w) && w > 0) {
+                    cloudRetiredWeightMap.set(gen, Number(w.toFixed(1)));
+                  }
+                });
+              }
+
+              const restoreHistoryWeights = (arr) =>
+                this.normalizeBeaverHistoryArray(arr).map((item) => {
+                  const gen = Number(item?.generation ?? item?.generationNumber);
+                  const curW = Number(item?.retiredWeight);
+                  const cloudW = cloudRetiredWeightMap.get(gen);
+                  const locW = localRetiredWeightMap.get(gen);
+                  const finalW = Number.isFinite(curW) && curW > 0
+                    ? Number(curW.toFixed(1))
+                    : (cloudW ?? locW ?? null);
+                  return { ...item, retiredWeight: finalW };
+                });
+
               const cloudData = this.normalizeLoadedData(rawCloud);
               cloudData.user.uid = this.uid;
 
               // クラウド側に beaverHistory 配列が存在する場合はクラウド側を正とする（削除した世代の復活防止）
               const hasCloudHistoryField = Array.isArray(rawCloud.beaverHistory);
               if (hasCloudHistoryField) {
-                cloudData.beaverHistory = this.normalizeBeaverHistoryArray(rawCloud.beaverHistory);
+                cloudData.beaverHistory = restoreHistoryWeights(rawCloud.beaverHistory);
               } else {
-                cloudData.beaverHistory = this.mergeBeaverHistoryArrays(
-                  [],
-                  localData && localData.beaverHistory
+                cloudData.beaverHistory = restoreHistoryWeights(
+                  this.mergeBeaverHistoryArrays([], localData && localData.beaverHistory)
                 );
               }
 
@@ -3248,11 +3295,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   const localOnlyNew = this.normalizeBeaverHistoryArray(localData.beaverHistory).filter(
                     (item) => !cloudGenSet.has(Number(item.generation)) && Number(item.retiredAtMs || 0) > Number(rawCloud.user?.lastUpdatedAt || 0)
                   );
-                  localData.beaverHistory = this.mergeBeaverHistoryArrays(cloudData.beaverHistory, localOnlyNew);
+                  localData.beaverHistory = restoreHistoryWeights(
+                    this.mergeBeaverHistoryArrays(cloudData.beaverHistory, localOnlyNew)
+                  );
                 } else {
-                  localData.beaverHistory = this.mergeBeaverHistoryArrays(
-                    localData.beaverHistory,
-                    cloudData.beaverHistory
+                  localData.beaverHistory = restoreHistoryWeights(
+                    this.mergeBeaverHistoryArrays(localData.beaverHistory, cloudData.beaverHistory)
                   );
                 }
                 await mergeRemoteGuestbook(localData);
@@ -3269,7 +3317,15 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
             const base = localData || this.getDefaultData();
             base.user.uid = this.uid;
-            base.beaverHistory = this.normalizeBeaverHistoryArray(base.beaverHistory);
+            base.beaverHistory = this.normalizeBeaverHistoryArray(base.beaverHistory).map((item) => {
+              const gen = Number(item?.generation ?? item?.generationNumber);
+              const curW = Number(item?.retiredWeight);
+              const locW = localRetiredWeightMap.get(gen);
+              return {
+                ...item,
+                retiredWeight: Number.isFinite(curW) && curW > 0 ? Number(curW.toFixed(1)) : (locW ?? null)
+              };
+            });
             base.user.accountId = await this.reserveUniqueAccountId(base.user.accountId, this.uid);
             await mergeRemoteGuestbook(base);
             localStorage.setItem(this.storageKey, JSON.stringify(base));
@@ -3286,7 +3342,15 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
 
         const fallbackData = localData || this.getDefaultData();
-        fallbackData.beaverHistory = this.normalizeBeaverHistoryArray(fallbackData.beaverHistory);
+        fallbackData.beaverHistory = this.normalizeBeaverHistoryArray(fallbackData.beaverHistory).map((item) => {
+          const gen = Number(item?.generation ?? item?.generationNumber);
+          const curW = Number(item?.retiredWeight);
+          const locW = localRetiredWeightMap.get(gen);
+          return {
+            ...item,
+            retiredWeight: Number.isFinite(curW) && curW > 0 ? Number(curW.toFixed(1)) : (locW ?? null)
+          };
+        });
         if (Array.isArray(fallbackData.guestbook)) {
           const nowMs = Date.now();
           const TEN_DAYS_FALLBACK = 10 * 24 * 60 * 60 * 1000;
@@ -3297,7 +3361,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
         return fallbackData;
       }
-
+        
       normalizeHeirBeaverPayload(rawHeir = null, fallbackGen = 1, fallbackBeaver = null) {
         const src = (rawHeir && typeof rawHeir === 'object') ? rawHeir : {};
         const beaverSrc = (fallbackBeaver && typeof fallbackBeaver === 'object') ? fallbackBeaver : {};
@@ -3338,6 +3402,27 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
           const MAX_HISTORY_COUNT = 50;
           const claimedSet = new Set(Array.isArray(data.claimedGiftIds) ? data.claimedGiftIds : []);
+
+          // 保存前に existing localStorage / data.beaverHistory から世代別 retiredWeight を退避
+          const preservedWeightMap = new Map();
+          const collectWeights = (arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach((item) => {
+              const gen = Number(item?.generation ?? item?.generationNumber);
+              const w = Number(item?.retiredWeight ?? item?.weight ?? item?.bodyWeight ?? item?.finalWeight);
+              if (Number.isFinite(gen) && gen > 0 && Number.isFinite(w) && w > 0) {
+                preservedWeightMap.set(gen, Number(w.toFixed(1)));
+              }
+            });
+          };
+          try {
+            const rawLocal = localStorage.getItem(this.storageKey);
+            if (rawLocal) {
+              const parsedLocal = JSON.parse(rawLocal);
+              collectWeights(parsedLocal?.beaverHistory);
+            }
+          } catch (_) {}
+          collectWeights(data.beaverHistory);
 
           // 1. guestbook の整理（10日以内のみ保持／未受取ギフト保護＋受取済・通常履歴は最新50件まで）
           if (Array.isArray(data.guestbook)) {
@@ -3406,7 +3491,17 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             ...(data.heirBeaver && typeof data.heirBeaver === 'object' ? data.heirBeaver : {}),
             ...normalizedHeir
           };
-          data.beaverHistory = this.normalizeBeaverHistoryArray(data.beaverHistory);
+          data.beaverHistory = this.normalizeBeaverHistoryArray(data.beaverHistory).map((item) => {
+            const gen = Number(item?.generation ?? item?.generationNumber);
+            const curW = Number(item?.retiredWeight);
+            const fallbackW = preservedWeightMap.get(gen);
+            return {
+              ...item,
+              retiredWeight: Number.isFinite(curW) && curW > 0
+                ? Number(curW.toFixed(1))
+                : (fallbackW ?? null)
+            };
+          });
 
           data.user.lastUpdatedAt = nowMs;
           if (this.uid) {
@@ -3419,6 +3514,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           if (fb && targetUid && this.onlineConnected) {
             const payload = {
               ...data,
+              beaverHistory: data.beaverHistory,
               heirBeaver: data.heirBeaver,
               publicProfile: {
                 uid: targetUid,
@@ -3463,6 +3559,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           ...(fresh.heirBeaver && typeof fresh.heirBeaver === 'object' ? fresh.heirBeaver : {}),
           ...freshHeir
         };
+        fresh.beaverHistory = this.normalizeBeaverHistoryArray(fresh.beaverHistory);
 
         const fb = this.getFb();
         const targetUid = this.uid || fresh.user.uid;
@@ -3474,6 +3571,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             }
             await fb.setDoc(fb.doc(fb.db, 'players', targetUid), {
               ...fresh,
+              beaverHistory: fresh.beaverHistory,
               heirBeaver: fresh.heirBeaver,
               publicProfile: {
                 uid: targetUid,
@@ -8959,6 +9057,35 @@ renderGuestbook() {
         return Number((minScale + ratio * (maxScale - minScale)).toFixed(4));
       }
 
+      // ▼▼▼ ここに追加 ▼▼▼
+      getBeaverWeightScale(damLevel, beaverObj = null) {
+        const lv = Math.max(1, Math.min(30, Number(damLevel) || 1));
+        const baseScale = this.getDamVisualScale(lv); // Lv.1で 0.85
+
+        const targetBeaver = beaverObj
+          || (this.visitingTarget ? this.visitingTarget : (this.state && this.state.beaver));
+
+        const rawWeight = targetBeaver
+          ? (targetBeaver.weight ?? targetBeaver.retiredWeight)
+          : null;
+        const weight = Number(rawWeight);
+
+        const baseWeight = (targetBeaver && typeof this.getInitialBeaverWeight === 'function')
+          ? (Number(this.getInitialBeaverWeight({ ...targetBeaver, damLevel: 1 })) || 0.7)
+          : 0.7;
+
+        if (!Number.isFinite(weight) || weight <= 0 || baseWeight <= 0) {
+          return baseScale;
+        }
+
+        const weightRatio = weight / baseWeight;
+        const lvStepBonus = Math.max(0, (lv - 1) * 0.001);
+        const weightFactor = Math.max(0.90, Math.min(1.02, Math.pow(weightRatio, 0.05) + lvStepBonus));
+
+        return Number((baseScale * weightFactor).toFixed(4));
+      }
+      // ▲▲▲ ここまで追加 ▲▲▲
+
       getGrowthStage(damLevel) {
         const lv = Math.max(1, Math.min(30, Number(damLevel) || 1));
         const scale = this.getDamVisualScale(lv);
@@ -9480,11 +9607,15 @@ renderGuestbook() {
         ctx.closePath();
         ctx.fill();
 
-        const activeDamLv = this.visitingTarget ? this.visitingTarget.damLevel : this.state.beaver.damLevel;
-        const activeColor = this.visitingTarget ? this.visitingTarget.color : this.state.beaver.color;
-        const activeBodyStyle = this.visitingTarget ? this.visitingTarget.bodyStyle : this.state.beaver.bodyStyle;
-        const activeHunger = this.visitingTarget ? this.visitingTarget.hunger : this.state.beaver.hunger;
+        const activeBeaverObj = this.visitingTarget ? this.visitingTarget : this.state.beaver;
+        const activeDamLv = activeBeaverObj.damLevel;
+        const activeColor = activeBeaverObj.color;
+        const activeBodyStyle = activeBeaverObj.bodyStyle;
+        const activeHunger = activeBeaverObj.hunger;
         const stage = this.getGrowthStage(activeDamLv);
+        const beaverScale = typeof this.getBeaverWeightScale === 'function'
+          ? this.getBeaverWeightScale(activeDamLv, activeBeaverObj)
+          : stage.scale;
 
         this.drawDam(ctx, w * 0.78, waterY + 6, activeDamLv);
 
@@ -9510,15 +9641,15 @@ renderGuestbook() {
 
         const bx = w * this.beaverAnim.xRatio;
         const by = waterY + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
-        this.drawBeaver(ctx, bx, by, stage.scale, activeColor, activeHunger, activeBodyStyle);
+        this.drawBeaver(ctx, bx, by, beaverScale, activeColor, activeHunger, activeBodyStyle);
         if (this.beaverAnim.action === 'sleep' && this.beaverAnim.sleepHasClosedEyes) {
-          this.drawSleepZzz(ctx, bx + 12 * stage.scale, by - 24 * stage.scale);
+          this.drawSleepZzz(ctx, bx + 12 * beaverScale, by - 24 * beaverScale);
         }
         ctx.fillStyle = this.beaverAnim.action === 'sleep' && this.beaverAnim.sleepHasClosedEyes
           ? 'rgba(69, 26, 3, 0.25)'
           : 'rgba(14, 116, 144, 0.22)';
         ctx.beginPath();
-        ctx.ellipse(bx, by + 18 * stage.scale, 34 * stage.scale, 7 * stage.scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(bx, by + 18 * beaverScale, 34 * beaverScale, 7 * beaverScale, 0, 0, Math.PI * 2);
         ctx.fill();
         if (typeof this.drawHeirBeaverIfNeeded === 'function') {
           this.drawHeirBeaverIfNeeded(ctx, w, waterY);
@@ -9527,6 +9658,9 @@ renderGuestbook() {
         if (this.visitingTarget && this.state && this.state.beaver) {
           const myBeaver = this.state.beaver;
           const myStage = this.getGrowthStage(myBeaver.damLevel);
+          const myScale = typeof this.getBeaverWeightScale === 'function'
+            ? this.getBeaverWeightScale(myBeaver.damLevel, myBeaver)
+            : myStage.scale;
           const g = this.guestBeaverAnim || {
             xRatio: 0.34,
             targetXRatio: 0.34,
@@ -9543,7 +9677,7 @@ renderGuestbook() {
           // 自分のビーバーの水面影
           ctx.fillStyle = 'rgba(14, 116, 144, 0.22)';
           ctx.beginPath();
-          ctx.ellipse(gx, gy + 17 * myStage.scale, 30 * myStage.scale, 6 * myStage.scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(gx, gy + 17 * myScale, 30 * myScale, 6 * myScale, 0, 0, Math.PI * 2);
           ctx.fill();
 
           const savedAnim = {
@@ -9578,7 +9712,7 @@ renderGuestbook() {
             ctx,
             gx,
             gy,
-            myStage.scale * 0.94,
+            myScale * 0.94,
             myBeaver.color || '#5c3317',
             myBeaver.hunger || 20,
             myBeaver.bodyStyle || null
@@ -9592,8 +9726,8 @@ renderGuestbook() {
           ctx.strokeStyle = 'rgba(69, 26, 3, 0.85)';
           ctx.lineWidth = 2.6;
           const label = `${myBeaver.name || '自分'}`;
-          ctx.strokeText(label, gx, gy - 26 * myStage.scale);
-          ctx.fillText(label, gx, gy - 26 * myStage.scale);
+          ctx.strokeText(label, gx, gy - 26 * myScale);
+          ctx.fillText(label, gx, gy - 26 * myScale);
           ctx.restore();
 
           Object.assign(this.beaverAnim, savedAnim);
@@ -11691,82 +11825,93 @@ renderGuestbook() {
           return `${n}代目`;
         };
 
-  // 配列内の各要素を独立したオブジェクトに正規化し、世代番号順に並べる
-  // ※ 現在活動中の this.state.beaver から過去世代を捏造しない（現在ビーバーによる上書き防止）
-  const byGen = new Map();
-  for (const raw of this.state.beaverHistory) {
-    if (!raw || typeof raw !== 'object') continue;
-    const gen = Math.max(1, Math.floor(Number(raw.generation) || 1));
-    const normalized = {
-      id: String(raw.id || `gen-${gen}-${Number(raw.retiredAtMs) || 0}`),
-      generation: gen,
-      generationLabel: resolveGenLabel(gen, raw.generationLabel),
-      name: this.cleanBeaverBaseName(raw.name || 'ビーバー'),
-      color: String(raw.color || '#5c3317'),
-      bodyStyle: {
-        headSize: (raw.bodyStyle && raw.bodyStyle.headSize) || 'medium',
-        waistSize: (raw.bodyStyle && raw.bodyStyle.waistSize) || 'medium',
-        tailLength: (raw.bodyStyle && raw.bodyStyle.tailLength) || 'medium',
-        tailSize: (raw.bodyStyle && raw.bodyStyle.tailSize) || 'medium'
-      },
-      birthdayAtMs: Number(raw.birthdayAtMs || raw.retiredAtMs || Date.now()),
-      retiredAtMs: Number(raw.retiredAtMs || Date.now()),
-      reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(raw.reachedDamLevel) || 30)))
-    };
+        const byGen = new Map();
+        for (const raw of this.state.beaverHistory) {
+          if (!raw || typeof raw !== 'object') continue;
+          const gen = Math.max(1, Math.floor(Number(raw.generation) || 1));
+          const rawWeight = raw.retiredWeight ?? raw.weight;
+          const parsedWeight = Number(rawWeight);
+          const retiredWeight = Number.isFinite(parsedWeight) && parsedWeight > 0
+            ? Number(parsedWeight.toFixed(1))
+            : null;
 
-    if (!byGen.has(gen)) {
-      byGen.set(gen, normalized);
-    }
-  }
+          const normalized = {
+            id: String(raw.id || `gen-${gen}-${Number(raw.retiredAtMs) || 0}`),
+            generation: gen,
+            generationLabel: resolveGenLabel(gen, raw.generationLabel),
+            name: this.cleanBeaverBaseName(raw.name || 'ビーバー'),
+            color: String(raw.color || '#5c3317'),
+            bodyStyle: {
+              headSize: (raw.bodyStyle && raw.bodyStyle.headSize) || 'medium',
+              waistSize: (raw.bodyStyle && raw.bodyStyle.waistSize) || 'medium',
+              tailLength: (raw.bodyStyle && raw.bodyStyle.tailLength) || 'medium',
+              tailSize: (raw.bodyStyle && raw.bodyStyle.tailSize) || 'medium'
+            },
+            birthdayAtMs: Number(raw.birthdayAtMs || raw.retiredAtMs || Date.now()),
+            retiredAtMs: Number(raw.retiredAtMs || Date.now()),
+            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(raw.reachedDamLevel) || 30))),
+            retiredWeight
+          };
 
-  this.state.beaverHistory = Array.from(byGen.values()).sort(
-    (a, b) => Number(a.generation) - Number(b.generation)
-  );
-  return this.state.beaverHistory;
-}
+          if (!byGen.has(gen)) {
+            byGen.set(gen, normalized);
+          }
+        }
+
+        this.state.beaverHistory = Array.from(byGen.values()).sort(
+          (a, b) => Number(a.generation) - Number(b.generation)
+        );
+        return this.state.beaverHistory;
+      }
 
       recordRetiredBeaverHistory(retiredBeaver, generationNum, retiredAtMs = Date.now()) {
-  if (!retiredBeaver) return null;
-  const history = this.ensureBeaverHistoryState();
-  const gen = Math.max(1, Math.floor(Number(generationNum || 1)));
+        if (!retiredBeaver) return null;
+        const history = this.ensureBeaverHistoryState();
+        const gen = Math.max(1, Math.floor(Number(generationNum || 1)));
 
-  // すでに記録済みの世代（特に初代 gen === 1）は後から別データで上書きしない
-  const existing = history.find((item) => Number(item.generation) === gen);
-  if (existing) {
-    return existing;
-  }
+        const existing = history.find((item) => Number(item.generation) === gen);
+        if (existing) {
+          return existing;
+        }
 
-  const bs = retiredBeaver.bodyStyle || {};
-  const resolvedGenLabel = gen === 1
-    ? '初代'
-    : (typeof this.formatGenerationLabel === 'function'
-        ? (() => {
-            const lbl = String(this.formatGenerationLabel(gen) || '').trim();
-            return (lbl && lbl !== '1代目') ? lbl : `${gen}代目`;
-          })()
-        : `${gen}代目`);
+        const bs = retiredBeaver.bodyStyle || {};
+        const resolvedGenLabel = gen === 1
+          ? '初代'
+          : (typeof this.formatGenerationLabel === 'function'
+              ? (() => {
+                  const lbl = String(this.formatGenerationLabel(gen) || '').trim();
+                  return (lbl && lbl !== '1代目') ? lbl : `${gen}代目`;
+                })()
+              : `${gen}代目`);
 
-  const entry = {
-    id: `gen-${gen}-${Number(retiredAtMs) || Date.now()}`,
-    generation: gen,
-    generationLabel: resolvedGenLabel,
-    name: this.cleanBeaverBaseName(retiredBeaver.name || 'ビーバー'),
-    color: String(retiredBeaver.color || '#5c3317'),
-    bodyStyle: {
-      headSize: String(bs.headSize || 'medium'),
-      waistSize: String(bs.waistSize || 'medium'),
-      tailLength: String(bs.tailLength || 'medium'),
-      tailSize: String(bs.tailSize || 'medium')
-    },
-    birthdayAtMs: Number(retiredBeaver.birthdayAtMs || retiredAtMs || Date.now()),
-    retiredAtMs: Number(retiredAtMs || Date.now()),
-    reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(retiredBeaver.damLevel) || 30)))
-  };
+        const rawWeight = retiredBeaver.retiredWeight ?? retiredBeaver.weight;
+        const parsedWeight = Number(rawWeight);
+        const retiredWeight = Number.isFinite(parsedWeight) && parsedWeight > 0
+          ? Number(parsedWeight.toFixed(1))
+          : null;
 
-  history.push(entry);
-  history.sort((a, b) => Number(a.generation) - Number(b.generation));
-  return entry;
-}
+        const entry = {
+          id: `gen-${gen}-${Number(retiredAtMs) || Date.now()}`,
+          generation: gen,
+          generationLabel: resolvedGenLabel,
+          name: this.cleanBeaverBaseName(retiredBeaver.name || 'ビーバー'),
+          color: String(retiredBeaver.color || '#5c3317'),
+          bodyStyle: {
+            headSize: String(bs.headSize || 'medium'),
+            waistSize: String(bs.waistSize || 'medium'),
+            tailLength: String(bs.tailLength || 'medium'),
+            tailSize: String(bs.tailSize || 'medium')
+          },
+          birthdayAtMs: Number(retiredBeaver.birthdayAtMs || retiredAtMs || Date.now()),
+          retiredAtMs: Number(retiredAtMs || Date.now()),
+          reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(retiredBeaver.damLevel) || 30))),
+          retiredWeight
+        };
+
+        history.push(entry);
+        history.sort((a, b) => Number(a.generation) - Number(b.generation));
+        return entry;
+      }
 
       getBodyStyleSummaryText(bodyStyle) {
         const st = bodyStyle || {};
@@ -11881,6 +12026,9 @@ renderGuestbook() {
                         ? String(this.formatGenerationLabel(genNum) || `${genNum}代目`)
                         : `${genNum}代目`));
 
+              const wNum = Number(item.retiredWeight);
+              const weightText = Number.isFinite(wNum) && wNum > 0 ? `${wNum.toFixed(1)}kg` : '未記録';
+
               const card = document.createElement('div');
               card.className = 'bg-white border border-amber-200 rounded-2xl p-2.5 flex items-center gap-3 shadow-2xs';
 
@@ -11898,6 +12046,9 @@ renderGuestbook() {
                 </div>
                 <div class="text-[11px] font-bold text-amber-900">
                   誕生日：${String(this.formatBeaverBirthday(item.birthdayAtMs) || '').replace(/^誕生日[：:]\s*/, '').trim() || '----年--月--日'} ／ 交代日：${String(this.formatBeaverBirthday(item.retiredAtMs) || '').replace(/^誕生日[：:]\s*/, '').trim() || '----年--月--日'}
+                </div>
+                <div class="text-[11px] font-bold text-amber-900">
+                  交代時体重：${weightText}（到達Lv.${item.reachedDamLevel || 30}）
                 </div>
                 <div class="text-[10px] font-bold text-stone-600 flex items-start gap-1.5">
                   <span class="inline-block w-3 h-3 mt-0.5 rounded-full border border-black/20 shrink-0" style="background:${item.color || '#5c3317'}"></span>
@@ -12547,92 +12698,96 @@ renderGuestbook() {
       }
 
 async executeGenerationChange() {
-  const heir = this.ensureHeirBeaverState();
-  const currentGeneration = this.getCurrentGenerationNumber();
-  const nextGeneration = this.getHeirGenerationNumber();
-  const nextGenLabel = this.formatGenerationLabel(nextGeneration);
-  const nowMs = Date.now();
+        const heir = this.ensureHeirBeaverState();
+        const currentGeneration = this.getCurrentGenerationNumber();
+        const nextGeneration = this.getHeirGenerationNumber();
+        const nextGenLabel = this.formatGenerationLabel(nextGeneration);
+        const nowMs = Date.now();
 
-  // 引退するビーバー（現在の this.state.beaver）を先に完全コピーして履歴へ記録
-  const retiredSnapshot = {
-    name: this.cleanBeaverBaseName(this.state.beaver && this.state.beaver.name),
-    color: String((this.state.beaver && this.state.beaver.color) || '#5c3317'),
-    bodyStyle: {
-      headSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.headSize) || 'medium',
-      waistSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.waistSize) || 'medium',
-      tailLength: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailLength) || 'medium',
-      tailSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailSize) || 'medium'
-    },
-    birthdayAtMs: Number((this.state.beaver && this.state.beaver.birthdayAtMs) || nowMs),
-    damLevel: Number((this.state.beaver && this.state.beaver.damLevel) || 30)
-  };
+        const currentWeight = typeof this.ensureBeaverWeight === 'function'
+          ? Number(this.ensureBeaverWeight(this.state.beaver))
+          : Number(this.state.beaver && this.state.beaver.weight);
 
-  this.recordRetiredBeaverHistory(retiredSnapshot, currentGeneration, nowMs);
+        const retiredSnapshot = {
+          name: this.cleanBeaverBaseName(this.state.beaver && this.state.beaver.name),
+          color: String((this.state.beaver && this.state.beaver.color) || '#5c3317'),
+          bodyStyle: {
+            headSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.headSize) || 'medium',
+            waistSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.waistSize) || 'medium',
+            tailLength: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailLength) || 'medium',
+            tailSize: (this.state.beaver && this.state.beaver.bodyStyle && this.state.beaver.bodyStyle.tailSize) || 'medium'
+          },
+          birthdayAtMs: Number((this.state.beaver && this.state.beaver.birthdayAtMs) || nowMs),
+          damLevel: Number((this.state.beaver && this.state.beaver.damLevel) || 30),
+          weight: Number.isFinite(currentWeight) && currentWeight > 0 ? currentWeight : null,
+          retiredWeight: Number.isFinite(currentWeight) && currentWeight > 0 ? currentWeight : null
+        };
 
-  const heirBirthday = Number((heir && heir.birthdayAtMs) || nowMs);
-  const nextName = this.cleanBeaverBaseName((heir && heir.name) || retiredSnapshot.name);
-  const nextColor = String((heir && heir.color) || retiredSnapshot.color);
-  const nextBodyStyle = {
-    headSize: (heir && heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
-    waistSize: (heir && heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
-    tailLength: (heir && heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
-    tailSize: (heir && heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
-  };
+        this.recordRetiredBeaverHistory(retiredSnapshot, currentGeneration, nowMs);
 
-  this.state.generation = nextGeneration;
-  this.state.beaver = {
-    ...this.state.beaver,
-    name: nextName,
-    color: nextColor,
-    bodyStyle: { ...nextBodyStyle },
-    damLevel: 1,
-    damProgress: 0,
-    hunger: 20,
-    mood: 85,
-    weightTrait: undefined,
-    weight: 0.7,
-    birthdayAtMs: heirBirthday
-  };
-  this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
+        const heirBirthday = Number((heir && heir.birthdayAtMs) || nowMs);
+        const nextName = this.cleanBeaverBaseName((heir && heir.name) || retiredSnapshot.name);
+        const nextColor = String((heir && heir.color) || retiredSnapshot.color);
+        const nextBodyStyle = {
+          headSize: (heir && heir.bodyStyle && heir.bodyStyle.headSize) || 'medium',
+          waistSize: (heir && heir.bodyStyle && heir.bodyStyle.waistSize) || 'medium',
+          tailLength: (heir && heir.bodyStyle && heir.bodyStyle.tailLength) || 'medium',
+          tailSize: (heir && heir.bodyStyle && heir.bodyStyle.tailSize) || 'medium'
+        };
 
-  const afterGen = nextGeneration + 1;
-  this.state.heirBeaver = {
-    unlocked: false,
-    name: nextName,
-    color: nextColor,
-    bodyStyle: { ...nextBodyStyle },
-    weight: 0.7,
-    generation: afterGen,
-    birthdayAtMs: null
-  };
-  this._masterPromptShownForMaxLv = false;
-  this.syncMaxStamina(true);
-  this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
+        this.state.generation = nextGeneration;
+        this.state.beaver = {
+          ...this.state.beaver,
+          name: nextName,
+          color: nextColor,
+          bodyStyle: { ...nextBodyStyle },
+          damLevel: 1,
+          damProgress: 0,
+          hunger: 20,
+          mood: 85,
+          weightTrait: undefined,
+          weight: 0.7,
+          birthdayAtMs: heirBirthday
+        };
+        this.state.beaver.weight = this.getInitialBeaverWeight(this.state.beaver);
 
-  // 世代交代ボーナス：未発見のお宝（1〜100種）から1つ、100種コンプ済みの場合はランダムで1つ付与
-  const bonusResult = typeof this.grantGenerationChangeTreasureBonus === 'function'
-    ? this.grantGenerationChangeTreasureBonus()
-    : null;
+        const afterGen = nextGeneration + 1;
+        this.state.heirBeaver = {
+          unlocked: false,
+          name: nextName,
+          color: nextColor,
+          bodyStyle: { ...nextBodyStyle },
+          weight: 0.7,
+          generation: afterGen,
+          birthdayAtMs: null
+        };
+        this._masterPromptShownForMaxLv = false;
+        this.syncMaxStamina(true);
+        this.addActivityLog(`世代交代完了！「${this.state.beaver.name}（${nextGenLabel}）」が1匹でダムLv.1からスタートしました（所持アイテム引き継ぎ）`, '#ico-beaver');
 
-  this.sound.playChime();
-  if (this.storage && typeof this.storage.saveGameData === 'function') {
-    await this.storage.saveGameData(this.state);
-  }
-  this.updateUI();
+        const bonusResult = typeof this.grantGenerationChangeTreasureBonus === 'function'
+          ? this.grantGenerationChangeTreasureBonus()
+          : null;
 
-  if (bonusResult && bonusResult.item) {
-    const { item, isAllCollected, totalCollectedKinds } = bonusResult;
-    const bonusText = isAllCollected
-      ? `🎊「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！コンプ特典でお宝「${item.name}」をゲット！！`
-      : `✨「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！未発見のお宝「${item.name}」を初ゲット（${totalCollectedKinds}/100種）！！`;
-    this.showToast(bonusText);
-    if (typeof this.triggerGenerationBonusCelebration === 'function') {
-      this.triggerGenerationBonusCelebration(bonusResult, nextGenLabel, this.state.beaver.name);
-    }
-  } else {
-    this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
-  }
-}
+        this.sound.playChime();
+        if (this.storage && typeof this.storage.saveGameData === 'function') {
+          await this.storage.saveGameData(this.state);
+        }
+        this.updateUI();
+
+        if (bonusResult && bonusResult.item) {
+          const { item, isAllCollected, totalCollectedKinds } = bonusResult;
+          const bonusText = isAllCollected
+            ? `🎊「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！コンプ特典でお宝「${item.name}」をゲット！！`
+            : `✨「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代！未発見のお宝「${item.name}」を初ゲット（${totalCollectedKinds}/100種）！！`;
+          this.showToast(bonusText);
+          if (typeof this.triggerGenerationBonusCelebration === 'function') {
+            this.triggerGenerationBonusCelebration(bonusResult, nextGenLabel, this.state.beaver.name);
+          }
+        } else {
+          this.showToast(`「${this.state.beaver.name}（${nextGenLabel}）」へ世代交代しました！ダムLv.1から再スタートです`);
+        }
+      }
 
       getActiveHostHeirBeaver() {
         if (this.visitingTarget) {
@@ -13255,6 +13410,9 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
+
+
 
 
 
