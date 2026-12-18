@@ -3188,12 +3188,18 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   return true;
                 });
 
+                // ▼ ここを差し替え ▼
                 const isUnclaimedLog = (entry) => {
                   const isGiftNotice = Boolean(
                     entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
                   );
-                  return isGiftNotice && !Boolean(entry.giftClaimed);
+                  if (!isGiftNotice) return false;
+                  if (Boolean(entry.giftClaimed || entry.claimed)) return false;
+                  const refId = entry.giftId || entry.guestbookId || entry.id;
+                  if (refId && claimedSet.has(refId)) return false;
+                  return true;
                 };
+                // ▲ ここまで ▲
 
                 const unclaimedLogs = validLogs
                   .filter(isUnclaimedLog)
@@ -3521,12 +3527,18 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               return true;
             });
 
+            // ▼ ここを差し替え ▼
             const isUnclaimedLog = (entry) => {
               const isGiftNotice = Boolean(
                 entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
               );
-              return isGiftNotice && !Boolean(entry.giftClaimed);
+              if (!isGiftNotice) return false;
+              if (Boolean(entry.giftClaimed || entry.claimed)) return false;
+              const refId = entry.giftId || entry.guestbookId || entry.id;
+              if (refId && claimedSet.has(refId)) return false;
+              return true;
             };
+            // ▲ ここまで ▲
 
             const unclaimedLogs = validLogs
               .filter(isUnclaimedLog)
