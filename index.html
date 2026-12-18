@@ -3303,12 +3303,20 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                     this.mergeBeaverHistoryArrays(localData.beaverHistory, cloudData.beaverHistory)
                   );
                 }
+                localData.activityLogs = mergeActivityLogs(
+                  localData.activityLogs,
+                  cloudData.activityLogs
+                );
                 await mergeRemoteGuestbook(localData);
                 localStorage.setItem(this.storageKey, JSON.stringify(localData));
                 this.updateSyncBadge('オンライン同期済 (Firebase)', true);
                 return localData;
               }
 
+              cloudData.activityLogs = mergeActivityLogs(
+                localData && localData.activityLogs,
+                cloudData.activityLogs
+              );
               await mergeRemoteGuestbook(cloudData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
@@ -13464,6 +13472,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
