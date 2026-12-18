@@ -5961,13 +5961,29 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         }
 
         container.innerHTML = '';
+        const claimedSet = new Set(
+          Array.isArray(this.state && this.state.claimedGiftIds)
+            ? this.state.claimedGiftIds.map((id) => String(id || '')).filter(Boolean)
+            : []
+        );
+
         logs.forEach((entry) => {
           const d = new Date(entry.timestamp || Date.now());
           const hh = String(d.getHours()).padStart(2, '0');
           const mm = String(d.getMinutes()).padStart(2, '0');
           const iconId = entry.icon || '#ico-sparkle';
           const isGiftNotice = Boolean(entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】')));
-          const isClaimed = Boolean(entry.giftClaimed);
+          const refId = String((entry && (entry.giftId || entry.guestbookId)) || '');
+          const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
+            ? entry.id.slice('visit_gb_'.length)
+            : '';
+          const isClaimed = Boolean(
+            entry.giftClaimed ||
+            entry.claimed ||
+            (refId && claimedSet.has(refId)) ||
+            (visitRefId && claimedSet.has(visitRefId)) ||
+            (typeof entry.text === 'string' && entry.text.includes('（受取済み）'))
+          );
 
           const row = document.createElement('div');
           if (isGiftNotice && !isClaimed) {
