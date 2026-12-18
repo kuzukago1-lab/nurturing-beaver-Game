@@ -3065,6 +3065,43 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         return Array.from(merged.values()).sort((a, b) => Number(a.generation) - Number(b.generation));
       }
 
+      mergeActivityLogs(primaryLogs, secondaryLogs) {
+        const map = new Map();
+        const pushEntry = (entry, idx, sourceRank) => {
+          if (!entry || typeof entry !== 'object') return;
+          if (entry.id === 'log_init') return;
+          const ts = Number(entry.timestamp || 0);
+          const key = entry.id ? String(entry.id) : `fallback_${ts}_${entry.text || ''}_${idx}`;
+          const prev = map.get(key);
+          if (!prev) {
+            map.set(key, { entry: { ...entry }, ts, sourceRank });
+            return;
+          }
+          const prevGiftClaimed = Boolean(prev.entry.giftClaimed);
+          const nextGiftClaimed = Boolean(entry.giftClaimed);
+          const useNext =
+            ts > prev.ts ||
+            (ts === prev.ts && sourceRank < prev.sourceRank);
+
+          const base = useNext ? { ...prev.entry, ...entry } : { ...entry, ...prev.entry };
+          if (prevGiftClaimed || nextGiftClaimed) {
+            base.giftClaimed = true;
+          }
+          map.set(key, {
+            entry: base,
+            ts: Math.max(prev.ts, ts),
+            sourceRank: useNext ? sourceRank : prev.sourceRank
+          });
+        };
+
+        (Array.isArray(primaryLogs) ? primaryLogs : []).forEach((e, i) => pushEntry(e, i, 0));
+        (Array.isArray(secondaryLogs) ? secondaryLogs : []).forEach((e, i) => pushEntry(e, i, 1));
+
+        return Array.from(map.values())
+          .sort((a, b) => b.ts - a.ts)
+          .map((x) => x.entry);
+      }
+
       async loadGameData() {
         let localData = null;
         let localRetiredWeightMap = new Map();
@@ -3303,12 +3340,20 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                     this.mergeBeaverHistoryArrays(localData.beaverHistory, cloudData.beaverHistory)
                   );
                 }
+                localData.activityLogs = this.mergeActivityLogs(
+                  localData.activityLogs,
+                  cloudData.activityLogs
+                );
                 await mergeRemoteGuestbook(localData);
                 localStorage.setItem(this.storageKey, JSON.stringify(localData));
                 this.updateSyncBadge('オンライン同期済 (Firebase)', true);
                 return localData;
               }
 
+              cloudData.activityLogs = this.mergeActivityLogs(
+                localData && localData.activityLogs,
+                cloudData.activityLogs
+              );
               await mergeRemoteGuestbook(cloudData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
@@ -3361,7 +3406,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
         return fallbackData;
       }
-        
+
       normalizeHeirBeaverPayload(rawHeir = null, fallbackGen = 1, fallbackBeaver = null) {
         const src = (rawHeir && typeof rawHeir === 'object') ? rawHeir : {};
         const beaverSrc = (fallbackBeaver && typeof fallbackBeaver === 'object') ? fallbackBeaver : {};
@@ -12430,6 +12475,8 @@ renderGuestbook() {
       }
 
       onReachMasterGenerationPrompt() {
+        if (this.state && this.state.hideGenerationPromptAtLv30) return;
+
         const heir = this.ensureHeirBeaverState();
         const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
         if (!heir.unlocked) {
@@ -12464,6 +12511,31 @@ renderGuestbook() {
         }
         if (confirmBtn) {
           confirmBtn.textContent = `世代交代して${heirGenLabel}へ（Lv.1から）`;
+        }
+
+        // 「再表示しない」ボタンを追加（重複防止）
+        const modalBox = confirmBtn && confirmBtn.parentElement;
+        if (modalBox && !modalBox.querySelector('#btn-suppress-gen-prompt')) {
+          const suppressBtn = document.createElement('button');
+          suppressBtn.type = 'button';
+          suppressBtn.id = 'btn-suppress-gen-prompt';
+          suppressBtn.textContent = '再表示しない';
+          suppressBtn.className = 'px-3 py-1.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-extrabold';
+          suppressBtn.addEventListener('click', async () => {
+            if (this.state) {
+              this.state.hideGenerationPromptAtLv30 = true;
+            }
+            if (this.storage && typeof this.storage.saveGameData === 'function') {
+              await this.storage.saveGameData(this.state);
+            }
+            if (typeof this.close === 'function') {
+              this.close();
+            }
+            if (typeof this.showToast === 'function') {
+              this.showToast('Lv.30の世代交代案内を非表示にしました（おめかし画面からいつでも世代交代できます）');
+            }
+          });
+          modalBox.prepend(suppressBtn);
         }
       }
 
@@ -13464,6 +13536,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
