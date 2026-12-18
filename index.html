@@ -5496,10 +5496,35 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       markGiftLogClaimed(giftId, visitorName = null, woodAmount = null, treasureId = null, treasureName = null) {
-        if (!this.state || !Array.isArray(this.state.activityLogs)) return;
+        if (!this.state) return;
+        const normalizedGiftId = giftId ? String(giftId) : '';
+        if (normalizedGiftId) {
+          if (!Array.isArray(this.state.claimedGiftIds)) {
+            this.state.claimedGiftIds = [];
+          }
+          if (!this.state.claimedGiftIds.includes(normalizedGiftId)) {
+            this.state.claimedGiftIds.push(normalizedGiftId);
+            this.state.claimedGiftIds = this.state.claimedGiftIds.slice(-200);
+          }
+        }
+
+        if (!Array.isArray(this.state.activityLogs)) return;
         this.state.activityLogs.forEach((log) => {
-          if (log && (log.giftId === giftId || log.id === `visit_gb_${giftId}`)) {
+          if (!log || typeof log !== 'object') return;
+          const matchesGift = Boolean(
+            normalizedGiftId && (
+              String(log.giftId || '') === normalizedGiftId ||
+              String(log.guestbookId || '') === normalizedGiftId ||
+              String(log.id || '') === normalizedGiftId ||
+              String(log.id || '') === `visit_gb_${normalizedGiftId}`
+            )
+          );
+          if (matchesGift) {
             log.giftClaimed = true;
+            log.claimed = true;
+            if (normalizedGiftId && !log.giftId) {
+              log.giftId = normalizedGiftId;
+            }
             const vName = visitorName || log.visitorName || '訪問者';
             const tId = Number(treasureId || log.treasureId || 0) || 0;
             if (tId > 0) {
