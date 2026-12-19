@@ -5191,9 +5191,33 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
 
           if (changed) {
-            this.state.guestbook = Array.from(guestbookMap.values())
-              .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+            // ▼▼▼ ここから差し替え（未受取ギフトは10日以内なら50件でも切らない） ▼▼▼
+            const nowMs = Date.now();
+            const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
+            const validGb = Array.from(guestbookMap.values()).filter((g) => {
+              if (!g || typeof g !== 'object') return false;
+              const ts = Number(g.timestamp || 0);
+              return !ts || (nowMs - ts) <= TEN_DAYS_MS;
+            });
+
+            const unclaimedGb = validGb
+              .filter((g) => {
+                const isGift = g.action === 'gift_wood' || g.action === 'gift_treasure' || Number(g.treasureId || 0) > 0;
+                if (!isGift) return false;
+                return !(g.claimed || claimedSet.has(String(g.id || '')));
+              })
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+
+            const unclaimedGbIds = new Set(unclaimedGb.map((g) => String(g.id || '')));
+            const historyGb = validGb
+              .filter((g) => !unclaimedGbIds.has(String(g.id || '')))
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
               .slice(0, 50);
+
+            this.state.guestbook = [...unclaimedGb, ...historyGb]
+              .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
+            // ▲▲▲ ここまで差し替え ▲▲▲
+
             this.renderGuestbook();
             this.renderActivityLogs();
             this.updateUI();
