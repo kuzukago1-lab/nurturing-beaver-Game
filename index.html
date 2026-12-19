@@ -12494,10 +12494,6 @@ renderGuestbook() {
               <div>
                 <div class="text-xs font-extrabold text-amber-950 mb-1">毛色</div>
                 <div id="heir-color-palette" class="grid grid-cols-5 gap-1.5"></div>
-              </div>
-              <div>
-                <div class="text-xs font-extrabold text-amber-950 mb-1">毛色</div>
-                <div id="heir-color-palette" class="grid grid-cols-5 gap-1.5"></div>
                 <div class="flex items-center gap-2 mt-2 bg-white border border-amber-200 rounded-xl px-2.5 py-1.5">
                   <input id="input-heir-custom-color" type="color" class="w-9 h-7 rounded border border-amber-300 cursor-pointer shrink-0">
                   <input id="input-heir-custom-color-hex" type="text" maxlength="7" placeholder="#7c4a27" class="w-24 px-2 py-1 rounded-lg border border-amber-200 text-xs font-mono font-bold text-amber-950">
@@ -12528,6 +12524,12 @@ renderGuestbook() {
                   <span id="heir-generation-status-label" class="text-[10px] font-extrabold text-emerald-700"></span>
                 </div>
                 <button type="button" id="btn-heir-do-generation" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition"></button>
+              </div>
+              <div id="heir-generation-prompt-reset-box" class="flex items-center justify-between gap-2 bg-amber-100/80 border border-amber-300 rounded-2xl px-3 py-2">
+                <span id="heir-generation-prompt-status" class="text-[11px] font-bold text-amber-900"></span>
+                <button type="button" id="btn-reopen-gen-prompt" class="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shrink-0">
+                  お知らせを再表示
+                </button>
               </div>
               <div class="flex justify-end gap-2 pt-2">
                 <button type="button" id="btn-cancel-heir-modal" class="px-3.5 py-1.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-extrabold">キャンセル</button>
@@ -12663,6 +12665,64 @@ renderGuestbook() {
         rerenderOptions();
         this.renderHeirBirthdayAndHistoryUI(modal, heir);
 
+        const reopenPromptBtn = modal.querySelector('#btn-reopen-gen-prompt');
+        const promptStatusEl = modal.querySelector('#heir-generation-prompt-status');
+        const storageKey = (this.storage && this.storage.storageKey) || 'beaver_ranch_save';
+        const isHiddenNow = (() => {
+          try {
+            return Boolean(this.state && this.state.hideGenerationPromptAtLv30) ||
+              localStorage.getItem(`${storageKey}_hide_gen_prompt_lv30`) === '1';
+          } catch (_) {
+            return Boolean(this.state && this.state.hideGenerationPromptAtLv30);
+          }
+        })();
+
+        const canReopenPrompt = Boolean(canChangeGenerationNow);
+
+        if (promptStatusEl) {
+          if (!canReopenPrompt) {
+            promptStatusEl.textContent = '世代交代案内：ダムLv.30で解放';
+          } else {
+            promptStatusEl.textContent = isHiddenNow
+              ? '世代交代案内：非表示中'
+              : '世代交代案内：表示する設定';
+          }
+        }
+
+        if (reopenPromptBtn) {
+          reopenPromptBtn.disabled = !canReopenPrompt;
+          reopenPromptBtn.classList.toggle('opacity-50', !canReopenPrompt);
+          reopenPromptBtn.classList.toggle('cursor-not-allowed', !canReopenPrompt);
+          reopenPromptBtn.textContent = canReopenPrompt ? 'お知らせを再表示' : 'Lv.30で再表示可';
+
+          reopenPromptBtn.onclick = async () => {
+            if (!canReopenPrompt) {
+              if (typeof this.showToast === 'function') {
+                this.showToast('ダムLv.30到達後に世代交代のお知らせを再表示できます');
+              }
+              return;
+            }
+            if (this.state) {
+              this.state.hideGenerationPromptAtLv30 = false;
+            }
+            this._masterPromptShownForMaxLv = false;
+            try {
+              localStorage.removeItem(`${storageKey}_hide_gen_prompt_lv30`);
+            } catch (_) {}
+            if (this.storage && typeof this.storage.saveGameData === 'function') {
+              await this.storage.saveGameData(this.state);
+            }
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (this.sound && typeof this.sound.playPop === 'function') {
+              this.sound.playPop(460);
+            }
+            if (typeof this.onReachMasterGenerationPrompt === 'function') {
+              this.onReachMasterGenerationPrompt();
+            }
+          };
+        }
+
         const applyDraftToHeir = () => {
           const cleanName = this.cleanBeaverBaseName(nameInput && nameInput.value);
           heir.unlocked = true;
@@ -12778,7 +12838,15 @@ renderGuestbook() {
       }
 
       onReachMasterGenerationPrompt() {
-        if (this.state && this.state.hideGenerationPromptAtLv30) return;
+        const storageKey = (this.storage && this.storage.storageKey) || 'beaver_ranch_save';
+        let dismissedByLocal = false;
+        try {
+          dismissedByLocal = localStorage.getItem(`${storageKey}_hide_gen_prompt_lv30`) === '1';
+        } catch (_) {}
+        if ((this.state && this.state.hideGenerationPromptAtLv30) || dismissedByLocal) {
+          if (this.state) this.state.hideGenerationPromptAtLv30 = true;
+          return;
+        }
 
         const heir = this.ensureHeirBeaverState();
         const heirGenLabel = this.formatGenerationLabel(this.getHeirGenerationNumber());
@@ -12828,6 +12896,9 @@ renderGuestbook() {
             if (this.state) {
               this.state.hideGenerationPromptAtLv30 = true;
             }
+            try {
+              localStorage.setItem(`${storageKey}_hide_gen_prompt_lv30`, '1');
+            } catch (_) {}
             if (this.storage && typeof this.storage.saveGameData === 'function') {
               await this.storage.saveGameData(this.state);
             }
@@ -12906,7 +12977,6 @@ renderGuestbook() {
           totalCollectedKinds: dc.collectedIds.length
         };
 
-        // ▼▼▼ ここから差し替え（元の if (Array.isArray(this.state.activityLogs)) { ... } と置換） ▼▼▼
         this.appendActivityLogSafe({
           id: `gen_bonus_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           icon: '#ico-sparkle',
@@ -12915,7 +12985,6 @@ renderGuestbook() {
             : `✨世代交代ボーナス（新発見！）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」を初ゲット！（図鑑${result.totalCollectedKinds}/100種）`,
           timestamp: Date.now()
         });
-        // ▲▲▲ ここまで差し替え ▲▲▲
 
         return result;
       }
@@ -12926,7 +12995,6 @@ renderGuestbook() {
         const emoji = item.emoji || '💎';
         const name = item.name || `お宝No.${item.id}`;
 
-        // 以前のクリック待ちやタイマーが残っていればクリーンアップ
         if (this._genBonusClickHandler) {
           document.removeEventListener('click', this._genBonusClickHandler, true);
           this._genBonusClickHandler = null;
@@ -12962,7 +13030,6 @@ renderGuestbook() {
           nextBeaverName
         };
 
-        // 1. まずキャンバス上の派手な演出（バナー・花火・パーティクル・チャイム）を再生
         const now = performance.now();
         this.heirBirthBannerStartTime = now;
         this.heirBirthBannerEndTime = Math.max(this.heirBirthBannerEndTime || 0, now + 4500);
@@ -12994,7 +13061,6 @@ renderGuestbook() {
           });
         }
 
-        // 2. 演出がひと段落（1.8秒後）してから、画面クリックでお宝ゲットモーダルを開く待ち受けを有効化
         const minEffectWaitMs = 1800;
         let canOpenOnClick = false;
 
@@ -13032,7 +13098,6 @@ renderGuestbook() {
 
         document.addEventListener('click', this._genBonusClickHandler, true);
 
-        // クリックされなかった場合の自動表示保険（12秒後）
         this._genBonusFallbackTimerId = setTimeout(() => {
           openBonusNow();
         }, 12000);
