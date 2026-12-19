@@ -1042,7 +1042,7 @@
             </button>
             <button id="tab-guestbook" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
               <svg class="w-4 h-4"><use href="#ico-book"/></svg>
-              <span>訪問ログ</span>
+              <span>おすそわけログ</span>
               <span id="ui-guestbook-badge" class="ml-0.5 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">2</span>
             </button>
             <button id="tab-collection" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
@@ -1185,9 +1185,9 @@
         </section>
 
         <section class="space-y-1">
-          <h4 class="font-extrabold text-amber-900">第3条（よその川辺・訪問ログ・お気に入り・交流）</h4>
-          <p>1. 他のプレイヤーの川辺への訪問、贈り物、訪問ログ（ゲストブック）への投稿、お気に入り登録などの交流機能を利用する際は、相手が不快・迷惑と感じる行為を慎んでください。</p>
-          <p>2. 訪問ログや表示名・コメント等には、個人情報（本名、住所、連絡先、引き継ぎコード等）や機密情報を入力しないでください。</p>
+          <h4 class="font-extrabold text-amber-900">第3条（よその川辺・おすそわけログ・お気に入り・交流）</h4>
+          <p>1. 他のプレイヤーの川辺への訪問、贈り物、おすそわけログ（ゲストブック）への投稿、お気に入り登録などの交流機能を利用する際は、相手が不快・迷惑と感じる行為を慎んでください。</p>
+          <p>2. おすそわけログや表示名・コメント等には、個人情報（本名、住所、連絡先、引き継ぎコード等）や機密情報を入力しないでください。</p>
         </section>
 
         <section class="space-y-1">
@@ -3806,7 +3806,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             await fb.addDoc(fb.collection(fb.db, 'players', neighborUid, 'guestbook'), payload);
             return { success: true, online: true, neighborUid, actionType: effectiveAction, senderName, woodAmount: safeWood, treasureId: tId, treasureName: tName };
           } catch (err) {
-            console.warn('訪問ログ・おすそわけ送信に失敗:', err);
+            console.warn('おすそわけログ・おすそわけ送信に失敗:', err);
             return { success: false, online: true, error: err, neighborUid, actionType: effectiveAction, senderName, woodAmount: safeWood };
           }
         }
@@ -5068,7 +5068,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 }
               }
             } catch (err) {
-              console.warn('お裾分け・訪問ログのオンライン同期チェックに失敗:', err);
+              console.warn('お裾分け・おすそわけログのオンライン同期チェックに失敗:', err);
             }
           }
 
@@ -5144,7 +5144,8 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 changed = true;
               } else if (
                 Boolean(existingLog.giftClaimed) !== effectiveClaimed ||
-                existingLog.text !== finalText ||
+                Boolean(existingLog.claimed) !== effectiveClaimed ||
+                (existingLog.text || '') !== finalText ||
                 String(existingLog.giftId || '') !== entryId
               ) {
                 existingLog.giftId = entryId;
@@ -5942,6 +5943,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             .filter(({ entry }) => {
               if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
               if (entry.id === 'log_init') return false;
+              if (entry.text.includes('ごきげんMAXのため、お世話回数を減らさずなでなでした！')) return false;
 
               const isGiftNotice = Boolean(
                 entry.isGiftNotice || entry.text.includes('【お裾分け通知】')
@@ -5971,7 +5973,19 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             .map(({ entry }) => entry);
 
           const signature = logs
-            .map((e) => `${e.id || ''}|${e.timestamp || 0}|${e.giftClaimed ? 1 : 0}|${e.text}`)
+            .map((e) => {
+              const refId = String((e && (e.giftId || e.guestbookId)) || '');
+              const visitRefId = (typeof e.id === 'string' && e.id.startsWith('visit_gb_'))
+                ? e.id.slice('visit_gb_'.length)
+                : '';
+              const isClaimed = Boolean(
+                e.giftClaimed ||
+                e.claimed ||
+                (refId && claimedSet.has(refId)) ||
+                (visitRefId && claimedSet.has(visitRefId))
+              );
+              return `${e.id || ''}|${e.timestamp || 0}|${isClaimed ? 1 : 0}|${e.text}`;
+            })
             .join('\n');
           if (container.dataset.lastLogSig === signature) return;
           container.dataset.lastLogSig = signature;
@@ -6842,7 +6856,6 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.sound.playPop(480);
 
         if (isMaxMood) {
-          this.addActivityLog('ごきげんMAXのため、お世話回数を減らさずなでなでした！', '#ico-heart');
           this.showToast(`${this.state.beaver.name}はごきげんMAX！回数消費なしで嬉しそうにしっぽをパタパタさせた！`);
         } else {
           this.addActivityLog(`なでなでした：ごきげん ${prevMood}→${this.state.beaver.mood}`, '#ico-heart');
@@ -8053,7 +8066,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           const hasPass = /^\d{8}$/.test(String(this.state.user.transferCode || '').trim());
           const warningNotice = [
             '【⚠️ 重要：データ完全削除の注意】',
-            '初期化を実行すると、これまでの成長記録・流木・ツヤツヤのどんぐり・ダムLv・お気に入り・訪問ログ・お裾分け履歴がすべて完全削除され、二度と元に戻せません！',
+            '初期化を実行すると、これまでの成長記録・流木・ツヤツヤのどんぐり・ダムLv・お気に入り・おすそわけログ・お裾分け履歴がすべて完全削除され、二度と元に戻せません！',
             hasPass
               ? '本当に初期化する場合は、設定した8桁の引き継ぎコードを正確に入力してください。'
               : '本当に初期化してよろしいですか？（引き継ぎコード未設定のため、このまま決定すると即座に削除されます）'
@@ -13653,6 +13666,8 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
+
 
 
 
