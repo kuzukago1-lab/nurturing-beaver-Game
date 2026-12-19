@@ -2893,15 +2893,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         };
 
         let existingLocalFavIds = [];
-        try {
-          const rawLocal = localStorage.getItem(this.storageKey);
-          if (rawLocal) {
-            const parsedLocal = JSON.parse(rawLocal);
-            if (Array.isArray(parsedLocal?.user?.favoriteIds)) {
-              existingLocalFavIds = parsedLocal.user.favoriteIds.filter(Boolean);
-            }
-          }
-        } catch (_) {}
+        
 
         const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
           ? safeParsed.user.favoriteIds.filter(Boolean)
@@ -3077,8 +3069,8 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             map.set(key, { entry: { ...entry }, ts, sourceRank });
             return;
           }
-          const prevGiftClaimed = Boolean(prev.entry.giftClaimed);
-          const nextGiftClaimed = Boolean(entry.giftClaimed);
+          const prevGiftClaimed = Boolean(prev.entry.giftClaimed || prev.entry.claimed);
+          const nextGiftClaimed = Boolean(entry.giftClaimed || entry.claimed);
           const useNext =
             ts > prev.ts ||
             (ts === prev.ts && sourceRank < prev.sourceRank);
@@ -3086,6 +3078,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           const base = useNext ? { ...prev.entry, ...entry } : { ...entry, ...prev.entry };
           if (prevGiftClaimed || nextGiftClaimed) {
             base.giftClaimed = true;
+            base.claimed = true;
           }
           map.set(key, {
             entry: base,
@@ -3356,10 +3349,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 return localData;
               }
 
-              cloudData.activityLogs = this.mergeActivityLogs(
-                localData && localData.activityLogs,
-                cloudData.activityLogs
-              );
+              if (!Array.isArray(cloudData.activityLogs) && localData && Array.isArray(localData.activityLogs)) {
+                  cloudData.activityLogs = localData.activityLogs;
+                }
               await mergeRemoteGuestbook(cloudData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
@@ -13661,6 +13653,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
