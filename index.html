@@ -3519,18 +3519,27 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               return true;
             });
 
-            // ▼ ここを差し替え ▼
+            // ▼▼▼ ここから差し替え（流木・お宝ギフト通知も未受取として保護） ▼▼▼
             const isUnclaimedLog = (entry) => {
               const isGiftNotice = Boolean(
-                entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
+                entry.isGiftNotice ||
+                entry.action === 'gift_wood' ||
+                entry.action === 'gift_treasure' ||
+                Number(entry.treasureId || 0) > 0 ||
+                (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
               );
               if (!isGiftNotice) return false;
               if (Boolean(entry.giftClaimed || entry.claimed)) return false;
-              const refId = entry.giftId || entry.guestbookId || entry.id;
+              const refId = String(entry.giftId || entry.guestbookId || '');
+              const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
+                ? entry.id.slice('visit_gb_'.length)
+                : '';
               if (refId && claimedSet.has(refId)) return false;
+              if (visitRefId && claimedSet.has(visitRefId)) return false;
+              if (entry.id && claimedSet.has(String(entry.id))) return false;
               return true;
             };
-            // ▲ ここまで ▲
+            // ▲▲▲ ここまで差し替え ▲▲▲
 
             const unclaimedLogs = validLogs
               .filter(isUnclaimedLog)
@@ -5167,9 +5176,17 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             }
           }
 
-          if (this.state.activityLogs.length > 60) {
+          // ▼▼▼ ここから差し替え ▼▼▼
+          if (typeof this.normalizeActivityLogs === 'function') {
+            this.state.activityLogs = this.normalizeActivityLogs(this.state.activityLogs, {
+              now: Date.now(),
+              normalLimit: 50,
+              unclaimedLimit: 50
+            });
+          } else if (this.state.activityLogs.length > 60) {
             this.state.activityLogs.length = 60;
           }
+          // ▲▲▲ ここまで差し替え ▲▲▲
 
           this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
 
@@ -5921,10 +5938,44 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           text,
           timestamp: customTimestamp,
           ...extra
-        });
-        if (this.state.activityLogs.length > 60) {
-          this.state.activityLogs.length = 60;
+       });
+
+        // ▼▼▼ ここから差し替え（part004 側の normalizeActivityLogs がある場合はそちらを優先） ▼▼▼
+        if (typeof this.normalizeActivityLogs === 'function') {
+          this.state.activityLogs = this.normalizeActivityLogs(this.state.activityLogs, {
+            now: Date.now(),
+            normalLimit: 50,
+            unclaimedLimit: 50
+          });
+        } else {
+          const claimedSet = new Set(
+            Array.isArray(this.state.claimedGiftIds)
+              ? this.state.claimedGiftIds.map((id) => String(id || '')).filter(Boolean)
+              : []
+          );
+          const unclaimed = [];
+          const others = [];
+          for (const item of this.state.activityLogs) {
+            if (!item || typeof item !== 'object') continue;
+            const isGift = Boolean(
+              item.isGiftNotice ||
+              item.action === 'gift_wood' ||
+              item.action === 'gift_treasure' ||
+              Number(item.treasureId || 0) > 0 ||
+              (typeof item.text === 'string' && item.text.includes('【お裾分け通知】'))
+            );
+            const refId = String(item.giftId || item.guestbookId || '');
+            const isClaimed = Boolean(
+              item.giftClaimed || item.claimed || (refId && claimedSet.has(refId))
+            );
+            if (isGift && !isClaimed) unclaimed.push(item);
+            else others.push(item);
+          }
+          this.state.activityLogs = [...unclaimed.slice(0, 50), ...others.slice(0, 50)]
+            .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
         }
+        // ▲▲▲ ここまで差し替え ▲▲▲
+
         this.renderActivityLogs();
       }
 
@@ -5978,13 +6029,16 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
               const visitRefId = (typeof e.id === 'string' && e.id.startsWith('visit_gb_'))
                 ? e.id.slice('visit_gb_'.length)
                 : '';
+              const isGiftNotice = Boolean(
+                e.isGiftNotice || (typeof e.text === 'string' && e.text.includes('【お裾分け通知】'))
+              );
               const isClaimed = Boolean(
                 e.giftClaimed ||
                 e.claimed ||
                 (refId && claimedSet.has(refId)) ||
                 (visitRefId && claimedSet.has(visitRefId))
               );
-              return `${e.id || ''}|${e.timestamp || 0}|${isClaimed ? 1 : 0}|${e.text}`;
+              return `${e.id || ''}|${e.timestamp || 0}|${isGiftNotice ? 1 : 0}|${isClaimed ? 1 : 0}|${e.text}`;
             })
             .join('\n');
           if (container.dataset.lastLogSig === signature) return;
@@ -8980,6 +9034,101 @@ renderGuestbook() {
           });
         });
       }
+
+      // ▼▼▼ ここから追加（renderGuestbook() の直後・switchTab() の直前） ▼▼▼
+      isGiftEntry(entry, claimedSet = new Set()) {
+        if (!entry || typeof entry !== 'object') return false;
+        const byAction = entry.action === 'gift_wood' || entry.action === 'gift_treasure' || Boolean(entry.isGiftNotice);
+        let byTreasure = false;
+        if (typeof this.resolveTreasureGiftMeta === 'function') {
+          const m = this.resolveTreasureGiftMeta(
+            entry.treasureId,
+            entry.treasureName,
+            entry.message || entry.text || '',
+            this.collectionCatalog || []
+          );
+          byTreasure = Number(m?.treasureId || 0) > 0;
+        }
+        const isGift = byAction || byTreasure;
+        if (!isGift) return false;
+        const claimed = Boolean(entry.claimed || (entry.id && claimedSet.has(entry.id)));
+        return { isGift: true, claimed };
+      }
+
+      normalizeActivityLogs(logs, options = {}) {
+        const now = Number(options.now || Date.now());
+        const retentionMs = Number(options.retentionMs ?? 10 * 24 * 60 * 60 * 1000);
+        const normalLimit = Number(options.normalLimit ?? 50);
+        const unclaimedLimit = Number(options.unclaimedLimit ?? 50);
+        const claimedSet = new Set(
+          Array.isArray(this.state?.claimedGiftIds) ? this.state.claimedGiftIds : []
+        );
+
+        const valid = (Array.isArray(logs) ? logs : [])
+          .filter((item) => item && typeof item === 'object')
+          .filter((item) => {
+            const ts = Number(item.timestamp || 0);
+            return !ts || (now - ts) <= retentionMs;
+          });
+
+        const dedupMap = new Map();
+        for (const item of valid) {
+          const key = item.id ? String(item.id) : `__noid_${Number(item.timestamp || 0)}_${String(item.text || '')}`;
+          const prev = dedupMap.get(key);
+          if (!prev) {
+            dedupMap.set(key, { ...item });
+          } else {
+            const prevTs = Number(prev.timestamp || 0);
+            const curTs = Number(item.timestamp || 0);
+            const merged = curTs >= prevTs ? { ...prev, ...item } : { ...item, ...prev };
+            merged.claimed = Boolean(prev.claimed || item.claimed || (merged.id && claimedSet.has(merged.id)));
+            dedupMap.set(key, merged);
+          }
+        }
+
+        const all = Array.from(dedupMap.values()).sort(
+          (a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0)
+        );
+
+        const unclaimedGifts = [];
+        const others = [];
+        for (const item of all) {
+          const info = this.isGiftEntry(item, claimedSet);
+          if (info && info.isGift && !info.claimed) {
+            unclaimedGifts.push(item);
+          } else {
+            others.push(item);
+          }
+        }
+
+        return [
+          ...unclaimedGifts.slice(0, unclaimedLimit),
+          ...others.slice(0, normalLimit)
+        ];
+      }
+
+      appendActivityLogSafe(entry) {
+        if (!this.state) return;
+        if (!Array.isArray(this.state.activityLogs)) {
+          this.state.activityLogs = [];
+        }
+        const normalizedEntry = typeof entry === 'string'
+          ? {
+              id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              icon: '#ico-edit',
+              text: entry,
+              timestamp: Date.now()
+            }
+          : {
+              id: entry.id || `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              timestamp: Number(entry.timestamp || Date.now()),
+              ...entry
+            };
+
+        this.state.activityLogs.unshift(normalizedEntry);
+        this.state.activityLogs = this.normalizeActivityLogs(this.state.activityLogs);
+      }
+      // ▲▲▲ ここまで追加 ▲▲▲
 
             switchTab(tabName) {
         const isNeighbors = tabName === 'neighbors';
@@ -12733,16 +12882,16 @@ renderGuestbook() {
           totalCollectedKinds: dc.collectedIds.length
         };
 
-        if (Array.isArray(this.state.activityLogs)) {
-          this.state.activityLogs.unshift({
-            id: `gen_bonus_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            icon: '#ico-sparkle',
-            text: isAllCollected
-              ? `✨世代交代ボーナス（100種コンプ特典）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」をゲット！（所持${result.newCount}個目）`
-              : `✨世代交代ボーナス（新発見！）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」を初ゲット！（図鑑${result.totalCollectedKinds}/100種）`,
-            timestamp: Date.now()
-          });
-        }
+        // ▼▼▼ ここから差し替え（元の if (Array.isArray(this.state.activityLogs)) { ... } と置換） ▼▼▼
+        this.appendActivityLogSafe({
+          id: `gen_bonus_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          icon: '#ico-sparkle',
+          text: isAllCollected
+            ? `✨世代交代ボーナス（100種コンプ特典）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」をゲット！（所持${result.newCount}個目）`
+            : `✨世代交代ボーナス（新発見！）！${chosenItem.emoji || '🎁'}「${chosenItem.name}」を初ゲット！（図鑑${result.totalCollectedKinds}/100種）`,
+          timestamp: Date.now()
+        });
+        // ▲▲▲ ここまで差し替え ▲▲▲
 
         return result;
       }
@@ -13666,6 +13815,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
