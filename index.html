@@ -2957,10 +2957,25 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           : (Array.isArray(def.beaverHistory) ? def.beaverHistory : []);
         const normalizedBeaverHistory = this.normalizeBeaverHistoryArray(rawHistory);
 
+        const storageKey = this.storageKey || 'beaver_ranch_save_v1';
+        let dismissedByLocal = false;
+        try {
+          dismissedByLocal =
+            localStorage.getItem(`${storageKey}_hide_gen_prompt_lv30`) === '1' ||
+            localStorage.getItem('beaver_ranch_save_hide_gen_prompt_lv30') === '1';
+        } catch (_) {}
+        const hideGenerationPromptAtLv30 = Boolean(
+          safeParsed.hideGenerationPromptAtLv30 ??
+          safeParsed.generationPromptDismissed ??
+          dismissedByLocal
+        );
+
         return {
           ...def,
           registered: Boolean(safeParsed.registered),
           generation: resolvedGeneration,
+          hideGenerationPromptAtLv30,
+          generationPromptDismissed: hideGenerationPromptAtLv30,
           heirBeaver: mergedHeirBeaver,
           beaverHistory: normalizedBeaverHistory,
           user: mergedUser,
@@ -3676,17 +3691,40 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         return fresh;
       }
 
-      async fetchNeighbors(myAccountId = null) {
+      async fetchNeighbors(myAccountId = null, options = {}) {
         const fb = this.getFb();
         const fallbackList = Array.isArray(this._cachedNeighbors) ? this._cachedNeighbors : [];
         if (!fb || !this.onlineConnected) {
           return fallbackList;
         }
 
+        const forceRefresh = Boolean(options && options.forceRefresh);
+        const cacheTtlMs = Number(options && options.cacheTtlMs) > 0
+          ? Number(options.cacheTtlMs)
+          : 120000; // 2分キャッシュ（必要に応じて調整）
+        const maxDocs = Number(options && options.limit) > 0
+          ? Number(options.limit)
+          : 50;
+
+        const now = Date.now();
+        if (
+          !forceRefresh &&
+          Array.isArray(this._cachedNeighbors) &&
+          this._cachedNeighbors.length > 0 &&
+          this._cachedNeighborsAt &&
+          (now - this._cachedNeighborsAt) < cacheTtlMs
+        ) {
+          return this._cachedNeighbors;
+        }
+
         const normalizedMyAccountId = String(myAccountId || '').trim().toUpperCase();
 
         try {
-          const snap = await fb.getDocs(fb.collection(fb.db, 'players'));
+          const playersCol = fb.collection(fb.db, 'players');
+          const q = (typeof fb.query === 'function' && typeof fb.limit === 'function')
+            ? fb.query(playersCol, fb.limit(maxDocs))
+            : playersCol;
+          const snap = await fb.getDocs(q);
           const dedupByAccountId = new Map();
           snap.forEach((docSnap) => {
             if (docSnap.id === this.uid) return;
@@ -3746,6 +3784,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           });
           const result = Array.from(dedupByAccountId.values()).map(({ _updatedAt, ...item }) => item);
           this._cachedNeighbors = result;
+          this._cachedNeighborsAt = Date.now();
           return result;
         } catch (err) {
           console.warn('他プレイヤー一覧の取得に失敗:', err);
@@ -4909,7 +4948,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
 
-      async autoReceiveGiftsAndLogVisitors(notifyChanges = true) {
+      async autoReceiveGiftsAndLogVisitors(notifyChanges = true, options = {}) {
         if (!this.state) return false;
         if (this._isProcessingGifts) return false;
         this._isProcessingGifts = true;
@@ -4989,9 +5028,23 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
           const fb = this.storage.getFb();
           const uid = this.storage.uid || (this.state.user && this.state.user.uid);
+          const forceSync = Boolean(options && options.forceSync);
+          const syncCooldownMs = Number(options && options.cooldownMs) > 0
+            ? Number(options.cooldownMs)
+            : 180000; // 3分以内の再取得を抑制（forceSync時はバイパス）
+          const isHiddenTab = typeof document !== 'undefined' && document.hidden;
+          const nowSyncMs = Date.now();
+          const canFetchRemote = Boolean(
+            fb &&
+            uid &&
+            this.storage.onlineConnected &&
+            (!isHiddenTab || forceSync) &&
+            (forceSync || !this._lastGuestbookSyncAt || (nowSyncMs - this._lastGuestbookSyncAt) >= syncCooldownMs)
+          );
 
-          if (fb && uid && this.storage.onlineConnected) {
+          if (canFetchRemote) {
             try {
+              this._lastGuestbookSyncAt = nowSyncMs;
               const gbSnap = await fb.getDocs(fb.collection(fb.db, 'players', uid, 'guestbook'));
               if (gbSnap && !gbSnap.empty) {
                 for (const docSnap of gbSnap.docs) {
@@ -5100,7 +5153,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             const entryTreasureName = entryMeta.treasureName || (entryTreasureId > 0 ? `お宝No.${entryTreasureId}` : '');
             const isGift = entry.action === 'gift_wood' || entry.action === 'gift_treasure' || entryTreasureId > 0;
             const wAmt = isGift ? (entryTreasureId > 0 ? 0 : Math.max(1, Number(entry.woodAmount) || 1)) : 0;
-            // claimedSet に入っているIDは必ず受取済として扱う
             const isClaimed = isGift
               ? Boolean(claimedSet.has(entryId) || entry.claimed)
               : true;
@@ -5113,18 +5165,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               }
             }
 
-            const msg = entry.message || (
-              isGift
-                ? (entryTreasureId > 0
-                    ? `${vName}さんがお宝「${entryTreasureName}」をおすそわけしてくれました！`
-                    : `${vName}さんが流木を${wAmt}本おすそわけしてくれました！`)
-                : `${vName}さんが川辺に遊びに来てくれました！`
-            );
-
             if (isGift && vName && vName !== 'ななしの訪問者' && (wAmt > 0 || entryTreasureId > 0)) {
               const vLogId = `visit_gb_${entryId}`;
               const giftSubject = entryTreasureId > 0 ? `お宝「${entryTreasureName}」` : `流木+${wAmt}本`;
-              const expectedText = `【お裾分け通知】${vName}さんから${giftSubject}が届きました！（${isClaimed ? '受取済み' : '未受取・受取ボタンで受取可'}）`;
               const existingLog = existingLogById.get(vLogId) || existingLogByGiftId.get(entryId) || null;
               const effectiveClaimed = Boolean(
                 isClaimed ||
@@ -5179,7 +5222,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             }
           }
 
-          // ▼▼▼ ここから差し替え ▼▼▼
           if (typeof this.normalizeActivityLogs === 'function') {
             this.state.activityLogs = this.normalizeActivityLogs(this.state.activityLogs, {
               now: Date.now(),
@@ -5189,12 +5231,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           } else if (this.state.activityLogs.length > 60) {
             this.state.activityLogs.length = 60;
           }
-          // ▲▲▲ ここまで差し替え ▲▲▲
 
           this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
 
           if (changed) {
-            // ▼▼▼ ここから差し替え（未受取ギフトは10日以内なら50件でも切らない） ▼▼▼
             const nowMs = Date.now();
             const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
             const validGb = Array.from(guestbookMap.values()).filter((g) => {
@@ -5219,7 +5259,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
             this.state.guestbook = [...unclaimedGb, ...historyGb]
               .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
-            // ▲▲▲ ここまで差し替え ▲▲▲
 
             this.renderGuestbook();
             this.renderActivityLogs();
@@ -13907,6 +13946,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
