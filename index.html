@@ -757,7 +757,7 @@
                   <span>☆ お気に入り登録</span>
                 </button>
                 <span id="ui-stage-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white shadow-sm">
-                  ビーバブ
+                  ベビーバー
                 </span>
               </div>
               <p class="text-xs text-amber-700 font-bold mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -1468,7 +1468,7 @@
             <svg class="w-4 h-4"><use href="#ico-sparkle"/></svg> 1. ゲームの目的
           </h4>
           <p class="text-amber-800">
-            川辺でビーバーをお世話しながら<strong>流木</strong>を集め、立派な<strong>ダム</strong>を作りましょう。ダムのレベルが上がると、ビーバーも「ビーバブ → チビーバー → 修行中ビーバー → 親方ビーバー」へと成長していきます。
+            川辺でビーバーをお世話しながら<strong>流木</strong>を集め、立派な<strong>ダム</strong>を作りましょう。ダムのレベルが上がると、ビーバーも「ベビーバー → チビーバー → 修行中ビーバー → 親方ビーバー」へと成長していきます。
           </p>
         </div>
 
@@ -3411,12 +3411,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const styleSrc = (src.bodyStyle && typeof src.bodyStyle === 'object') ? src.bodyStyle : {};
         const fallbackStyle = (beaverSrc.bodyStyle && typeof beaverSrc.bodyStyle === 'object') ? beaverSrc.bodyStyle : {};
 
-        const cleanName = String(src.name || beaverSrc.name || 'ビーバブ')
+        const cleanName = String(src.name || beaverSrc.name || 'ベビーバー')
           .replace(/^初代\s*/u, '')
           .replace(/\d+代目$/u, '')
           .replace(/代目$/u, '')
           .trim()
-          .slice(0, 12) || 'ビーバブ';
+          .slice(0, 12) || 'ベビーバー';
 
         const generation = Math.max(
           2,
@@ -6270,7 +6270,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
       getWeightStepForLevel(currentLevel = 1) {
         const lv = Math.max(1, Math.min(29, Math.floor(Number(currentLevel) || 1)));
-        if (lv < 5) return 0.3;       // 赤ちゃん〜ビーバブ期
+        if (lv < 5) return 0.3;       // 赤ちゃん〜ベビーバー期
         if (lv < 10) return 0.6;      // チビーバー期
         if (lv < 20) return 0.9;      // 修行中〜若成体期
         return 1.0;                   // 親方〜マスター期
@@ -7054,7 +7054,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             const heir = this.ensureHeirBeaverState();
             if (heir && !heir.unlocked) {
               heir.unlocked = true;
-              this.addActivityLog(`親方ビーバー到達！ビーバブ「${heir.name}」の子が生まれました`, '#ico-beaver');
+              this.addActivityLog(`親方ビーバー到達！ベビーバー「${heir.name}」の子が生まれました`, '#ico-beaver');
             }
           }
           if (this.state.beaver.damLevel >= maxLv) {
@@ -9450,7 +9450,7 @@ renderGuestbook() {
         if (lv >= 5) {
           return { label: 'チビーバー', scale, badgeColor: 'bg-sky-500' };
         }
-        return { label: 'ビーバブ', scale, badgeColor: 'bg-emerald-500' };
+        return { label: 'ベビーバー', scale, badgeColor: 'bg-emerald-500' };
       }
 
       getDamTopMetrics(damLevel) {
@@ -11937,7 +11937,7 @@ renderGuestbook() {
       }
 
       // ========================================================================
-      // 2代目ビーバブ（おめかし・追従マネ・Lv.30世代交代ループ）
+      // 2代目ベビーバー（おめかし・追従マネ・Lv.30世代交代ループ）
       // ========================================================================
       getCurrentGenerationNumber() {
         return Math.max(1, Number((this.state && this.state.generation) || 1));
@@ -12126,7 +12126,7 @@ renderGuestbook() {
         const showHistory = this.canShowBeaverHistoryButton();
         histBtn.classList.toggle('hidden', !showHistory);
 
-        btn.innerHTML = `<span>${heirGenLabel}ビーバブのおめかし</span>`;
+        btn.innerHTML = `<span>${heirGenLabel}ベビーバーのおめかし</span>`;
         const showCustomize = this.canShowHeirBeaverButton() && Boolean(heir);
         btn.classList.toggle('hidden', !showCustomize);
 
@@ -12289,7 +12289,7 @@ renderGuestbook() {
           infoBox.className = 'bg-amber-100/80 border border-amber-300 rounded-2xl p-2.5 flex items-center justify-between gap-2';
           infoBox.innerHTML = `
             <div class="text-xs font-extrabold text-amber-950">
-              <div class="text-[10px] text-amber-800">次世代ビーバブの誕生日</div>
+              <div class="text-[10px] text-amber-800">次世代ベビーバーの誕生日</div>
               <div id="heir-birthday-value" class="text-xs sm:text-sm font-extrabold text-amber-950"></div>
             </div>
             <button type="button" id="btn-open-beaver-history" class="px-3 py-1.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-amber-50 text-[11px] font-extrabold shadow shrink-0 transition">
@@ -12480,7 +12480,7 @@ renderGuestbook() {
                 <button type="button" id="btn-close-heir-modal" class="px-2.5 py-1 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold">✕</button>
               </div>
               <p class="text-[11px] text-amber-800 font-bold">
-                世代交代するまでビーバブは成長しません。親の後ろをややマネしてついて回ります。
+                世代交代するまでベビーバーは成長しません。親の後ろをややマネしてついて回ります。
               </p>
               <div class="space-y-1.5">
                 <div>
@@ -12551,7 +12551,7 @@ renderGuestbook() {
         }
 
         const titleEl = modal.querySelector('#heir-modal-title');
-        if (titleEl) titleEl.textContent = 'ビーバブのおめかし';
+        if (titleEl) titleEl.textContent = 'ベビーバーのおめかし';
         const genBadgeEl = modal.querySelector('#heir-generation-badge');
         if (genBadgeEl) genBadgeEl.textContent = heirGenLabel;
         const genSlotEl = modal.querySelector('#heir-generation-slot-label');
@@ -12763,7 +12763,7 @@ renderGuestbook() {
             this.openModal({
               title: `世代交代して${heirGenLabel}へ進みますか？`,
               desc: [
-                `ビーバブ「${heir.name}（${heirGenLabel}）」へ世代交代し、1匹でダムLv.1からスタートします。`,
+                `ベビーバー「${heir.name}（${heirGenLabel}）」へ世代交代し、1匹でダムLv.1からスタートします。`,
                 `※流木・ツヤツヤのどんぐり・お宝図鑑などの所持アイテムはそのまま引き継がれます。`
               ].join('\n'),
               showInput: false,
@@ -12828,7 +12828,7 @@ renderGuestbook() {
               this.updateUI();
             }
             if (typeof this.showToast === 'function') {
-              this.showToast(`ビーバブ「${cleanName}（${heirGenLabel}）」を設定しました！`);
+              this.showToast(`ベビーバー「${cleanName}（${heirGenLabel}）」を設定しました！`);
             }
           };
         }
@@ -12861,7 +12861,7 @@ renderGuestbook() {
           title: '伝説の川辺マスター到達！世代交代出来ようになりました',
           desc: [
             `ダムLv.30「伝説の川辺マスター」に到達しました！`,
-            `そのまま続けるか、ビーバブ「${heir.name}（${heirGenLabel}）」へ世代交代して1匹でダムLv.1から再スタートするか選べます。`,
+            `そのまま続けるか、ベビーバー「${heir.name}（${heirGenLabel}）」へ世代交代して1匹でダムLv.1から再スタートするか選べます。`,
             `※後からでも選択できます。世代交代しても流木・ツヤツヤのどんぐり・お宝図鑑などの所持アイテムはそのまま引き継がれます。`
           ].join('\n'),
           showInput: false,
@@ -13299,7 +13299,7 @@ async executeGenerationChange() {
             vt.heirBeaverName ||
             vt.heirName ||
             vt.childName ||
-            'ビーバブ'
+            'ベビーバー'
           );
 
           const chosenColor =
@@ -13527,8 +13527,8 @@ async executeGenerationChange() {
           const nameY = isParentAsleep
             ? hy - 38 * bubScale
             : hy - 22 * bubScale;
-          ctx.strokeText(heir.name || 'ビーバブ', hx, nameY);
-          ctx.fillText(heir.name || 'ビーバブ', hx, nameY);
+          ctx.strokeText(heir.name || 'ベビーバー', hx, nameY);
+          ctx.fillText(heir.name || 'ベビーバー', hx, nameY);
           ctx.restore();
         }
 
@@ -13552,11 +13552,11 @@ async executeGenerationChange() {
         const genLabel = typeof this.formatGenerationLabel === 'function' && typeof this.getHeirGenerationNumber === 'function'
           ? this.formatGenerationLabel(this.getHeirGenerationNumber())
           : '次世代';
-        const heirName = (heir && heir.name) ? heir.name : 'ビーバブ';
+        const heirName = (heir && heir.name) ? heir.name : 'ベビーバー';
 
         this.heirBirthBannerStartTime = now;
         this.heirBirthBannerEndTime = now + 3800;
-        this.heirBirthBannerTitle = `${genLabel}ビーバブ誕生！！`;
+        this.heirBirthBannerTitle = `${genLabel}ベビーバー誕生！！`;
 
         const burstCount = Math.max(4, Number(opts.fireworkCount || 6));
         this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 2600);
@@ -13597,7 +13597,7 @@ async executeGenerationChange() {
         }
 
         if (opts.showToast !== false && typeof this.showToast === 'function') {
-          this.showToast(`🎉 ${genLabel}ビーバブ「${heirName}」が誕生しました！`);
+          this.showToast(`🎉 ${genLabel}ベビーバー「${heirName}」が誕生しました！`);
         }
       }
 
@@ -13638,7 +13638,7 @@ async executeGenerationChange() {
         const cx = w * 0.5;
         const cy = (hasLevelUpOverlap ? h * 0.44 : h * 0.27) + Math.sin(elapsed * 0.007) * 3.5;
 
-        const titleText = this.heirBirthBannerTitle || '次世代ビーバブ誕生！！';
+        const titleText = this.heirBirthBannerTitle || '次世代ベビーバー誕生！！';
         const subText = this.heirBirthBannerSubtitle || '';
         const fontSize = Math.max(20, Math.min(36, Math.round(w * 0.066)));
         const subFontSize = Math.max(12, Math.min(18, Math.round(fontSize * 0.52)));
