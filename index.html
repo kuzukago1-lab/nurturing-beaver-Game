@@ -745,13 +745,18 @@
             <div>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <div class="flex flex-col">
-                  <h1 id="ui-beaver-name" class="text-lg sm:text-xl font-extrabold text-amber-950 tracking-tight leading-tight">ぽんた</h1>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h1 id="ui-beaver-name" class="text-lg sm:text-xl font-extrabold text-amber-950 tracking-tight leading-tight">ぽんた</h1>
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-xs font-extrabold text-amber-900 leading-none">
+                      ダムLv.<span id="ui-dam-level" class="text-sm text-amber-950">1</span> (<span id="ui-dam-progress">0</span>)
+                    </span>
+                  </div>
                   <p id="ui-beaver-birthday" class="text-[11px] font-extrabold text-amber-700 leading-tight mt-0.5">誕生日: ----年--月--日</p>
                   <p id="ui-beaver-weight" class="text-[11px] font-extrabold text-amber-800 leading-tight mt-0.5">体重: --.-kg</p>
                 </div>
                 <button id="btn-edit-name" title="名前を変更" class="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition inline-flex items-center gap-1">
                   <svg class="w-3.5 h-3.5"><use href="#ico-edit"/></svg>
-                  <span>変更</span>
+                  <span>名前変更</span>
                 </button>
                 <button type="button" id="btn-visit-favorite" title="お気に入り登録・解除" class="hidden px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-extrabold transition inline-flex items-center gap-1 shadow-2xs">
                   <span>☆ お気に入り登録</span>
@@ -781,8 +786,6 @@
                     <span>パス管理</span>
                   </button>
                 </span>
-                <span class="text-amber-300">|</span>
-                <span>ダムLv.<span id="ui-dam-level" class="text-sm text-amber-900">1</span> (<span id="ui-dam-progress">0</span>)</span>
               </p>
             </div>
           </div>
@@ -13904,6 +13907,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
