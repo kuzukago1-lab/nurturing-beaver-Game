@@ -249,7 +249,7 @@
     </div>
 
     <!-- 中央タイトルカード -->
-    <div class="relative z-10 w-full max-w-md bg-gradient-to-b from-white/95 via-amber-50/95 to-amber-100/95 backdrop-blur-md rounded-[2rem] p-6 sm:p-8 shadow-[0_20px_50px_rgba(69,26,3,0.28)] border-4 border-amber-400 ring-4 ring-white/70 flex flex-col items-center text-center gap-5">
+    <div class="relative z-10 w-full max-w-md bg-gradient-to-b from-white/95 via-amber-50/95 to-amber-100/95 backdrop-blur-md rounded-[2rem] p-6 sm:p-8 shadow-[0_20px_50px_rgba(69,26,3,0.28)] border-4 border-amber-400 ring-4 ring-white/70 flex flex-col items-center text-center gap-4">
       <!-- コーナーのどんぐり＆葉っぱ飾り -->
       <div class="flex items-center justify-center gap-2 -mb-2">
         <svg class="w-6 h-6 animate-bounce"><use href="#ico-acorn"/></svg>
@@ -278,6 +278,26 @@
         </p>
       </div>
 
+      <!-- ちょっとしたゲーム説明（3行） -->
+      <div class="w-full bg-white/80 border border-amber-200/90 rounded-2xl px-3.5 py-2.5 text-[11px] sm:text-xs font-bold text-amber-900 leading-relaxed space-y-0.5">
+        <p>川辺のビーバーをお世話して、ダムを育てたりお宝図鑑のコンプリートをめざしたりするまったり育成ゲームです。</p>
+        <p>世代交代で次のビーバーへつなぐこともでき、ほかの川辺へのおすそわけ交流も楽しめます。</p>
+        <p class="text-emerald-800 font-extrabold">ダウンロード不要・ブラウザ起動ですぐに始められます。</p>
+      </div>
+
+      <!-- お知らせ欄（電光掲示板風・横スクロール） -->
+      <div id="start-notice-board" class="w-full rounded-2xl bg-amber-950 text-amber-100 border-2 border-amber-500/80 shadow-inner overflow-hidden px-3 py-2 flex items-center gap-2">
+        <span class="shrink-0 px-2 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[10px] font-extrabold tracking-wider">
+          お知らせ
+        </span>
+        <div class="relative flex-1 overflow-hidden whitespace-nowrap">
+          <div id="start-notice-track" class="inline-flex items-center gap-8 text-xs font-extrabold tracking-wide will-change-transform">
+            <span id="start-notice-text-a">アップデート情報を読み込み中...</span>
+            <span id="start-notice-text-b" aria-hidden="true"></span>
+          </div>
+        </div>
+      </div>
+
       <!-- スタートボタン -->
       <button type="button" id="btn-top-game-start" class="btn-game w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-500 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-base sm:text-lg shadow-[0_8px_20px_rgba(16,185,129,0.4)] border-b-4 border-emerald-700 flex items-center justify-center gap-2">
         <svg class="w-5 h-5"><use href="#ico-sparkle"/></svg>
@@ -285,6 +305,82 @@
         <svg class="w-5 h-5"><use href="#ico-sparkle"/></svg>
       </button>
     </div>
+
+    <!-- ▼ アップロード前にここを書き換えるだけ（コード内お知らせ入力欄） ▼ -->
+    <textarea id="start-notice-source" class="hidden" aria-hidden="true">【NEW】世代交代＆おすそわけ同期を改善しました！ ／ ブラウザだけで遊べるのでダウンロード不要です。</textarea>
+
+    <style>
+      @keyframes beaverMarqueeScroll {
+        0% {
+          transform: translateX(0%);
+        }
+        100% {
+          transform: translateX(-50%);
+        }
+      }
+
+      #start-notice-track.is-scrolling {
+        animation: beaverMarqueeScroll var(--notice-duration, 18s) linear infinite;
+      }
+
+      #start-notice-board:hover #start-notice-track.is-scrolling {
+        animation-play-state: paused;
+      }
+    </style>
+
+    <script>
+      (() => {
+        const START_NOTICE_CONFIG = {
+          enabled: true,
+          speedScale: 1.0
+        };
+
+        const applyStartNoticeBoard = (overrideConfig = null) => {
+          const cfg = Object.assign({}, START_NOTICE_CONFIG, overrideConfig || {});
+          const board = document.getElementById('start-notice-board');
+          const track = document.getElementById('start-notice-track');
+          const textA = document.getElementById('start-notice-text-a');
+          const textB = document.getElementById('start-notice-text-b');
+          const srcEl = document.getElementById('start-notice-source');
+          if (!board || !track || !textA || !textB) return;
+
+          const rawMessage = (overrideConfig && typeof overrideConfig.message === 'string')
+            ? overrideConfig.message
+            : (srcEl ? srcEl.value : '');
+          const msg = String(rawMessage || '').replace(/\r?\n+/g, ' ／ ').trim();
+
+          if (cfg.enabled === false || !msg) {
+            board.classList.add('hidden');
+            track.classList.remove('is-scrolling');
+            return;
+          }
+
+          board.classList.remove('hidden');
+          textA.textContent = msg;
+          textB.textContent = msg;
+
+          const scale = Number(cfg.speedScale) > 0 ? Number(cfg.speedScale) : 1.0;
+          const durationSec = Math.max(10, Math.min(45, msg.length * 0.45 * scale));
+          track.style.setProperty('--notice-duration', `${durationSec.toFixed(1)}s`);
+
+          track.classList.remove('is-scrolling');
+          void track.offsetWidth;
+          track.classList.add('is-scrolling');
+        };
+
+        window.__setStartNotice = (message, speedScale = 1.0) => {
+          const srcEl = document.getElementById('start-notice-source');
+          if (srcEl && typeof message === 'string') srcEl.value = message;
+          applyStartNoticeBoard({ enabled: true, message, speedScale });
+        };
+
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => applyStartNoticeBoard(), { once: true });
+        } else {
+          applyStartNoticeBoard();
+        }
+      })();
+    </script>
   </div>
 
   <!-- スタート画面（初回または未登録時に表示する飼い主登録＆8桁引き継ぎコード認証画面） -->
