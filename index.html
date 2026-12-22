@@ -13264,6 +13264,17 @@ renderGuestbook() {
         const name = item.name || `お宝No.${item.id}`;
         const rarity = String(item.rarity || '').toUpperCase();
 
+        // 図鑑側と同じGitHub画像URLを生成（001.png〜100.png）
+        const numId = Math.max(1, Math.min(100, Math.floor(Number(item && item.id) || 1)));
+        const fileName = `${String(numId).padStart(3, '0')}.png`;
+        const imgUrl = `https://raw.githubusercontent.com/kuzukago1-lab/nurturing-beaver-Game/main/treasures/${fileName}`;
+        const catalogItem = Array.isArray(this.collectionCatalog)
+          ? this.collectionCatalog.find((c) => Number(c && c.id) === numId)
+          : null;
+        const rarityMeta = (typeof this.getRarityStyleMeta === 'function')
+          ? this.getRarityStyleMeta((catalogItem && catalogItem.rarity) || item.rarity)
+          : null;
+
         let modal = document.getElementById('gen-treasure-bonus-modal-overlay');
         if (!modal) {
           modal = document.createElement('div');
@@ -13278,7 +13289,7 @@ renderGuestbook() {
               <p id="gen-bonus-sub" class="text-xs font-bold text-amber-800"></p>
 
               <div class="bg-white/95 border-2 border-amber-300 rounded-2xl p-4 shadow-inner space-y-1.5">
-                <div id="gen-bonus-emoji" class="text-5xl sm:text-6xl leading-none animate-bounce"></div>
+                <div id="gen-bonus-emoji" class="flex items-center justify-center min-h-[120px] text-5xl sm:text-6xl leading-none"></div>
                 <div id="gen-bonus-rarity" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-950"></div>
                 <div id="gen-bonus-name" class="text-base sm:text-lg font-black text-amber-950"></div>
                 <div id="gen-bonus-progress" class="text-xs font-extrabold text-emerald-700"></div>
@@ -13304,14 +13315,14 @@ renderGuestbook() {
         const ribbonEl = modal.querySelector('#gen-bonus-ribbon');
         if (ribbonEl) {
           ribbonEl.textContent = isAllCollected
-            ? '👑 100種コンプ達成特典ボーナス！'
+            ? '👑 100種コンプ達成済みボーナス！'
             : '🌟 世代交代 新発見ボーナス！';
         }
 
         const headingEl = modal.querySelector('#gen-bonus-heading');
         if (headingEl) {
           headingEl.textContent = isAllCollected
-            ? '伝説のコンプ特典でお宝獲得！！'
+            ? 'お宝コンプ済みのためランダムゲット！！'
             : '未発見のお宝をゲット！！';
         }
 
@@ -13324,11 +13335,29 @@ renderGuestbook() {
         }
 
         const emojiEl = modal.querySelector('#gen-bonus-emoji');
-        if (emojiEl) emojiEl.textContent = emoji;
+        if (emojiEl) {
+          emojiEl.innerHTML = '';
+          emojiEl.classList.remove('animate-bounce');
+
+          const img = document.createElement('img');
+          img.src = imgUrl;
+          img.alt = name;
+          img.decoding = 'async';
+          img.className = 'w-28 h-28 object-contain mx-auto rounded-2xl drop-shadow-md';
+          img.onerror = () => {
+            emojiEl.innerHTML = '';
+            emojiEl.textContent = (catalogItem && catalogItem.emoji) || emoji;
+            emojiEl.classList.add('animate-bounce');
+          };
+          emojiEl.appendChild(img);
+        }
 
         const rarityEl = modal.querySelector('#gen-bonus-rarity');
         if (rarityEl) {
-          rarityEl.textContent = rarity ? `No.${item.id} ／ ${rarity}` : `お宝図鑑 No.${item.id}`;
+          const labelPart = (rarityMeta && rarityMeta.label) || rarity;
+          rarityEl.textContent = labelPart
+            ? `No.${String(numId).padStart(3, '0')} ／ ${labelPart}`
+            : `お宝図鑑 No.${String(numId).padStart(3, '0')}`;
         }
 
         const nameEl = modal.querySelector('#gen-bonus-name');
@@ -14058,6 +14087,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
