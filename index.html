@@ -13907,6 +13907,169 @@ async executeGenerationChange() {
         ctx.restore();
       }
 
+      getCollection100StorageKey() {
+        const baseKey = (this.storage && this.storage.storageKey) || 'beaver_ranch_save';
+        return `${baseKey}_collection_100_celebrated_v1`;
+      }
+
+      hasCelebratedCollection100() {
+        const stateFlag = Boolean(
+          this.state &&
+          this.state.dailyChest &&
+          this.state.dailyChest.completed100Celebrated
+        );
+        if (stateFlag) return true;
+        try {
+          return localStorage.getItem(this.getCollection100StorageKey()) === '1';
+        } catch (_) {
+          return false;
+        }
+      }
+
+      markCelebratedCollection100() {
+        if (!this.state) return;
+        if (!this.state.dailyChest || typeof this.state.dailyChest !== 'object') {
+          this.state.dailyChest = {
+            lastOpenedDate: '',
+            collectedIds: [],
+            itemCounts: {},
+            totalOpened: 0
+          };
+        }
+        this.state.dailyChest.completed100Celebrated = true;
+        try {
+          localStorage.setItem(this.getCollection100StorageKey(), '1');
+        } catch (_) {}
+      }
+
+      getCollectedTreasureCount() {
+        const dc = (this.state && this.state.dailyChest) || {};
+        const ids = new Set(
+          Array.isArray(dc.collectedIds)
+            ? dc.collectedIds.map((n) => Number(n)).filter((n) => n >= 1 && n <= 100)
+            : []
+        );
+        const counts = dc.itemCounts && typeof dc.itemCounts === 'object' ? dc.itemCounts : {};
+        Object.entries(counts).forEach(([idKey, qty]) => {
+          const n = Number(idKey);
+          if (n >= 1 && n <= 100 && Number(qty) > 0) ids.add(n);
+        });
+        return ids.size;
+      }
+
+      triggerCollection100Celebration(sourceLabel = '') {
+        this.markCelebratedCollection100();
+
+        const now = performance.now();
+        this.heirBirthBannerStartTime = now;
+        this.heirBirthBannerEndTime = Math.max(this.heirBirthBannerEndTime || 0, now + 5200);
+        this.heirBirthBannerTitle = '👑 全100種コンプリート達成！！';
+        this.heirBirthBannerSubtitle = '称号「もくもく川辺の守護神」解放！';
+
+        this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 4500);
+        this.nextFireworkLaunchAt = now;
+        if (typeof this.launchSingleFirework === 'function') {
+          for (let i = 0; i < 10; i++) {
+            setTimeout(() => {
+              if (typeof this.launchSingleFirework === 'function') {
+                this.launchSingleFirework();
+              }
+            }, i * 220);
+          }
+        }
+
+        if (typeof this.spawnParticles === 'function') {
+          this.spawnParticles('sparkle', 24);
+          this.spawnParticles('heart', 12);
+        }
+
+        if (this.sound && typeof this.sound.playChime === 'function') {
+          [0, 220, 440].forEach((delay) => {
+            setTimeout(() => {
+              try { this.sound.playChime(); } catch (_) {}
+            }, delay);
+          });
+        }
+
+        if (typeof this.addActivityLog === 'function') {
+          const prefix = sourceLabel ? `${sourceLabel}で` : '';
+          this.addActivityLog(
+            `👑 ${prefix}お宝図鑑 全100種コンプリートを達成しました！（称号：もくもく川辺の守護神）`,
+            '#ico-sparkle'
+          );
+        }
+
+        if (typeof this.showToast === 'function') {
+          this.showToast('👑 全100種コンプリート達成！！おめでとうございます！');
+        }
+      }
+
+      async checkAndTriggerCollection100Celebration(sourceLabel = '', saveIfTriggered = true) {
+        if (!this.state) return false;
+        const count = this.getCollectedTreasureCount();
+        if (count < 100) return false;
+        if (this.hasCelebratedCollection100()) return false;
+
+        this.triggerCollection100Celebration(sourceLabel);
+
+        if (saveIfTriggered && this.storage && typeof this.storage.saveGameData === 'function') {
+          await this.storage.saveGameData(this.state);
+        }
+        if (typeof this.renderCollectionTab === 'function') {
+          this.renderCollectionTab(true);
+        }
+        return true;
+      }
+
+      installCollection100Hooks() {
+        if (this._collection100HooksInstalled) return;
+        this._collection100HooksInstalled = true;
+
+        const wrapAsyncMethod = (methodName, sourceLabel) => {
+          const orig = this[methodName];
+          if (typeof orig !== 'function') return;
+          this[methodName] = async (...args) => {
+            const res = await orig.apply(this, args);
+            try {
+              await this.checkAndTriggerCollection100Celebration(sourceLabel, false);
+            } catch (err) {
+              console.warn(`100種コンプ判定エラー(${methodName}):`, err);
+            }
+            return res;
+          };
+        };
+
+        wrapAsyncMethod('openDailyTreasureChest', '宝箱開封');
+        wrapAsyncMethod('claimGiftById', 'お裾分け受取');
+        wrapAsyncMethod('executeGenerationChange', '世代交代ボーナス');
+
+        const origTriggerGenBonus = this.triggerGenerationBonusCelebration;
+        if (typeof origTriggerGenBonus === 'function') {
+          this.triggerGenerationBonusCelebration = (bonusResult, nextGenLabel = '', nextBeaverName = '', opts = {}) => {
+            const now = performance.now();
+            const had100Banner = Boolean(
+              this.heirBirthBannerEndTime &&
+              now < this.heirBirthBannerEndTime &&
+              this.heirBirthBannerTitle === '👑 全100種コンプリート達成！！'
+            );
+            const savedTitle = this.heirBirthBannerTitle;
+            const savedSub = this.heirBirthBannerSubtitle;
+            const savedStart = this.heirBirthBannerStartTime;
+            const savedEnd = this.heirBirthBannerEndTime;
+
+            const result = origTriggerGenBonus.call(this, bonusResult, nextGenLabel, nextBeaverName, opts);
+
+            if (had100Banner) {
+              this.heirBirthBannerTitle = savedTitle;
+              this.heirBirthBannerSubtitle = savedSub;
+              this.heirBirthBannerStartTime = savedStart;
+              this.heirBirthBannerEndTime = Math.max(savedEnd || 0, this.heirBirthBannerEndTime || 0);
+            }
+            return result;
+          };
+        }
+      }
+
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -13953,6 +14116,9 @@ async executeGenerationChange() {
       game.setLoadingState(true, '読込中。。。');
       try {
         await game.init();
+        if (typeof game.installCollection100Hooks === 'function') {
+          game.installCollection100Hooks();
+        }
         await game.cleanupMigratedSourceAfterBoot();
         if (typeof game.renderTransferStatusUI === 'function') {
           game.renderTransferStatusUI();
