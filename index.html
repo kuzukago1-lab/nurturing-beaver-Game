@@ -3232,6 +3232,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const normalizeGnawTree = (gt) => {
           if (!gt || typeof gt !== 'object') return null;
           const prog = Math.max(0, Math.min(100, Number(gt.gnawProgress) || 0));
+          const updatedAt = Math.max(
+            Number(gt.updatedAt || gt.savedAt || gt.placedAt || 0) || 0,
+            0
+          );
           return {
             placed: Boolean(gt.placed),
             gnawProgress: prog,
@@ -3239,7 +3243,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             toppled: Boolean(gt.toppled),
             toppleAngle: Number(gt.toppleAngle) || 0,
             totalToppled: Math.max(0, Math.floor(Number(gt.totalToppled) || 0)),
-            placedAt: Number(gt.placedAt || 0) || 0
+            placedAt: Number(gt.placedAt || 0) || 0,
+            updatedAt,
+            savedAt: updatedAt
           };
         };
 
@@ -3255,17 +3261,20 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               if (!raw) continue;
               const d = JSON.parse(raw);
               if (!d || typeof d !== 'object') continue;
-              const prog = Math.max(0, Math.min(100, Number(d.gnawProgress) || 0));
+              const norm = normalizeGnawTree(d);
+              if (!norm) continue;
               const meaningful = Boolean(
-                d.placed || prog > 0 || d.readyToTopple || d.toppled || Number(d.totalToppled) > 0
+                norm.placed || norm.gnawProgress > 0 || norm.readyToTopple || norm.toppled || norm.totalToppled > 0
               );
               if (!meaningful) continue;
-              if (!best || (Number(d.savedAt) || 0) >= (Number(best.savedAt) || 0)) {
-                best = d;
+              const bestTs = best ? Number(best.updatedAt || best.savedAt || best.placedAt || 0) : -1;
+              const curTs = Number(norm.updatedAt || norm.savedAt || norm.placedAt || 0);
+              if (!best || curTs >= bestTs) {
+                best = norm;
               }
             } catch (_) {}
           }
-          return normalizeGnawTree(best);
+          return best;
         };
 
         const mergeGnawTreeData = (primaryData, secondaryData) => {
@@ -3283,6 +3292,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           let chosen = pGt || sGt || lGt || bGt;
           if (activeOrProgressed.length > 0) {
             activeOrProgressed.sort((a, b) => {
+              const tsA = Number(a.updatedAt || a.savedAt || a.placedAt || 0);
+              const tsB = Number(b.updatedAt || b.savedAt || b.placedAt || 0);
+              if (tsB !== tsA) return tsB - tsA;
               const rankA = (a.placed ? 2 : 0) + (a.readyToTopple ? 1 : 0);
               const rankB = (b.placed ? 2 : 0) + (b.readyToTopple ? 1 : 0);
               if (rankB !== rankA) return rankB - rankA;
@@ -3299,9 +3311,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               lGt ? lGt.totalToppled : 0,
               bGt ? bGt.totalToppled : 0
             );
+            const nowTs = Math.max(Number(chosen.updatedAt || chosen.savedAt || 0), Date.now());
+            chosen.updatedAt = nowTs;
+            chosen.savedAt = nowTs;
             primaryData.gnawTree = chosen;
             try {
-              const payload = JSON.stringify({ ...chosen, savedAt: Date.now() });
+              const payload = JSON.stringify(chosen);
               localStorage.setItem(`${this.storageKey}_gnaw_tree_v1`, payload);
               localStorage.setItem('beaver_ranch_save_gnaw_tree_v1', payload);
             } catch (_) {}
