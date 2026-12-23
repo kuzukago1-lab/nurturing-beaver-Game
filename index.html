@@ -14466,6 +14466,10 @@ async executeGenerationChange() {
           ? this.state.gnawTree
           : {};
         const gnawProgress = Math.max(0, Math.min(100, Number(cur.gnawProgress) || 0));
+        const updatedAt = Math.max(
+          Number(cur.updatedAt || cur.savedAt || cur.placedAt || 0) || 0,
+          0
+        );
         this.state.gnawTree = {
           placed: Boolean(cur.placed),
           gnawProgress,
@@ -14473,7 +14477,8 @@ async executeGenerationChange() {
           toppled: Boolean(cur.toppled),
           toppleAngle: Number(cur.toppleAngle) || 0,
           totalToppled: Math.max(0, Math.floor(Number(cur.totalToppled) || 0)),
-          placedAt: Number(cur.placedAt || 0) || 0
+          placedAt: Number(cur.placedAt || 0) || 0,
+          updatedAt
         };
 
         if (!this.gnawTreeAnim) {
@@ -14508,6 +14513,38 @@ async executeGenerationChange() {
         return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
       };
 
+      // ローカルバックアップは即時、クラウド保存はデバウンスして負荷を抑える
+      p.scheduleCloudSaveGnawTree = function (delayMs = 1500) {
+        if (this.visitingTarget || !this.state) return;
+        if (!this.storage || typeof this.storage.saveGameData !== 'function') return;
+        if (this._gnawCloudSaveTimer) clearTimeout(this._gnawCloudSaveTimer);
+        this._gnawCloudSaveTimer = setTimeout(() => {
+          this._gnawCloudSaveTimer = null;
+          if (this._gnawCloudSaving || this.visitingTarget || !this.state) return;
+          this._gnawCloudSaving = true;
+          try {
+            const pSave = this.storage.saveGameData(this.state);
+            if (pSave && typeof pSave.finally === 'function') {
+              pSave.finally(() => { this._gnawCloudSaving = false; });
+            } else {
+              this._gnawCloudSaving = false;
+            }
+          } catch (_) {
+            this._gnawCloudSaving = false;
+          }
+        }, Math.max(200, delayMs));
+      };
+
+      p.persistGnawTreeNow = function (options = {}) {
+        if (this.visitingTarget || !this.state) return;
+        this.saveGnawTreeBackup();
+        if (options.cloudImmediate) {
+          this.scheduleCloudSaveGnawTree(250);
+        } else if (options.cloudDebounced !== false) {
+          this.scheduleCloudSaveGnawTree(1800);
+        }
+      };
+
       p.placeGnawTreeWithAcorns = function () {
         const gt = this.ensureGnawTreeState();
         if (this.visitingTarget) return;
@@ -14524,12 +14561,14 @@ async executeGenerationChange() {
         }
         if (!this.consumeAcorns(cost)) return;
 
+        const now = Date.now();
         gt.placed = true;
         gt.gnawProgress = 0;
         gt.readyToTopple = false;
         gt.toppled = false;
         gt.toppleAngle = 0;
-        gt.placedAt = Date.now();
+        gt.placedAt = now;
+        gt.updatedAt = now;
 
         this.gnawTreeAnim.phase = 'idle';
         this.gnawTreeAnim.gnawCooldown = 90;
@@ -14544,25 +14583,25 @@ async executeGenerationChange() {
         }
         if (typeof this.showToast === 'function') this.showToast('どんぐり100個で太い木を設置しました！');
         if (typeof this.updateUI === 'function') this.updateUI();
-        if (this.storage && typeof this.storage.saveGameData === 'function') this.storage.saveGameData(this.state);
+        this.persistGnawTreeNow({ cloudImmediate: true });
         this.syncGnawTreeBadgeUI();
       };
 
       p.handleGnawTreeTap = function () {
-        if (this.visitingTarget) return; // ← これを追加
+        if (this.visitingTarget) return;
         const gt = this.ensureGnawTreeState();
         if (!gt.placed) return;
 
         if (gt.readyToTopple && !gt.toppled) {
+          const now = Date.now();
           gt.readyToTopple = false;
           gt.toppled = true;
           gt.totalToppled += 1;
+          gt.updatedAt = now;
 
-          // ▼ 流木 +100 加算
           if (this.state && this.state.user) {
             this.state.user.wood = Math.max(0, Math.floor(Number(this.state.user.wood) || 0)) + 100;
           }
-          // ▲ ここまで
 
           this.gnawTreeAnim.phase = 'toppling';
           this.gnawTreeAnim.shakeTimer = 24;
@@ -14601,8 +14640,7 @@ async executeGenerationChange() {
             this.showToast(`木が倒れた！流木+100（累計${gt.totalToppled}本）どんぐり100個で再設置できます`);
           }
           if (typeof this.updateUI === 'function') this.updateUI();
-          if (typeof this.saveGnawTreeBackup === 'function') this.saveGnawTreeBackup();
-          if (this.storage && typeof this.storage.saveGameData === 'function') this.storage.saveGameData(this.state);
+          this.persistGnawTreeNow({ cloudImmediate: true });
           this.syncGnawTreeBadgeUI();
           return;
         }
@@ -14637,6 +14675,19 @@ async executeGenerationChange() {
             this.handleGnawTreeTap();
           }
         }, true);
+
+        if (!window._gnawTreeLifecycleBound) {
+          window._gnawTreeLifecycleBound = true;
+          const flushBackupOnly = () => {
+            const g = window.__BEAVER_GAME__;
+            if (!g || g.visitingTarget) return;
+            if (typeof g.saveGnawTreeBackup === 'function') g.saveGnawTreeBackup();
+          };
+          window.addEventListener('pagehide', flushBackupOnly);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushBackupOnly();
+          });
+        }
       };
 
       p.syncGnawTreeBadgeUI = function () {
@@ -14754,7 +14805,6 @@ async executeGenerationChange() {
           return;
         }
 
-        // 謎ストップ・昼寝中は進行・チップ・シェイクを止める
         if (isMysteryStopped) {
           clearGnawFlag();
           if (anim.phase === 'gnawing') {
@@ -14764,7 +14814,6 @@ async executeGenerationChange() {
           return;
         }
 
-        // リンゴ等の餌やり中は進行を止め、食べ終わったら少し休んで再開させる
         if (isFeedingNow) {
           clearGnawFlag();
           if (anim.phase === 'approaching' || anim.phase === 'gnawing') {
@@ -14828,8 +14877,9 @@ async executeGenerationChange() {
           if (anim.gnawTickTimer % 28 === 0) {
             const prevProgress = gt.gnawProgress;
             gt.gnawProgress = Math.min(100, gt.gnawProgress + 7);
+            gt.updatedAt = Date.now();
+            this.saveGnawTreeBackup();
 
-            // ダム建築側の演出・SE・パーティクルに揃える
             anim.shakeTimer = 14;
             anim.shakeDuration = 14;
             if (typeof this.triggerBeaverAction === 'function') {
@@ -14865,6 +14915,7 @@ async executeGenerationChange() {
             if (prevProgress < 100 && gt.gnawProgress >= 100) {
               gt.gnawProgress = 100;
               gt.readyToTopple = true;
+              gt.updatedAt = Date.now();
               anim.phase = 'ready';
               anim._gnawLoggedStart = false;
               clearGnawFlag();
@@ -14885,9 +14936,7 @@ async executeGenerationChange() {
               if (typeof this.showToast === 'function') {
                 this.showToast('100%噛じり達成！木をタップして倒そう！');
               }
-              if (this.storage && typeof this.storage.saveGameData === 'function') {
-                this.storage.saveGameData(this.state);
-              }
+              this.persistGnawTreeNow({ cloudImmediate: true });
               if (typeof this.syncGnawTreeBadgeUI === 'function') {
                 this.syncGnawTreeBadgeUI();
               }
@@ -14900,9 +14949,7 @@ async executeGenerationChange() {
             anim.gnawCooldown = 260 + Math.floor(Math.random() * 220);
             anim._gnawLoggedStart = false;
             clearGnawFlag();
-            if (this.storage && typeof this.storage.saveGameData === 'function') {
-              this.storage.saveGameData(this.state);
-            }
+            this.persistGnawTreeNow({ cloudDebounced: true });
           }
         }
       };
@@ -14919,7 +14966,7 @@ async executeGenerationChange() {
         this.updateGnawTreeRandomBehavior();
         const anim = this.gnawTreeAnim;
         const r = this.getGnawTreeHitRect();
-        const offsetY = 16; // ← 下げる量（10〜24 で微調整）
+        const offsetY = 16;
         const drawBaseY = r.baseY + offsetY;
         if (anim && anim.shakeTimer > 0) anim.shakeTimer -= 1;
 
@@ -15069,6 +15116,8 @@ async executeGenerationChange() {
           gt.toppleAngle = 0;
           gt.gnawProgress = 0;
           gt.readyToTopple = false;
+          gt.updatedAt = Date.now();
+          this.persistGnawTreeNow({ cloudImmediate: true });
           this.syncGnawTreeBadgeUI();
         }
 
@@ -15092,7 +15141,6 @@ async executeGenerationChange() {
           ctx.restore();
         }
 
-        // ▼ ここに入れる ▼
         if (anim && Array.isArray(anim.popups) && anim.popups.length > 0) {
           ctx.save();
           anim.popups.forEach((pItem) => {
@@ -15102,7 +15150,6 @@ async executeGenerationChange() {
 
             const maxLife = pItem.maxLife || 130;
             const ratio = Math.max(0, Math.min(1, pItem.life / maxLife));
-            // 残り35%くらいまではしっかり見せてから、後半にかけてゆっくり消す
             const fadeRatio = Math.min(1, ratio / 0.65);
             const alpha = fadeRatio * fadeRatio * (3 - 2 * fadeRatio);
 
@@ -15122,7 +15169,6 @@ async executeGenerationChange() {
           anim.popups = anim.popups.filter((pItem) => pItem.life > 0);
           ctx.restore();
         }
-        // ▲ ここまで ▲
       };
 
       const origDrawBeaver = p.drawBeaver;
@@ -15178,40 +15224,53 @@ async executeGenerationChange() {
         if (this.visitingTarget || !this.state || !this.state.gnawTree) return;
         try {
           const gt = this.ensureGnawTreeState();
-          localStorage.setItem(this.getGnawTreeBackupKey(), JSON.stringify({
-            ...gt,
-            savedAt: Date.now()
-          }));
+          const now = Date.now();
+          gt.updatedAt = Math.max(Number(gt.updatedAt) || 0, now);
+          const payload = JSON.stringify({ ...gt, savedAt: gt.updatedAt });
+          if (payload === this._lastGnawBackupPayload) return;
+          this._lastGnawBackupPayload = payload;
+          localStorage.setItem(this.getGnawTreeBackupKey(), payload);
         } catch (_) {}
       };
 
       p.restoreGnawTreeFromBackupIfMissing = function () {
         if (this.visitingTarget || !this.state) return;
-        const cur = this.state.gnawTree;
-        const hasStateTree = Boolean(
-          cur && typeof cur === 'object' &&
-          (cur.placed || Number(cur.gnawProgress) > 0 || cur.readyToTopple || cur.toppled || Number(cur.totalToppled) > 0)
-        );
-        if (hasStateTree) {
-          this.saveGnawTreeBackup();
-          return;
-        }
         try {
           const raw = localStorage.getItem(this.getGnawTreeBackupKey());
-          if (!raw) return;
+          if (!raw) {
+            this.ensureGnawTreeState();
+            return;
+          }
           const bak = JSON.parse(raw);
           if (!bak || typeof bak !== 'object') return;
-          const progress = Math.max(0, Math.min(100, Number(bak.gnawProgress) || 0));
-          if (bak.placed || progress > 0 || bak.readyToTopple || bak.toppled || Number(bak.totalToppled) > 0) {
+
+          const bakTs = Number(bak.savedAt || bak.updatedAt || bak.placedAt || 0);
+          const cur = this.state.gnawTree || {};
+          const curTs = Number(cur.updatedAt || cur.savedAt || cur.placedAt || 0);
+          const curHasTree = Boolean(
+            cur.placed || Number(cur.gnawProgress) > 0 || cur.readyToTopple || cur.toppled
+          );
+          const bakHasTree = Boolean(
+            bak.placed || Number(bak.gnawProgress) > 0 || bak.readyToTopple || bak.toppled
+          );
+
+          if ((!curHasTree && bakHasTree) || (bakHasTree && bakTs > curTs + 500)) {
+            const progress = Math.max(0, Math.min(100, Number(bak.gnawProgress) || 0));
             this.state.gnawTree = {
               placed: Boolean(bak.placed),
               gnawProgress: progress,
               readyToTopple: Boolean(bak.readyToTopple || progress >= 100),
               toppled: Boolean(bak.toppled),
               toppleAngle: Number(bak.toppleAngle) || 0,
-              totalToppled: Math.max(0, Math.floor(Number(bak.totalToppled) || 0)),
-              placedAt: Number(bak.placedAt || 0) || 0
+              totalToppled: Math.max(
+                Math.floor(Number(cur.totalToppled) || 0),
+                Math.floor(Number(bak.totalToppled) || 0)
+              ),
+              placedAt: Number(bak.placedAt || 0) || 0,
+              updatedAt: bakTs || Date.now()
             };
+          } else if (curHasTree) {
+            this.saveGnawTreeBackup();
           }
         } catch (_) {}
       };
@@ -15223,8 +15282,14 @@ async executeGenerationChange() {
           const game = window.__BEAVER_GAME__;
           if (game && !game.visitingTarget && state && state.gnawTree) {
             try {
+              const now = Date.now();
+              state.gnawTree.updatedAt = Math.max(Number(state.gnawTree.updatedAt) || 0, now);
               const key = `${this.storageKey || 'beaver_ranch_save'}_gnaw_tree_v1`;
-              localStorage.setItem(key, JSON.stringify({ ...state.gnawTree, savedAt: Date.now() }));
+              const payload = JSON.stringify({ ...state.gnawTree, savedAt: state.gnawTree.updatedAt });
+              if (payload !== game._lastGnawBackupPayload) {
+                game._lastGnawBackupPayload = payload;
+                localStorage.setItem(key, payload);
+              }
             } catch (_) {}
           }
           const res = await origSaveGameData.call(this, state, ...args);
@@ -15255,6 +15320,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
