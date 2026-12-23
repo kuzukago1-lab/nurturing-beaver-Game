@@ -3227,10 +3227,93 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       async loadGameData() {
         let localData = null;
         let localRetiredWeightMap = new Map();
+        let localRawGnawTree = null;
+
+        const normalizeGnawTree = (gt) => {
+          if (!gt || typeof gt !== 'object') return null;
+          const prog = Math.max(0, Math.min(100, Number(gt.gnawProgress) || 0));
+          return {
+            placed: Boolean(gt.placed),
+            gnawProgress: prog,
+            readyToTopple: Boolean(gt.readyToTopple || prog >= 100),
+            toppled: Boolean(gt.toppled),
+            toppleAngle: Number(gt.toppleAngle) || 0,
+            totalToppled: Math.max(0, Math.floor(Number(gt.totalToppled) || 0)),
+            placedAt: Number(gt.placedAt || 0) || 0
+          };
+        };
+
+        const readGnawTreeBackup = () => {
+          const keys = Array.from(new Set([
+            `${this.storageKey}_gnaw_tree_v1`,
+            'beaver_ranch_save_gnaw_tree_v1'
+          ]));
+          let best = null;
+          for (const k of keys) {
+            try {
+              const raw = localStorage.getItem(k);
+              if (!raw) continue;
+              const d = JSON.parse(raw);
+              if (!d || typeof d !== 'object') continue;
+              const prog = Math.max(0, Math.min(100, Number(d.gnawProgress) || 0));
+              const meaningful = Boolean(
+                d.placed || prog > 0 || d.readyToTopple || d.toppled || Number(d.totalToppled) > 0
+              );
+              if (!meaningful) continue;
+              if (!best || (Number(d.savedAt) || 0) >= (Number(best.savedAt) || 0)) {
+                best = d;
+              }
+            } catch (_) {}
+          }
+          return normalizeGnawTree(best);
+        };
+
+        const mergeGnawTreeData = (primaryData, secondaryData) => {
+          if (!primaryData || typeof primaryData !== 'object') return primaryData;
+          const pGt = normalizeGnawTree(primaryData.gnawTree);
+          const sGt = normalizeGnawTree(secondaryData && secondaryData.gnawTree);
+          const lGt = normalizeGnawTree(localRawGnawTree);
+          const bGt = readGnawTreeBackup();
+
+          const candidates = [pGt, sGt, lGt, bGt].filter(Boolean);
+          const activeOrProgressed = candidates.filter(
+            (g) => g.placed || g.gnawProgress > 0 || g.readyToTopple || g.toppled
+          );
+
+          let chosen = pGt || sGt || lGt || bGt;
+          if (activeOrProgressed.length > 0) {
+            activeOrProgressed.sort((a, b) => {
+              const rankA = (a.placed ? 2 : 0) + (a.readyToTopple ? 1 : 0);
+              const rankB = (b.placed ? 2 : 0) + (b.readyToTopple ? 1 : 0);
+              if (rankB !== rankA) return rankB - rankA;
+              if (b.gnawProgress !== a.gnawProgress) return b.gnawProgress - a.gnawProgress;
+              return b.totalToppled - a.totalToppled;
+            });
+            chosen = { ...activeOrProgressed[0] };
+          }
+
+          if (chosen) {
+            chosen.totalToppled = Math.max(
+              pGt ? pGt.totalToppled : 0,
+              sGt ? sGt.totalToppled : 0,
+              lGt ? lGt.totalToppled : 0,
+              bGt ? bGt.totalToppled : 0
+            );
+            primaryData.gnawTree = chosen;
+            try {
+              const payload = JSON.stringify({ ...chosen, savedAt: Date.now() });
+              localStorage.setItem(`${this.storageKey}_gnaw_tree_v1`, payload);
+              localStorage.setItem('beaver_ranch_save_gnaw_tree_v1', payload);
+            } catch (_) {}
+          }
+          return primaryData;
+        };
+
         try {
           const raw = localStorage.getItem(this.storageKey);
           if (raw) {
             const parsedLocal = JSON.parse(raw);
+            localRawGnawTree = normalizeGnawTree(parsedLocal?.gnawTree);
             if (Array.isArray(parsedLocal?.beaverHistory)) {
               parsedLocal.beaverHistory.forEach((item) => {
                 const gen = Number(item?.generation ?? item?.generationNumber);
@@ -3241,6 +3324,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               });
             }
             localData = this.normalizeLoadedData(parsedLocal);
+            if (localRawGnawTree && !localData.gnawTree) {
+              localData.gnawTree = { ...localRawGnawTree };
+            }
             localData.beaverHistory = this.normalizeBeaverHistoryArray(parsedLocal?.beaverHistory).map((item) => {
               const gen = Number(item?.generation ?? item?.generationNumber);
               const curW = Number(item?.retiredWeight);
@@ -3441,6 +3527,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 });
 
               const cloudData = this.normalizeLoadedData(rawCloud);
+              if (rawCloud.gnawTree && !cloudData.gnawTree) {
+                cloudData.gnawTree = normalizeGnawTree(rawCloud.gnawTree);
+              }
               cloudData.user.uid = this.uid;
 
               // クラウド側に beaverHistory 配列が存在する場合はクラウド側を正とする（削除した世代の復活防止）
@@ -3473,6 +3562,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   cloudData.activityLogs
                 );
                 await mergeRemoteGuestbook(localData);
+                mergeGnawTreeData(localData, cloudData);
                 localStorage.setItem(this.storageKey, JSON.stringify(localData));
                 this.updateSyncBadge('オンライン同期済 (Firebase)', true);
                 return localData;
@@ -3482,6 +3572,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   cloudData.activityLogs = localData.activityLogs;
                 }
               await mergeRemoteGuestbook(cloudData);
+              mergeGnawTreeData(cloudData, localData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
               return cloudData;
@@ -3500,6 +3591,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             });
             base.user.accountId = await this.reserveUniqueAccountId(base.user.accountId, this.uid);
             await mergeRemoteGuestbook(base);
+            mergeGnawTreeData(base, localData);
             localStorage.setItem(this.storageKey, JSON.stringify(base));
             await this.saveGameData(base);
             this.updateSyncBadge('オンライン同期済 (Firebase)', true);
@@ -3531,6 +3623,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
             .slice(0, 50);
         }
+        mergeGnawTreeData(fallbackData, localData);
         return fallbackData;
       }
 
@@ -8661,73 +8754,82 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.applyDefaultManualFeedMode();
 
         if (this.canvas) {
-          this.canvas.addEventListener('click', (e) => {
-            const rect = this.canvas.getBoundingClientRect();
-            const scale = this.currentZoomScale || 1;
-            const px = (e.clientX - rect.left) / scale;
-            const py = (e.clientY - rect.top) / scale;
-            const canvasW = Math.max(1, this.width || rect.width / scale);
-            const canvasH = Math.max(1, this.height || rect.height / scale);
-            const waterY = canvasH * 0.56;
+              this.canvas.addEventListener('click', (e) => {
+                const rect = this.canvas.getBoundingClientRect();
+                const scale = this.currentZoomScale || 1;
+                const px = (e.clientX - rect.left) / scale;
+                const py = (e.clientY - rect.top) / scale;
+                const canvasW = Math.max(1, this.width || rect.width / scale);
+                const canvasH = Math.max(1, this.height || rect.height / scale);
+                const waterY = canvasH * 0.56;
 
-            if (this.directFeedMode && this.pendingDirectFeed && !this.pendingDirectFeed.arrived) {
-              const visualRatioX = (e.clientX - rect.left) / Math.max(1, rect.width);
-              const clampedXRatio = Math.max(0.22, Math.min(0.88, visualRatioX));
-              const clampedY = Math.max(waterY + 6, Math.min(canvasH - 16, Math.max(py, waterY + 10)));
+                if (typeof this.isPointInGnawTree === 'function' && this.isPointInGnawTree(px, py)) {
+                  if (typeof this.handleGnawTreeTap === 'function') {
+                    this.handleGnawTreeTap();
+                  } else if (typeof this.handleGnawTreeAction === 'function') {
+                    this.handleGnawTreeAction();
+                  }
+                  return;
+                }
 
-              this.pendingDirectFeed.xRatio = clampedXRatio;
-              this.pendingDirectFeed.y = clampedY;
-              this.pendingDirectFeed.placed = true;
-              this.pendingDirectFeed.arrived = false;
+                if (this.directFeedMode && this.pendingDirectFeed && !this.pendingDirectFeed.arrived) {
+                  const visualRatioX = (e.clientX - rect.left) / Math.max(1, rect.width);
+                  const clampedXRatio = Math.max(0.22, Math.min(0.88, visualRatioX));
+                  const clampedY = Math.max(waterY + 6, Math.min(canvasH - 16, Math.max(py, waterY + 10)));
 
-              if (this.beaverAnim.action === 'sleep') {
-                this.wakeBeaverFromDam(false);
-              }
-              this.beaverAnim.targetXRatio = clampedXRatio;
-              this.beaverAnim.facing = clampedXRatio >= this.beaverAnim.xRatio ? 1 : -1;
-              this.beaverAnim.frontLookTimer = 0;
-              this.beaverAnim.pendingDirectFeedEat = null;
-              if (typeof this.setFeedGesture === 'function') {
-                this.setFeedGesture('placed_react', 26, 'approaching');
-              } else if (this.beaverAnim) {
-                this.beaverAnim.feedGesture = 'placed_react';
-                this.beaverAnim.feedGestureTimer = 26;
-                this.beaverAnim.feedGestureDuration = 26;
-                this.beaverAnim.feedStage = 'approaching';
-              }
-              this.triggerBeaverAction('swim', 240);
-              this.spawnRipple(canvasW * clampedXRatio, clampedY);
-              this.sound.playPop(420);
-              return;
+                  this.pendingDirectFeed.xRatio = clampedXRatio;
+                  this.pendingDirectFeed.y = clampedY;
+                  this.pendingDirectFeed.placed = true;
+                  this.pendingDirectFeed.arrived = false;
+
+                  if (this.beaverAnim.action === 'sleep') {
+                    this.wakeBeaverFromDam(false);
+                  }
+                  this.beaverAnim.targetXRatio = clampedXRatio;
+                  this.beaverAnim.facing = clampedXRatio >= this.beaverAnim.xRatio ? 1 : -1;
+                  this.beaverAnim.frontLookTimer = 0;
+                  this.beaverAnim.pendingDirectFeedEat = null;
+                  if (typeof this.setFeedGesture === 'function') {
+                    this.setFeedGesture('placed_react', 26, 'approaching');
+                  } else if (this.beaverAnim) {
+                    this.beaverAnim.feedGesture = 'placed_react';
+                    this.beaverAnim.feedGestureTimer = 26;
+                    this.beaverAnim.feedGestureDuration = 26;
+                    this.beaverAnim.feedStage = 'approaching';
+                  }
+                  this.triggerBeaverAction('swim', 240);
+                  this.spawnRipple(canvasW * clampedXRatio, clampedY);
+                  this.sound.playPop(420);
+                  return;
+                }
+
+                const bx = canvasW * this.beaverAnim.xRatio;
+                const by = canvasH * 0.56 + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
+                const dist = Math.hypot(px - bx, py - by);
+
+                if (dist < 48) {
+                  if (this.beaverAnim.action === 'sleep') {
+                    this.wakeBeaverFromDam(true);
+                  }
+                  this.triggerBeaverAction('happy', 90);
+                  this.beaverAnim.frontLookTimer = 90;
+                  this.spawnParticles('heart', 5);
+                  this.sound.playPop(520);
+                } else {
+                  if (this.beaverAnim.action === 'sleep') {
+                    this.wakeBeaverFromDam(false);
+                  }
+                  const ratioX = Math.max(0.22, Math.min(0.72, px / canvasW));
+                  this.beaverAnim.targetXRatio = ratioX;
+                  this.beaverAnim.facing = ratioX >= this.beaverAnim.xRatio ? 1 : -1;
+                  this.beaverAnim.frontLookTimer = 0;
+                  this.triggerBeaverAction('swim', 110);
+                  this.spawnRipple(px, py);
+                  this.sound.playPop(330);
+                }
+              });
             }
-
-            const bx = canvasW * this.beaverAnim.xRatio;
-            const by = canvasH * 0.56 + 12 + this.beaverAnim.yOffset + this.beaverAnim.bobOffset;
-            const dist = Math.hypot(px - bx, py - by);
-
-            if (dist < 48) {
-              if (this.beaverAnim.action === 'sleep') {
-                this.wakeBeaverFromDam(true);
-              }
-              this.triggerBeaverAction('happy', 90);
-              this.beaverAnim.frontLookTimer = 90;
-              this.spawnParticles('heart', 5);
-              this.sound.playPop(520);
-            } else {
-              if (this.beaverAnim.action === 'sleep') {
-                this.wakeBeaverFromDam(false);
-              }
-              const ratioX = Math.max(0.22, Math.min(0.72, px / canvasW));
-              this.beaverAnim.targetXRatio = ratioX;
-              this.beaverAnim.facing = ratioX >= this.beaverAnim.xRatio ? 1 : -1;
-              this.beaverAnim.frontLookTimer = 0;
-              this.triggerBeaverAction('swim', 110);
-              this.spawnRipple(px, py);
-              this.sound.playPop(330);
-            }
-          });
-        }
-      }
+          }
 
       spawnRipple(x, y) {
         this.ripples.push({ x, y, radius: 6, maxRadius: 48, alpha: 0.7 });
@@ -8959,6 +9061,9 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         this.updateVisitActionButtonsState();
         if (typeof this.syncHeirBeaverButtonUI === 'function') {
           this.syncHeirBeaverButtonUI();
+        }
+        if (typeof this.syncGnawTreeBadgeUI === 'function') {
+          this.syncGnawTreeBadgeUI();
         }
       }
 
@@ -10107,6 +10212,10 @@ renderGuestbook() {
         ctx.lineTo(0, h);
         ctx.closePath();
         ctx.fill();
+
+        if (typeof this.drawGnawTree === 'function') {
+          this.drawGnawTree(ctx, w, waterY);
+        }
 
         const activeBeaverObj = this.visitingTarget ? this.visitingTarget : this.state.beaver;
         const activeDamLv = activeBeaverObj.damLevel;
@@ -11347,7 +11456,7 @@ renderGuestbook() {
           ctx.fill();
         }
 
-        if (isEating) {
+        if (isEating && !this.beaverAnim?.gnawingTree && !isEatQuestionPaused) {
           const munchBob = Math.sin(this.time * 20) * 1.3;
           if (this.beaverAnim.eatingItem === 'branch') {
             this.drawBranchIllustration(ctx, 16.5, 17.5 + munchBob, 0.95, -0.25 + Math.sin(this.time * 20) * 0.08);
@@ -11579,7 +11688,8 @@ renderGuestbook() {
           }
         });
 
-        if (isEating) {
+        const isFrontEatQuestionPaused = !this.visitingTarget && ((this.beaverAnim && this.beaverAnim.eatQuestionTimer) || 0) > 0;
+        if (isEating && !this.beaverAnim?.gnawingTree && !isFrontEatQuestionPaused) {
           const munchBob = Math.sin(this.time * 20) * 1.2;
           if (this.beaverAnim.eatingItem === 'branch') {
             this.drawBranchIllustration(ctx, 0, 17.2 + munchBob, 1.0, Math.sin(this.time * 20) * 0.08);
@@ -14130,6 +14240,14 @@ async executeGenerationChange() {
   </script>
 
   <script>
+    // ▼ ここに保険の DOMContentLoaded を入れる ▼
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => {
+        const g = window.__BEAVER_GAME__;
+        if (g && typeof g.syncGnawTreeBadgeUI === 'function') g.syncGnawTreeBadgeUI();
+      }, 300);
+    });
+
     // 既存のサウンドON/OFFボタンの文言を「サウンド設定」にし、モーダルを開く動作へつなぐヘルパー
     function bindSoundSettingsUI(soundEngine, triggerButtonSelectorOrEl) {
       if (!soundEngine) return;
@@ -14250,9 +14368,895 @@ async executeGenerationChange() {
 
       syncControls();
     }
+
+    (function installGnawTreePrototype() {
+      if (typeof BeaverGame === 'undefined' || !BeaverGame.prototype) return;
+      const p = BeaverGame.prototype;
+      if (p._gnawTreeInstalled) return;
+      p._gnawTreeInstalled = true;
+
+      p.getAcornCount = function () {
+        const st = this.state || {};
+        const user = st.user || {};
+
+        const pickNum = (v) => {
+          if (typeof v === 'number' && Number.isFinite(v)) return Math.floor(v);
+          if (typeof v === 'string') {
+            const m = v.replace(/,/g, '').match(/-?\d+/);
+            if (m) return Math.floor(Number(m[0]));
+          }
+          return null;
+        };
+
+        const directKeys = [
+          [user, 'coins'],
+          [user, 'acorns'],
+          [user, 'shinyAcorns'],
+          [user, 'shinyAcornCount'],
+          [user, 'acornCount'],
+          [st, 'coins'],
+          [st, 'acorns'],
+          [st, 'shinyAcorns'],
+          [st, 'shinyAcornCount'],
+          [st, 'acornCount']
+        ];
+        for (const [obj, key] of directKeys) {
+          if (obj && key in obj) {
+            const n = pickNum(obj[key]);
+            if (n !== null && n >= 0) return n;
+          }
+        }
+
+        const counts = (st.dailyChest && st.dailyChest.itemCounts) || {};
+        let sum = 0;
+        for (const k of [1, 2, 3]) {
+          const n = pickNum(counts[k]);
+          if (n && n > 0) sum += n;
+        }
+        return sum;
+      };
+
+      p.consumeAcorns = function (amount) {
+        const need = Math.max(0, Math.floor(Number(amount) || 0));
+        if (this.getAcornCount() < need) return false;
+
+        const st = this.state || {};
+        const user = st.user || {};
+
+        const trySubtract = (obj, key) => {
+          if (!obj || !(key in obj)) return false;
+          const cur = Math.floor(Number(String(obj[key]).replace(/,/g, '')) || 0);
+          if (cur >= need) {
+            obj[key] = cur - need;
+            return true;
+          }
+          return false;
+        };
+
+        if (
+          trySubtract(user, 'coins') ||
+          trySubtract(user, 'acorns') ||
+          trySubtract(user, 'shinyAcorns') ||
+          trySubtract(user, 'shinyAcornCount') ||
+          trySubtract(user, 'acornCount') ||
+          trySubtract(st, 'coins') ||
+          trySubtract(st, 'acorns') ||
+          trySubtract(st, 'shinyAcorns') ||
+          trySubtract(st, 'shinyAcornCount') ||
+          trySubtract(st, 'acornCount')
+        ) {
+          return true;
+        }
+
+        const counts = (st.dailyChest && st.dailyChest.itemCounts) || {};
+        let remaining = need;
+        for (const k of [1, 2, 3]) {
+          const cur = Math.max(0, Math.floor(Number(counts[k]) || 0));
+          const take = Math.min(cur, remaining);
+          counts[k] = cur - take;
+          remaining -= take;
+          if (remaining <= 0) break;
+        }
+        return remaining <= 0;
+      };
+
+      p.ensureGnawTreeState = function () {
+        if (!this.state) this.state = {};
+        const cur = this.state.gnawTree && typeof this.state.gnawTree === 'object'
+          ? this.state.gnawTree
+          : {};
+        const gnawProgress = Math.max(0, Math.min(100, Number(cur.gnawProgress) || 0));
+        this.state.gnawTree = {
+          placed: Boolean(cur.placed),
+          gnawProgress,
+          readyToTopple: Boolean(cur.readyToTopple || gnawProgress >= 100),
+          toppled: Boolean(cur.toppled),
+          toppleAngle: Number(cur.toppleAngle) || 0,
+          totalToppled: Math.max(0, Math.floor(Number(cur.totalToppled) || 0)),
+          placedAt: Number(cur.placedAt || 0) || 0
+        };
+
+        if (!this.gnawTreeAnim) {
+          this.gnawTreeAnim = {
+            phase: 'idle',
+            shakeTimer: 0,
+            shakeDuration: 16,
+            chips: [],
+            gnawCooldown: 240,
+            gnawTickTimer: 0,
+            toppleFade: 1
+          };
+        }
+        return this.state.gnawTree;
+      };
+
+      p.getGnawTreeHitRect = function () {
+        const w = this.width || (this.canvas && this.canvas.width) || 480;
+        const h = this.height || (this.canvas && this.canvas.height) || 300;
+        const waterY = h * 0.56;
+        const centerX = w * 0.105;
+        const baseY = waterY + 26;
+        const boxW = 78;
+        const boxH = 112;
+        return { x: centerX - boxW * 0.5, y: baseY - boxH + 10, w: boxW, h: boxH, centerX, baseY };
+      };
+
+      p.isPointInGnawTree = function (px, py) {
+        const gt = this.ensureGnawTreeState();
+        if (!gt.placed) return false;
+        const r = this.getGnawTreeHitRect();
+        return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+      };
+
+      p.placeGnawTreeWithAcorns = function () {
+        const gt = this.ensureGnawTreeState();
+        if (this.visitingTarget) return;
+        if (gt.placed && !gt.toppled) {
+          if (typeof this.showToast === 'function') this.showToast('すでに太い木が設置されています');
+          return;
+        }
+        const cost = 100;
+        if (this.getAcornCount() < cost) {
+          if (typeof this.showToast === 'function') {
+            this.showToast(`どんぐりが足りません（必要: ${cost}個 / 所持: ${this.getAcornCount()}個）`);
+          }
+          return;
+        }
+        if (!this.consumeAcorns(cost)) return;
+
+        gt.placed = true;
+        gt.gnawProgress = 0;
+        gt.readyToTopple = false;
+        gt.toppled = false;
+        gt.toppleAngle = 0;
+        gt.placedAt = Date.now();
+
+        this.gnawTreeAnim.phase = 'idle';
+        this.gnawTreeAnim.gnawCooldown = 90;
+        this.gnawTreeAnim.shakeTimer = 18;
+        this.gnawTreeAnim.shakeDuration = 18;
+        this.gnawTreeAnim.toppleFade = 1;
+
+        if (typeof this.spawnParticles === 'function') this.spawnParticles('sparkle', 8);
+        if (this.sound && typeof this.sound.playChime === 'function') this.sound.playChime();
+        if (typeof this.appendActivityLogSafe === 'function') {
+          this.appendActivityLogSafe('どんぐり100個を消費して、左岸に太いかじり木を設置しました！', '#ico-sparkle');
+        }
+        if (typeof this.showToast === 'function') this.showToast('どんぐり100個で太い木を設置しました！');
+        if (typeof this.updateUI === 'function') this.updateUI();
+        if (this.storage && typeof this.storage.saveGameData === 'function') this.storage.saveGameData(this.state);
+        this.syncGnawTreeBadgeUI();
+      };
+
+      p.handleGnawTreeTap = function () {
+        if (this.visitingTarget) return; // ← これを追加
+        const gt = this.ensureGnawTreeState();
+        if (!gt.placed) return;
+
+        if (gt.readyToTopple && !gt.toppled) {
+          gt.readyToTopple = false;
+          gt.toppled = true;
+          gt.totalToppled += 1;
+
+          // ▼ 流木 +100 加算
+          if (this.state && this.state.user) {
+            this.state.user.wood = Math.max(0, Math.floor(Number(this.state.user.wood) || 0)) + 100;
+          }
+          // ▲ ここまで
+
+          this.gnawTreeAnim.phase = 'toppling';
+          this.gnawTreeAnim.shakeTimer = 24;
+          this.gnawTreeAnim.shakeDuration = 24;
+          this.gnawTreeAnim.toppleFade = 1;
+
+          const r = this.getGnawTreeHitRect();
+          this.gnawTreeAnim.popups = this.gnawTreeAnim.popups || [];
+          this.gnawTreeAnim.popups.push({
+            text: '流木+100ゲット！',
+            x: r.centerX + 8,
+            y: r.baseY - 62,
+            vy: -0.65,
+            life: 130,
+            maxLife: 130
+          });
+          for (let i = 0; i < 16; i++) {
+            this.gnawTreeAnim.chips.push({
+              x: r.centerX + (Math.random() - 0.5) * 18,
+              y: r.baseY - 40 - Math.random() * 25,
+              vx: 1.5 + Math.random() * 3.5,
+              vy: -2.8 - Math.random() * 2.5,
+              rot: Math.random() * Math.PI * 2,
+              vRot: (Math.random() - 0.5) * 0.3,
+              size: 3.5 + Math.random() * 3,
+              life: 36 + Math.floor(Math.random() * 16)
+            });
+          }
+          if (typeof this.spawnRipple === 'function') this.spawnRipple(r.centerX + 26, r.baseY + 10);
+          if (typeof this.spawnParticles === 'function') this.spawnParticles('wood', 10);
+          if (this.sound && typeof this.sound.playChime === 'function') this.sound.playChime();
+          if (typeof this.appendActivityLogSafe === 'function') {
+            this.appendActivityLogSafe('100%噛じり達成の木をタップして倒し、流木+100を獲得しました！', '#ico-sparkle');
+          }
+          if (typeof this.showToast === 'function') {
+            this.showToast(`木が倒れた！流木+100（累計${gt.totalToppled}本）どんぐり100個で再設置できます`);
+          }
+          if (typeof this.updateUI === 'function') this.updateUI();
+          if (typeof this.saveGnawTreeBackup === 'function') this.saveGnawTreeBackup();
+          if (this.storage && typeof this.storage.saveGameData === 'function') this.storage.saveGameData(this.state);
+          this.syncGnawTreeBadgeUI();
+          return;
+        }
+
+        if (gt.toppled) {
+          if (typeof this.showToast === 'function') {
+            this.showToast('木は倒れています。ボタンからどんぐり100個で再設置できます');
+          }
+          return;
+        }
+
+        if (typeof this.showToast === 'function') {
+          this.showToast(`噛じり進行 ${Math.floor(gt.gnawProgress)}%（100%でタップして倒せます）`);
+        }
+      };
+
+      p.bindGnawTreeCanvasTap = function () {
+        const canvas = this.canvas || document.querySelector('canvas');
+        if (!canvas || canvas._gnawTreeTapBound) return;
+        canvas._gnawTreeTapBound = true;
+        canvas.addEventListener('pointerdown', (e) => {
+          const gt = this.ensureGnawTreeState();
+          if (!gt.placed || !gt.readyToTopple || gt.toppled) return;
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = (this.width || canvas.width || rect.width) / Math.max(1, rect.width);
+          const scaleY = (this.height || canvas.height || rect.height) / Math.max(1, rect.height);
+          const px = (e.clientX - rect.left) * scaleX;
+          const py = (e.clientY - rect.top) * scaleY;
+          const r = this.getGnawTreeHitRect();
+          if (px >= r.x - 24 && px <= r.x + r.w + 48 && py >= r.y - 54 && py <= r.y + r.h + 24) {
+            e.stopPropagation();
+            this.handleGnawTreeTap();
+          }
+        }, true);
+      };
+
+      p.syncGnawTreeBadgeUI = function () {
+        const gt = typeof this.ensureGnawTreeState === 'function'
+          ? this.ensureGnawTreeState()
+          : { placed: false, gnawProgress: 0, readyToTopple: false, toppled: false };
+        const canvasHost = (this.canvas && this.canvas.parentElement)
+          || document.getElementById('canvas-wrapper')
+          || document.body;
+        if (!canvasHost) return;
+        if (canvasHost !== document.body && window.getComputedStyle(canvasHost).position === 'static') {
+          canvasHost.style.position = 'relative';
+        }
+        let btn = document.getElementById('gnaw-tree-place-btn');
+        if (!btn) {
+          btn = document.createElement('button');
+          btn.id = 'gnaw-tree-place-btn';
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-950/95 hover:bg-amber-900 text-amber-50 border-2 border-amber-300 text-[11px] font-extrabold shadow-lg transition';
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.placeGnawTreeWithAcorns();
+          });
+        }
+        if (btn.parentElement !== canvasHost) canvasHost.appendChild(btn);
+        Object.assign(btn.style, canvasHost === document.body
+          ? { position: 'fixed', top: '16px', left: '12px', zIndex: '60' }
+          : { position: 'absolute', top: '10px', left: '10px', zIndex: '60' });
+
+        const startEl = document.getElementById('start-screen') || document.getElementById('start-screen-overlay');
+        const startHidden = !startEl || startEl.classList.contains('hidden') || window.getComputedStyle(startEl).display === 'none';
+        if (this.visitingTarget || !startHidden) {
+          btn.style.display = 'none';
+          return;
+        }
+
+        btn.style.display = 'inline-flex';
+        btn.style.alignItems = 'center';
+        const acorns = typeof this.getAcornCount === 'function' ? this.getAcornCount() : 0;
+        if (!gt.placed || gt.toppled) {
+          btn.textContent = `どんぐり100個で木を設置 (${acorns}/100)`;
+          btn.disabled = acorns < 100;
+          btn.style.opacity = acorns < 100 ? '0.6' : '1';
+        } else if (gt.readyToTopple) {
+          btn.textContent = '100%達成！木をタップして倒す';
+          btn.disabled = false;
+          btn.style.opacity = '1';
+        } else {
+          btn.textContent = `かじり木 進行 ${Math.floor(gt.gnawProgress)}%`;
+          btn.disabled = true;
+          btn.style.opacity = '0.92';
+        }
+      };
+
+      p.updateGnawTreeRandomBehavior = function () {
+        const gt = this.ensureGnawTreeState();
+        const anim = this.gnawTreeAnim;
+        const ba = this.beaverAnim;
+        if (!ba || !anim) return;
+
+        const clearGnawFlag = () => {
+          ba.gnawingTree = false;
+          if ('eatingFood' in ba) ba.eatingFood = null;
+          if ('heldFood' in ba) ba.heldFood = null;
+          if ('foodType' in ba) ba.foodType = null;
+          if ('currentFood' in ba) ba.currentFood = null;
+          if ('apple' in ba) ba.apple = null;
+          if ('food' in ba) ba.food = null;
+          if ('item' in ba && ba.item === 'apple') ba.item = null;
+        };
+
+        const isFeedingNow = Boolean(
+          (this.pendingDirectFeed && this.pendingDirectFeed.placed) ||
+          ba.pendingDirectFeedEat ||
+          ba.action === 'eat'
+        );
+
+        const isMysteryStopped = Boolean(
+          this.paused ||
+          this.isPaused ||
+          this.gamePaused ||
+          ba.paused ||
+          ba.frozen ||
+          ba.stopped ||
+          ba.isStopped ||
+          ba.stunned ||
+          (ba.eatQuestionTimer || 0) > 0 ||
+          ba.action === 'sleep' ||
+          ba.action === 'stop' ||
+          ba.action === 'stopped' ||
+          ba.action === 'freeze' ||
+          ba.action === 'frozen'
+        );
+
+        if (!gt.placed || gt.toppled || this.visitingTarget) {
+          clearGnawFlag();
+          return;
+        }
+
+        if (anim.phase === 'toppling') {
+          clearGnawFlag();
+          gt.toppleAngle = Math.min(Math.PI * 0.46, (gt.toppleAngle || 0) + 0.045);
+          if (gt.toppleAngle >= Math.PI * 0.46) {
+            anim.phase = 'idle';
+          }
+          return;
+        }
+
+        if (gt.gnawProgress >= 100 || gt.readyToTopple) {
+          gt.gnawProgress = 100;
+          gt.readyToTopple = true;
+          anim.phase = 'ready';
+          clearGnawFlag();
+          return;
+        }
+
+        // 謎ストップ・昼寝中は進行・チップ・シェイクを止める
+        if (isMysteryStopped) {
+          clearGnawFlag();
+          if (anim.phase === 'gnawing') {
+            anim.phase = 'idle';
+            anim.gnawCooldown = Math.max(anim.gnawCooldown || 0, 120);
+          }
+          return;
+        }
+
+        // リンゴ等の餌やり中は進行を止め、食べ終わったら少し休んで再開させる
+        if (isFeedingNow) {
+          clearGnawFlag();
+          if (anim.phase === 'approaching' || anim.phase === 'gnawing') {
+            anim.phase = 'idle';
+            anim.gnawTickTimer = 0;
+            anim._gnawLoggedStart = false;
+          }
+          anim.gnawCooldown = Math.max(anim.gnawCooldown || 0, 90);
+          return;
+        }
+
+        if (anim.phase === 'idle') {
+          clearGnawFlag();
+          anim.gnawCooldown = (anim.gnawCooldown ?? 180) - 1;
+          if (anim.gnawCooldown <= 0 && ba.action !== 'sleep') {
+            anim.phase = 'approaching';
+            ba.targetXRatio = 0.165;
+            ba.facing = -1;
+            ba.frontLookTimer = 0;
+            if (typeof this.triggerBeaverAction === 'function') {
+              this.triggerBeaverAction('swim', 140);
+            }
+          }
+          return;
+        }
+
+        if (anim.phase === 'approaching') {
+          const targetX = 0.165;
+          ba.targetXRatio = targetX;
+          const dist = Math.abs((ba.xRatio || 0.45) - targetX);
+          if (dist <= 0.045) {
+            anim.phase = 'gnawing';
+            anim.gnawTickTimer = 0;
+            anim._gnawLoggedStart = false;
+            ba.targetXRatio = targetX;
+            ba.facing = -1;
+            ba.frontLookTimer = 0;
+            clearGnawFlag();
+            ba.gnawingTree = true;
+            if (typeof this.triggerBeaverAction === 'function') {
+              this.triggerBeaverAction('build', 80);
+            }
+          }
+          return;
+        }
+
+        if (anim.phase === 'gnawing') {
+          clearGnawFlag();
+          ba.gnawingTree = true;
+          ba.targetXRatio = 0.165;
+          ba.facing = -1;
+
+          if (!anim._gnawLoggedStart) {
+            anim._gnawLoggedStart = true;
+            if (typeof this.appendActivityLogSafe === 'function') {
+              this.appendActivityLogSafe('ビーバーが左岸のかじり木をガリガリ噛み始めました', '#ico-wood');
+            }
+          }
+
+          anim.gnawTickTimer = (anim.gnawTickTimer || 0) + 1;
+          if (anim.gnawTickTimer % 28 === 0) {
+            const prevProgress = gt.gnawProgress;
+            gt.gnawProgress = Math.min(100, gt.gnawProgress + 7);
+
+            // ダム建築側の演出・SE・パーティクルに揃える
+            anim.shakeTimer = 14;
+            anim.shakeDuration = 14;
+            if (typeof this.triggerBeaverAction === 'function') {
+              this.triggerBeaverAction('build', 70);
+            }
+            if (typeof this.spawnParticles === 'function') {
+              this.spawnParticles('wood', 5);
+            }
+            if (this.sound && typeof this.sound.playWoodTap === 'function') {
+              this.sound.playWoodTap();
+            } else if (this.sound && typeof this.sound.playPop === 'function') {
+              this.sound.playPop(370);
+            }
+
+            const r = this.getGnawTreeHitRect();
+            for (let i = 0; i < 2; i++) {
+              anim.chips.push({
+                x: r.centerX + 8 + (Math.random() - 0.5) * 6,
+                y: r.baseY - 38 + (Math.random() - 0.5) * 14,
+                vx: 1.2 + Math.random() * 2.2,
+                vy: -2.2 - Math.random() * 1.8,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.25,
+                size: 3 + Math.random() * 2,
+                life: 28
+              });
+            }
+
+            if (typeof this.syncGnawTreeBadgeUI === 'function') {
+              this.syncGnawTreeBadgeUI();
+            }
+
+            if (prevProgress < 100 && gt.gnawProgress >= 100) {
+              gt.gnawProgress = 100;
+              gt.readyToTopple = true;
+              anim.phase = 'ready';
+              anim._gnawLoggedStart = false;
+              clearGnawFlag();
+
+              if (typeof this.spawnParticles === 'function') {
+                this.spawnParticles('wood', 10);
+                this.spawnParticles('sparkle', 6);
+              }
+              if (typeof this.spawnRipple === 'function') {
+                this.spawnRipple(r.centerX + 18, r.baseY + 8);
+              }
+              if (this.sound && typeof this.sound.playChime === 'function') {
+                this.sound.playChime();
+              }
+              if (typeof this.appendActivityLogSafe === 'function') {
+                this.appendActivityLogSafe('かじり木が100%に到達！タップで倒せるようになりました', '#ico-sparkle');
+              }
+              if (typeof this.showToast === 'function') {
+                this.showToast('100%噛じり達成！木をタップして倒そう！');
+              }
+              if (this.storage && typeof this.storage.saveGameData === 'function') {
+                this.storage.saveGameData(this.state);
+              }
+              if (typeof this.syncGnawTreeBadgeUI === 'function') {
+                this.syncGnawTreeBadgeUI();
+              }
+              return;
+            }
+          }
+
+          if (anim.gnawTickTimer > 220 && anim.phase === 'gnawing') {
+            anim.phase = 'idle';
+            anim.gnawCooldown = 260 + Math.floor(Math.random() * 220);
+            anim._gnawLoggedStart = false;
+            clearGnawFlag();
+            if (this.storage && typeof this.storage.saveGameData === 'function') {
+              this.storage.saveGameData(this.state);
+            }
+          }
+        }
+      };
+
+      p.drawGnawTree = function (ctx, w, waterY) {
+        if (this.visitingTarget) {
+          if (this.beaverAnim) this.beaverAnim.gnawingTree = false;
+          return;
+        }
+
+        const gt = this.ensureGnawTreeState();
+        if (!gt.placed) return;
+
+        this.updateGnawTreeRandomBehavior();
+        const anim = this.gnawTreeAnim;
+        const r = this.getGnawTreeHitRect();
+        const offsetY = 16; // ← 下げる量（10〜24 で微調整）
+        const drawBaseY = r.baseY + offsetY;
+        if (anim && anim.shakeTimer > 0) anim.shakeTimer -= 1;
+
+        const shakeAmp = anim && anim.shakeTimer > 0
+          ? Math.sin((anim.shakeTimer / Math.max(1, anim.shakeDuration)) * Math.PI * 5) * 3.5
+          : 0;
+
+        const pRatio = Math.max(0, Math.min(1, gt.gnawProgress / 100));
+        const halfBaseW = 13;
+        const halfTopW = 10.5;
+        const trunkH = 92;
+
+        const notchY = -trunkH * 0.44;
+        const notchHalfH = 8 + pRatio * 8;
+        const notchInnerHalfW = Math.max(1.4, halfBaseW * (1 - pRatio * 0.9));
+
+        if (gt.toppled) {
+          anim.toppleFade = Math.max(0, (anim.toppleFade ?? 1) - 0.012);
+        } else {
+          anim.toppleFade = 1;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = gt.toppled ? anim.toppleFade : 1;
+        ctx.translate(r.centerX + shakeAmp, drawBaseY);
+        ctx.rotate(gt.toppleAngle || 0);
+
+        const barkGrad = ctx.createLinearGradient(-halfBaseW, 0, halfBaseW, 0);
+        barkGrad.addColorStop(0, '#3b1c07');
+        barkGrad.addColorStop(0.35, '#7c4a1a');
+        barkGrad.addColorStop(0.7, '#5c320e');
+        barkGrad.addColorStop(1, '#2c1405');
+
+        ctx.beginPath();
+        ctx.moveTo(-halfBaseW - 9, 14);
+        ctx.quadraticCurveTo(-halfBaseW - 2, 4, -halfBaseW, notchY + notchHalfH);
+        if (pRatio > 0.01) {
+          ctx.lineTo(-notchInnerHalfW, notchY);
+          ctx.lineTo(-halfTopW, notchY - notchHalfH);
+        }
+        ctx.lineTo(-halfTopW, -trunkH);
+        ctx.lineTo(halfTopW, -trunkH);
+        if (pRatio > 0.01) {
+          ctx.lineTo(halfTopW, notchY - notchHalfH);
+          ctx.lineTo(notchInnerHalfW, notchY);
+          ctx.lineTo(halfBaseW, notchY + notchHalfH);
+        }
+        ctx.quadraticCurveTo(halfBaseW + 2, 4, halfBaseW + 9, 14);
+        ctx.closePath();
+        ctx.fillStyle = barkGrad;
+        ctx.fill();
+        ctx.strokeStyle = '#241004';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(36, 16, 4, 0.45)';
+        ctx.lineWidth = 1;
+        for (const offset of [-halfBaseW * 0.45, 0, halfBaseW * 0.45]) {
+          ctx.beginPath();
+          ctx.moveTo(offset, 10);
+          ctx.lineTo(offset * 0.85, notchY + notchHalfH + 2);
+          ctx.moveTo(offset * 0.8, notchY - notchHalfH - 2);
+          ctx.lineTo(offset * 0.75, -trunkH + 4);
+          ctx.stroke();
+        }
+
+        if (pRatio > 0.02) {
+          const innerWoodGrad = ctx.createLinearGradient(-halfBaseW, 0, halfBaseW, 0);
+          innerWoodGrad.addColorStop(0, '#c26d1f');
+          innerWoodGrad.addColorStop(0.5, '#fde68a');
+          innerWoodGrad.addColorStop(1, '#92400e');
+          ctx.fillStyle = innerWoodGrad;
+
+          ctx.beginPath();
+          ctx.moveTo(-halfBaseW, notchY + notchHalfH);
+          ctx.lineTo(halfBaseW, notchY + notchHalfH);
+          ctx.lineTo(notchInnerHalfW, notchY);
+          ctx.lineTo(-notchInnerHalfW, notchY);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.moveTo(-notchInnerHalfW, notchY);
+          ctx.lineTo(notchInnerHalfW, notchY);
+          ctx.lineTo(halfTopW, notchY - notchHalfH);
+          ctx.lineTo(-halfTopW, notchY - notchHalfH);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-halfBaseW, notchY + notchHalfH);
+          ctx.lineTo(-notchInnerHalfW, notchY);
+          ctx.lineTo(-halfTopW, notchY - notchHalfH);
+          ctx.moveTo(halfBaseW, notchY + notchHalfH);
+          ctx.lineTo(notchInnerHalfW, notchY);
+          ctx.lineTo(halfTopW, notchY - notchHalfH);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = '#4a250b';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, -trunkH + 6);
+        ctx.lineTo(-18, -trunkH - 8);
+        ctx.moveTo(0, -trunkH + 4);
+        ctx.lineTo(19, -trunkH - 10);
+        ctx.stroke();
+
+        const puffs = [
+          { x: -18, y: -trunkH - 8, r: 16, c: '#14532d' },
+          { x: 19, y: -trunkH - 9, r: 15, c: '#14532d' },
+          { x: 0, y: -trunkH - 22, r: 21, c: '#166534' },
+          { x: -11, y: -trunkH - 13, r: 15, c: '#15803d' },
+          { x: 12, y: -trunkH - 14, r: 14, c: '#15803d' },
+          { x: -3, y: -trunkH - 27, r: 13, c: '#22c55e' }
+        ];
+        for (const puff of puffs) {
+          ctx.fillStyle = puff.c;
+          ctx.beginPath();
+          ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (gt.readyToTopple && !gt.toppled) {
+          const pulse = 1 + Math.sin(this.time * 8) * 0.08;
+          ctx.save();
+          ctx.translate(0, -trunkH - 54);
+          ctx.scale(pulse, pulse);
+          ctx.font = '900 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#991b1b';
+          ctx.lineWidth = 3;
+          ctx.strokeText('TAPで倒す！', 0, 0);
+          ctx.fillText('TAPで倒す！', 0, 0);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        if (gt.toppled && anim.toppleFade <= 0.02) {
+          gt.placed = false;
+          gt.toppled = false;
+          gt.toppleAngle = 0;
+          gt.gnawProgress = 0;
+          gt.readyToTopple = false;
+          this.syncGnawTreeBadgeUI();
+        }
+
+        if (anim && anim.chips.length > 0) {
+          ctx.save();
+          anim.chips.forEach((c) => {
+            c.x += c.vx;
+            c.y += c.vy;
+            c.vy += 0.16;
+            c.rot += c.vRot;
+            c.life -= 1;
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.rotate(c.rot);
+            ctx.globalAlpha = Math.max(0, Math.min(1, c.life / 22));
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(-c.size * 0.5, -c.size * 0.3, c.size, c.size * 0.6);
+            ctx.restore();
+          });
+          anim.chips = anim.chips.filter((c) => c.life > 0);
+          ctx.restore();
+        }
+
+        // ▼ ここに入れる ▼
+        if (anim && Array.isArray(anim.popups) && anim.popups.length > 0) {
+          ctx.save();
+          anim.popups.forEach((pItem) => {
+            pItem.y += pItem.vy;
+            pItem.vy *= 0.985;
+            pItem.life -= 1;
+
+            const maxLife = pItem.maxLife || 130;
+            const ratio = Math.max(0, Math.min(1, pItem.life / maxLife));
+            // 残り35%くらいまではしっかり見せてから、後半にかけてゆっくり消す
+            const fadeRatio = Math.min(1, ratio / 0.65);
+            const alpha = fadeRatio * fadeRatio * (3 - 2 * fadeRatio);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = '900 20px "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 5.5;
+            ctx.strokeStyle = 'rgba(69, 26, 3, 0.96)';
+            ctx.strokeText(pItem.text, pItem.x, pItem.y);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillText(pItem.text, pItem.x, pItem.y);
+            ctx.restore();
+          });
+          anim.popups = anim.popups.filter((pItem) => pItem.life > 0);
+          ctx.restore();
+        }
+        // ▲ ここまで ▲
+      };
+
+      const origDrawBeaver = p.drawBeaver;
+      if (typeof origDrawBeaver === 'function' && !p._gnawDrawBeaverWrapped) {
+        p._gnawDrawBeaverWrapped = true;
+        p.drawBeaver = function (ctx, ...args) {
+          const ba = this.beaverAnim;
+          const saved = ba ? {
+            eatingFood: ba.eatingFood,
+            heldFood: ba.heldFood,
+            foodType: ba.foodType,
+            currentFood: ba.currentFood,
+            apple: ba.apple,
+            food: ba.food,
+            item: ba.item,
+            eating: ba.eating,
+            isEating: ba.isEating,
+            eatTimer: ba.eatTimer
+          } : null;
+
+          const hideFood = Boolean(!this.visitingTarget && ba && ba.gnawingTree);
+          if (this.visitingTarget && ba) {
+            ba.gnawingTree = false;
+          }
+          if (hideFood && ba) {
+            ba.eatingFood = null;
+            ba.heldFood = null;
+            ba.foodType = null;
+            ba.currentFood = null;
+            ba.apple = null;
+            ba.food = null;
+            if (ba.item === 'apple') ba.item = null;
+            if ('eating' in ba) ba.eating = false;
+            if ('isEating' in ba) ba.isEating = false;
+            if ('eatTimer' in ba) ba.eatTimer = 0;
+          }
+          try {
+            return origDrawBeaver.call(this, ctx, ...args);
+          } finally {
+            if (hideFood && ba && saved) {
+              Object.assign(ba, saved);
+            }
+          }
+        };
+      }
+
+      p.getGnawTreeBackupKey = function () {
+        const baseKey = (this.storage && this.storage.storageKey) || 'beaver_ranch_save';
+        return `${baseKey}_gnaw_tree_v1`;
+      };
+
+      p.saveGnawTreeBackup = function () {
+        if (this.visitingTarget || !this.state || !this.state.gnawTree) return;
+        try {
+          const gt = this.ensureGnawTreeState();
+          localStorage.setItem(this.getGnawTreeBackupKey(), JSON.stringify({
+            ...gt,
+            savedAt: Date.now()
+          }));
+        } catch (_) {}
+      };
+
+      p.restoreGnawTreeFromBackupIfMissing = function () {
+        if (this.visitingTarget || !this.state) return;
+        const cur = this.state.gnawTree;
+        const hasStateTree = Boolean(
+          cur && typeof cur === 'object' &&
+          (cur.placed || Number(cur.gnawProgress) > 0 || cur.readyToTopple || cur.toppled || Number(cur.totalToppled) > 0)
+        );
+        if (hasStateTree) {
+          this.saveGnawTreeBackup();
+          return;
+        }
+        try {
+          const raw = localStorage.getItem(this.getGnawTreeBackupKey());
+          if (!raw) return;
+          const bak = JSON.parse(raw);
+          if (!bak || typeof bak !== 'object') return;
+          const progress = Math.max(0, Math.min(100, Number(bak.gnawProgress) || 0));
+          if (bak.placed || progress > 0 || bak.readyToTopple || bak.toppled || Number(bak.totalToppled) > 0) {
+            this.state.gnawTree = {
+              placed: Boolean(bak.placed),
+              gnawProgress: progress,
+              readyToTopple: Boolean(bak.readyToTopple || progress >= 100),
+              toppled: Boolean(bak.toppled),
+              toppleAngle: Number(bak.toppleAngle) || 0,
+              totalToppled: Math.max(0, Math.floor(Number(bak.totalToppled) || 0)),
+              placedAt: Number(bak.placedAt || 0) || 0
+            };
+          }
+        } catch (_) {}
+      };
+
+      const origSaveGameData = (typeof BeaverStorage !== 'undefined' && BeaverStorage.prototype && BeaverStorage.prototype.saveGameData);
+      if (typeof origSaveGameData === 'function' && !BeaverStorage.prototype._gnawTreeSaveWrapped) {
+        BeaverStorage.prototype._gnawTreeSaveWrapped = true;
+        BeaverStorage.prototype.saveGameData = async function (state, ...args) {
+          const game = window.__BEAVER_GAME__;
+          if (game && !game.visitingTarget && state && state.gnawTree) {
+            try {
+              const key = `${this.storageKey || 'beaver_ranch_save'}_gnaw_tree_v1`;
+              localStorage.setItem(key, JSON.stringify({ ...state.gnawTree, savedAt: Date.now() }));
+            } catch (_) {}
+          }
+          const res = await origSaveGameData.call(this, state, ...args);
+          if (game && !game.visitingTarget && game.state && state && state.gnawTree && !game.state.gnawTree) {
+            game.state.gnawTree = { ...state.gnawTree };
+          }
+          return res;
+        };
+      }
+
+      const origInit = p.init;
+      if (typeof origInit === 'function') {
+        p.init = async function (...args) {
+          const res = await origInit.apply(this, args);
+          this.restoreGnawTreeFromBackupIfMissing();
+          this.ensureGnawTreeState();
+          if (this.state && this.state.gnawTree && (this.state.gnawTree.gnawProgress >= 100 || this.state.gnawTree.readyToTopple)) {
+            this.state.gnawTree.gnawProgress = 100;
+            this.state.gnawTree.readyToTopple = true;
+            if (this.gnawTreeAnim) this.gnawTreeAnim.phase = 'ready';
+          }
+          this.bindGnawTreeCanvasTap();
+          this.syncGnawTreeBadgeUI();
+          return res;
+        };
+      }
+    })();
   </script>
 </body>
 </html>
+
+
 
 
 
