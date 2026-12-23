@@ -1066,6 +1066,12 @@
             </span>
           </button>
         </div>
+
+        <div class="mt-2.5">
+          <button id="gnaw-tree-place-btn" type="button" class="btn-game w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-900 via-amber-800 to-amber-900 hover:from-amber-950 hover:to-amber-900 text-amber-50 font-extrabold shadow-md border-b-4 border-amber-950 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm">
+            どんぐり100個で木を設置
+          </button>
+        </div>
       </section>
 
       <!-- お世話＆変化ログ表示窓 -->
@@ -14623,12 +14629,14 @@ async executeGenerationChange() {
           this.gnawTreeAnim.shakeDuration = 24;
           this.gnawTreeAnim.toppleFade = 1;
 
+          const w = this.width || (this.canvas && this.canvas.width) || 480;
+          const h = this.height || (this.canvas && this.canvas.height) || 300;
           const r = this.getGnawTreeHitRect();
           this.gnawTreeAnim.popups = this.gnawTreeAnim.popups || [];
           this.gnawTreeAnim.popups.push({
             text: '流木+100ゲット！',
-            x: r.centerX + 8,
-            y: r.baseY - 62,
+            x: w * 0.5,
+            y: h * 0.5,
             vy: -0.65,
             life: 130,
             maxLife: 130
@@ -14709,42 +14717,53 @@ async executeGenerationChange() {
         const gt = typeof this.ensureGnawTreeState === 'function'
           ? this.ensureGnawTreeState()
           : { placed: false, gnawProgress: 0, readyToTopple: false, toppled: false };
-        const canvasHost = (this.canvas && this.canvas.parentElement)
-          || document.getElementById('canvas-wrapper')
-          || document.body;
-        if (!canvasHost) return;
-        if (canvasHost !== document.body && window.getComputedStyle(canvasHost).position === 'static') {
-          canvasHost.style.position = 'relative';
-        }
+
         let btn = document.getElementById('gnaw-tree-place-btn');
         if (!btn) {
           btn = document.createElement('button');
           btn.id = 'gnaw-tree-place-btn';
           btn.type = 'button';
-          btn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-950/95 hover:bg-amber-900 text-amber-50 border-2 border-amber-300 text-[11px] font-extrabold shadow-lg transition';
+          btn.className = 'btn-game w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-900 via-amber-800 to-amber-900 hover:from-amber-950 hover:to-amber-900 text-amber-50 font-extrabold shadow-md border-b-4 border-amber-950 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm';
+          const gatherBtn = document.getElementById('btn-gather');
+          const gatherRow = gatherBtn && gatherBtn.parentElement;
+          const panel = document.getElementById('panel-home-actions');
+          if (gatherRow && gatherRow.parentElement === panel) {
+            const wrap = document.createElement('div');
+            wrap.className = 'mt-2.5';
+            wrap.appendChild(btn);
+            gatherRow.insertAdjacentElement('afterend', wrap);
+          } else if (panel) {
+            panel.appendChild(btn);
+          } else {
+            document.body.appendChild(btn);
+          }
+        }
+
+        if (!btn._gnawBound) {
+          btn._gnawBound = true;
           btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
             this.placeGnawTreeWithAcorns();
           });
         }
-        if (btn.parentElement !== canvasHost) canvasHost.appendChild(btn);
-        Object.assign(btn.style, canvasHost === document.body
-          ? { position: 'fixed', top: '16px', left: '12px', zIndex: '60' }
-          : { position: 'absolute', top: '10px', left: '10px', zIndex: '60' });
 
         const startEl = document.getElementById('start-screen') || document.getElementById('start-screen-overlay');
         const startHidden = !startEl || startEl.classList.contains('hidden') || window.getComputedStyle(startEl).display === 'none';
+        const wrapEl = btn.parentElement && btn.parentElement.id !== 'panel-home-actions' ? btn.parentElement : null;
+
         if (this.visitingTarget || !startHidden) {
           btn.style.display = 'none';
+          if (wrapEl) wrapEl.style.display = 'none';
           return;
         }
 
-        btn.style.display = 'inline-flex';
-        btn.style.alignItems = 'center';
+        if (wrapEl) wrapEl.style.display = '';
+        btn.style.display = 'flex';
+
         const acorns = typeof this.getAcornCount === 'function' ? this.getAcornCount() : 0;
         if (!gt.placed || gt.toppled) {
-          btn.textContent = `どんぐり100個で木を設置 (${acorns}/100)`;
+          btn.textContent = `どんぐり100個で木を設置（回数消費なし） (${acorns}/100)`;
           btn.disabled = acorns < 100;
           btn.style.opacity = acorns < 100 ? '0.6' : '1';
         } else if (gt.readyToTopple) {
@@ -14840,12 +14859,29 @@ async executeGenerationChange() {
           return;
         }
 
+        const w = this.width || (this.canvas && this.canvas.width) || 480;
+        const hitRect = typeof this.getGnawTreeHitRect === 'function'
+          ? this.getGnawTreeHitRect()
+          : { centerX: w * 0.105, w: 78 };
+        // かじり木の円錐・切り込み先端より左へ行かない下限（スマホ縮小時も追従）
+        const minGnawX = (hitRect.centerX + hitRect.w * 0.55) / Math.max(1, w);
+        const targetX = Math.max(minGnawX, 0.185);
+        const clampBeaverToLeftLimit = () => {
+          if (typeof ba.xRatio === 'number' && ba.xRatio < minGnawX) {
+            ba.xRatio = minGnawX;
+          }
+          if (typeof ba.targetXRatio === 'number' && ba.targetXRatio < minGnawX) {
+            ba.targetXRatio = targetX;
+          }
+        };
+
         if (anim.phase === 'idle') {
           clearGnawFlag();
           anim.gnawCooldown = (anim.gnawCooldown ?? 180) - 1;
           if (anim.gnawCooldown <= 0 && ba.action !== 'sleep') {
             anim.phase = 'approaching';
-            ba.targetXRatio = 0.165;
+            ba.targetXRatio = targetX;
+            clampBeaverToLeftLimit();
             ba.facing = -1;
             ba.frontLookTimer = 0;
             if (typeof this.triggerBeaverAction === 'function') {
@@ -14856,14 +14892,15 @@ async executeGenerationChange() {
         }
 
         if (anim.phase === 'approaching') {
-          const targetX = 0.165;
           ba.targetXRatio = targetX;
+          clampBeaverToLeftLimit();
           const dist = Math.abs((ba.xRatio || 0.45) - targetX);
           if (dist <= 0.045) {
             anim.phase = 'gnawing';
             anim.gnawTickTimer = 0;
             anim._gnawLoggedStart = false;
             ba.targetXRatio = targetX;
+            clampBeaverToLeftLimit();
             ba.facing = -1;
             ba.frontLookTimer = 0;
             clearGnawFlag();
@@ -14878,7 +14915,8 @@ async executeGenerationChange() {
         if (anim.phase === 'gnawing') {
           clearGnawFlag();
           ba.gnawingTree = true;
-          ba.targetXRatio = 0.165;
+          ba.targetXRatio = targetX;
+          clampBeaverToLeftLimit();
           ba.facing = -1;
 
           if (!anim._gnawLoggedStart) {
