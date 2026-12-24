@@ -15204,7 +15204,7 @@ async executeGenerationChange() {
 
         ctx.save();
         ctx.globalAlpha = gt.toppled ? anim.toppleFade : 1;
-        ctx.translate(r.centerX + shakeAmp, drawBaseY);
+        ctx.translate(Math.round(r.centerX + shakeAmp), Math.round(drawBaseY));
         ctx.rotate(gt.toppleAngle || 0);
 
         const barkGrad = ctx.createLinearGradient(-halfBaseW, 0, halfBaseW, 0);
@@ -15307,16 +15307,19 @@ async executeGenerationChange() {
         }
 
         if (gt.readyToTopple && !gt.toppled) {
-          const pulse = 1 + Math.sin(this.time * 8) * 0.08;
+          const pulse = 1 + Math.sin(this.time * 8) * 0.05;
           ctx.save();
-          ctx.translate(0, -trunkH - 54);
+          ctx.translate(0, Math.round(-trunkH - 54));
           ctx.scale(pulse, pulse);
-          ctx.font = '900 11px sans-serif';
+          ctx.font = '900 11px "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#fef08a';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 3.6;
           ctx.strokeStyle = '#991b1b';
-          ctx.lineWidth = 3;
           ctx.strokeText('TAPで倒す！', 0, 0);
+          ctx.fillStyle = '#fef08a';
           ctx.fillText('TAPで倒す！', 0, 0);
           ctx.restore();
         }
@@ -15374,9 +15377,9 @@ async executeGenerationChange() {
             ctx.lineJoin = 'round';
             ctx.lineWidth = 5.5;
             ctx.strokeStyle = 'rgba(69, 26, 3, 0.96)';
-            ctx.strokeText(pItem.text, pItem.x, pItem.y);
+            ctx.strokeText(pItem.text, Math.round(pItem.x), Math.round(pItem.y));
             ctx.fillStyle = '#fef08a';
-            ctx.fillText(pItem.text, pItem.x, pItem.y);
+            ctx.fillText(pItem.text, Math.round(pItem.x), Math.round(pItem.y));
             ctx.restore();
           });
           anim.popups = anim.popups.filter((pItem) => pItem.life > 0);
