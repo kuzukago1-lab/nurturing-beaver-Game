@@ -11253,14 +11253,14 @@ renderGuestbook() {
           ctx.stroke();
         });
 
-        const bellyGrad = ctx.createRadialGradient(4, 6.5, 1.2, 5, 7.2, 11.5);
-        bellyGrad.addColorStop(0, 'rgba(255, 251, 235, 0.92)');
-        bellyGrad.addColorStop(0.58, 'rgba(253, 230, 138, 0.78)');
-        bellyGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
-        ctx.fillStyle = bellyGrad;
+        const bellyTint = shadeHex(furColor, 20) || '#7d5234';
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = bellyTint;
         ctx.beginPath();
-        ctx.ellipse(5, 7.2, 10.6, 8.2, -0.1, 0, Math.PI * 2);
+        ctx.ellipse(5, 7.2, 9.6, 7.2, -0.1, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
         ctx.restore();
 
         // 手前足
@@ -11626,14 +11626,14 @@ renderGuestbook() {
         ctx.ellipse(0, 5.5, 17.5, 13.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const bellyGrad = ctx.createRadialGradient(0, 6.2, 1.2, 0, 7.2, 12.5);
-        bellyGrad.addColorStop(0, 'rgba(255, 251, 235, 0.92)');
-        bellyGrad.addColorStop(0.62, 'rgba(253, 230, 138, 0.78)');
-        bellyGrad.addColorStop(1, 'rgba(253, 230, 138, 0)');
-        ctx.fillStyle = bellyGrad;
+        const bellyTint = shadeHex(furColor, 20) || '#7d5234';
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = bellyTint;
         ctx.beginPath();
-        ctx.ellipse(0, 7.2, 12.2, 10.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 7.2, 11.2, 9.0, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
         ctx.restore();
 
         // 足
@@ -14752,7 +14752,7 @@ async executeGenerationChange() {
 
           const r = this.getGnawTreeHitRect();
           if (typeof this.showGnawTopplePopup === 'function') {
-            this.showGnawTopplePopup('流木+100ゲット！');
+            this.showGnawTopplePopup('流木　100本ゲット！');
           }
           for (let i = 0; i < 16; i++) {
             this.gnawTreeAnim.chips.push({
