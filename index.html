@@ -11124,7 +11124,7 @@ renderGuestbook() {
 
         const dolphinWave = isSwimming ? Math.sin(this.time * 3.4) : 0;
 
-        // しっぽ（マットで落ち着いた立体感）
+        // しっぽ（横向き：奥をより濃く、手前を明るく＋うっすらシワ的な×模様）
         ctx.save();
         const tailFreq = isHappy ? 14 : isSwimming ? 3.4 : sadLevel >= 2 ? 1.8 : 4;
         const tailWag = isSleeping
@@ -11137,22 +11137,45 @@ renderGuestbook() {
         const tailAnchorY = (isSleeping ? 8.5 : 4.5) + sadLevel * 1.2 + (isSwimming ? dolphinWave * 3.5 : 0);
         ctx.translate(tailAnchorX, tailAnchorY);
         ctx.rotate(tailBaseAngle + tailWag);
-        ctx.scale(metrics.tailLengthScale, metrics.tailThicknessScale);
-        const tailGrad = ctx.createLinearGradient(-18, -9.2, -18, 9.2);
-        tailGrad.addColorStop(0, '#6b3a1e');
-        tailGrad.addColorStop(0.55, '#451a03');
-        tailGrad.addColorStop(1, '#2b1003');
+        ctx.scale(metrics.tailLengthScale, metrics.tailThicknessScale * 0.72);
+
+        const tailGrad = ctx.createLinearGradient(0, -9, 0, 9);
+        tailGrad.addColorStop(0, '#140601');
+        tailGrad.addColorStop(0.5, '#3c1907');
+        tailGrad.addColorStop(1, '#9b5c37');
         ctx.fillStyle = tailGrad;
         ctx.beginPath();
-        ctx.ellipse(-18, 0, 22.5, 9.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(-18, 0, 21.5, 8.6, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.1;
+
+        // 楕円内にクリップして、シワっぽく控えめな×模様
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(20, 7, 2, 0.2)';
+        ctx.lineWidth = 0.8;
+        ctx.lineCap = 'round';
+        for (let gx = -36; gx <= -2; gx += 6.8) {
+          ctx.beginPath();
+          ctx.moveTo(gx, -8.5);
+          ctx.lineTo(gx + 5.2, 8.5);
+          ctx.moveTo(gx + 5.2, -8.5);
+          ctx.lineTo(gx, 8.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 手前（下側）のわずかなツヤ
+        ctx.strokeStyle = 'rgba(254, 243, 199, 0.18)';
+        ctx.lineWidth = 0.9;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-29, -4);
-        ctx.lineTo(-7, 4);
-        ctx.moveTo(-29, 4);
-        ctx.lineTo(-7, -4);
+        ctx.ellipse(-18, 1.2, 18.5, 6.6, 0, 0.25, Math.PI - 0.25);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(-18, 0, 21.5, 8.6, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#2b1003';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.restore();
 
@@ -15536,6 +15559,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
