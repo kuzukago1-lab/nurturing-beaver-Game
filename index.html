@@ -14639,7 +14639,8 @@ async executeGenerationChange() {
             y: h * 0.5,
             vy: -0.65,
             life: 130,
-            maxLife: 130
+            maxLife: 130,
+            topMost: true
           });
           for (let i = 0; i < 16; i++) {
             this.gnawTreeAnim.chips.push({
@@ -14680,9 +14681,56 @@ async executeGenerationChange() {
         }
       };
 
+      p.drawGnawTreePopups = function () {
+        const anim = this.gnawTreeAnim;
+        const ctx = this.ctx;
+        if (!anim || !ctx || !Array.isArray(anim.popups) || anim.popups.length === 0) return;
+
+        ctx.save();
+        for (let i = anim.popups.length - 1; i >= 0; i--) {
+          const pop = anim.popups[i];
+          const alpha = Math.max(0, Math.min(1, pop.life / Math.max(1, pop.maxLife || 1)));
+          ctx.globalAlpha = alpha;
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#3b1d0a';
+          ctx.strokeText(pop.text, pop.x, pop.y);
+
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(pop.text, pop.x, pop.y);
+
+          pop.y += (pop.vy || 0);
+          pop.life -= 1;
+          if (pop.life <= 0) {
+            anim.popups.splice(i, 1);
+          }
+        }
+        ctx.restore();
+      };
+
       p.bindGnawTreeCanvasTap = function () {
         const canvas = this.canvas || document.querySelector('canvas');
-        if (!canvas || canvas._gnawTreeTapBound) return;
+        if (!canvas) return;
+
+        // メイン描画の最後でポップアップを描画してダムより前面に出す
+        if (!canvas._gnawPopupRenderHooked && typeof this.render === 'function' && !this.render._gnawPopupHooked) {
+          const origRender = this.render;
+          const wrappedRender = function (...args) {
+            const ret = origRender.apply(this, args);
+            if (typeof this.drawGnawTreePopups === 'function') {
+              this.drawGnawTreePopups();
+            }
+            return ret;
+          };
+          wrappedRender._gnawPopupHooked = true;
+          this.render = wrappedRender;
+          canvas._gnawPopupRenderHooked = true;
+        }
+
+        if (canvas._gnawTreeTapBound) return;
         canvas._gnawTreeTapBound = true;
         canvas.addEventListener('pointerdown', (e) => {
           const gt = this.ensureGnawTreeState();
@@ -15373,6 +15421,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
