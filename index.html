@@ -15305,22 +15305,46 @@ async executeGenerationChange() {
         }
 
         ctx.strokeStyle = '#4a250b';
-        ctx.lineWidth = 3.2;
+        ctx.lineWidth = 3.4;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(0, -trunkH + 6);
-        ctx.lineTo(-18, -trunkH - 8);
+        ctx.lineTo(-19, -trunkH - 9);
         ctx.moveTo(0, -trunkH + 4);
-        ctx.lineTo(19, -trunkH - 10);
+        ctx.lineTo(20, -trunkH - 10);
+        ctx.moveTo(0, -trunkH + 3);
+        ctx.lineTo(-1, -trunkH - 23);
         ctx.stroke();
 
         const puffs = [
+          // 奥の影（土台を広く・濃く）
+          { x: -30, y: -trunkH - 8, r: 15, c: '#0d361d' },
+          { x: 30, y: -trunkH - 8, r: 15, c: '#0d361d' },
+          { x: -21, y: -trunkH - 19, r: 17, c: '#0f3d21' },
+          { x: 22, y: -trunkH - 19, r: 17, c: '#0f3d21' },
+          { x: -11, y: -trunkH - 30, r: 17, c: '#14532d' },
+          { x: 12, y: -trunkH - 29, r: 16, c: '#14532d' },
+          { x: 0, y: -trunkH - 12, r: 20, c: '#124927' },
+
+          // 中間のボリューム（落ち着いた森の緑）
           { x: -18, y: -trunkH - 8, r: 16, c: '#14532d' },
           { x: 19, y: -trunkH - 9, r: 15, c: '#14532d' },
+          { x: -26, y: -trunkH - 14, r: 13, c: '#166534' },
+          { x: 26, y: -trunkH - 14, r: 13, c: '#166534' },
           { x: 0, y: -trunkH - 22, r: 21, c: '#166534' },
           { x: -11, y: -trunkH - 13, r: 15, c: '#15803d' },
           { x: 12, y: -trunkH - 14, r: 14, c: '#15803d' },
-          { x: -3, y: -trunkH - 27, r: 13, c: '#22c55e' }
+          { x: -16, y: -trunkH - 25, r: 13, c: '#15803d' },
+          { x: 16, y: -trunkH - 24, r: 13, c: '#15803d' },
+          { x: 0, y: -trunkH - 33, r: 16, c: '#15803d' },
+
+          // 手前・上側の控えめなハイライト
+          { x: -9, y: -trunkH - 7, r: 11, c: '#15803d' },
+          { x: 9, y: -trunkH - 8, r: 11, c: '#15803d' },
+          { x: -3, y: -trunkH - 27, r: 13, c: '#16a34a' },
+          { x: 8, y: -trunkH - 26, r: 11, c: '#16a34a' },
+          { x: -14, y: -trunkH - 33, r: 10, c: '#22c55e' },
+          { x: 6, y: -trunkH - 37, r: 10, c: '#16a34a' }
         ];
         for (const puff of puffs) {
           ctx.fillStyle = puff.c;
@@ -15332,7 +15356,7 @@ async executeGenerationChange() {
         if (gt.readyToTopple && !gt.toppled) {
           const pulse = 1 + Math.sin(this.time * 8) * 0.05;
           ctx.save();
-          ctx.translate(0, Math.round(-trunkH - 54));
+          ctx.translate(0, Math.round(-trunkH - 60));
           ctx.scale(pulse, pulse);
           ctx.font = '900 11px "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
           ctx.textAlign = 'center';
@@ -15559,6 +15583,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
