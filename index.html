@@ -3235,6 +3235,40 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         let localRetiredWeightMap = new Map();
         let localRawGnawTree = null;
 
+        const clearResettableLocalKeys = () => {
+          try {
+            const keysToRemove = [];
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (!k) continue;
+              if (
+                k === this.storageKey ||
+                k.startsWith(`${this.storageKey}_`) ||
+                k.startsWith('beaver_ranch_save_')
+              ) {
+                keysToRemove.push(k);
+              }
+            }
+            keysToRemove.forEach((k) => localStorage.removeItem(k));
+          } catch (_) {}
+        };
+
+        const buildFreshMigratedResetData = (badgeText = '別端末へ引き継ぎ済（初期化）') => {
+          clearResettableLocalKeys();
+          localData = null;
+          localRawGnawTree = null;
+          localRetiredWeightMap.clear();
+          const fresh = this.getDefaultData();
+          fresh.registered = false;
+          fresh.user.uid = this.uid || fresh.user.uid;
+          fresh.user.transferCode = '';
+          try {
+            localStorage.setItem(this.storageKey, JSON.stringify(fresh));
+          } catch (_) {}
+          this.updateSyncBadge(badgeText, false);
+          return fresh;
+        };
+
         const normalizeGnawTree = (gt) => {
           if (!gt || typeof gt !== 'object') return null;
           const prog = Math.max(0, Math.min(100, Number(gt.gnawProgress) || 0));
@@ -3365,6 +3399,20 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const fb = this.getFb();
         if (fb && this.uid) {
           try {
+            // 引き継ぎ後に別端末へオーナーが移っている場合は、元端末のローカルデータを破棄して初期化
+            const localAccountId = String(localData?.user?.accountId || '').trim().toUpperCase();
+            if (
+              localData?.registered &&
+              /^BV-\d{6}$/.test(localAccountId) &&
+              typeof this.verifyIsCurrentAccountOwner === 'function'
+            ) {
+              this.onlineConnected = true;
+              const isOwner = await this.verifyIsCurrentAccountOwner(localAccountId);
+              if (!isOwner) {
+                return buildFreshMigratedResetData('別端末へ引き継ぎ済（初期化）');
+              }
+            }
+
             const userDocRef = fb.doc(fb.db, 'players', this.uid);
             const snap = await fb.getDoc(userDocRef);
             this.onlineConnected = true;
@@ -3417,7 +3465,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   return true;
                 });
 
-                // ▼ ここを差し替え ▼
                 const isUnclaimedLog = (entry) => {
                   const isGiftNotice = Boolean(
                     entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】'))
@@ -3428,7 +3475,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   if (refId && claimedSet.has(refId)) return false;
                   return true;
                 };
-                // ▲ ここまで ▲
 
                 const unclaimedLogs = validLogs
                   .filter(isUnclaimedLog)
@@ -3590,13 +3636,18 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               }
 
               if (!Array.isArray(cloudData.activityLogs) && localData && Array.isArray(localData.activityLogs)) {
-                  cloudData.activityLogs = localData.activityLogs;
-                }
+                cloudData.activityLogs = localData.activityLogs;
+              }
               await mergeRemoteGuestbook(cloudData);
               mergeGnawTreeData(cloudData, localData);
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
               return cloudData;
+            }
+
+            // 登録済みだったのにクラウド側が消えている場合は、引き継ぎ・削除済みとして初期化し復活を防ぐ
+            if (localData && localData.registered) {
+              return buildFreshMigratedResetData('元データ削除済（初期化）');
             }
 
             const base = localData || this.getDefaultData();
@@ -6106,6 +6157,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           // 起動完了後に安全に削除できるよう、移行元UIDを控えておく
           if (sourceUid && sourceUid !== currentUid && !String(sourceUid).startsWith('local_')) {
             this._pendingDeleteSource = { sourceUid, accountId: fullId };
+            if (typeof this.cleanupMigratedSourceAfterBoot === 'function') {
+              await this.cleanupMigratedSourceAfterBoot();
+            }
           }
 
           this.neighbors = await this.storage.fetchNeighbors(this.state.user.accountId);
