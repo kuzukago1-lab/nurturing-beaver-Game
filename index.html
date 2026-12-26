@@ -1411,7 +1411,15 @@
             id="btn-request-transfer"
             class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs transition"
           >
-            引き継ぎ申請（コード発行・自動ロック）
+            引き継ぎ用コードを発行する
+          </button>
+
+          <button
+            type="button"
+            id="btn-release-transfer-lock"
+            class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-xs transition"
+          >
+            引き継ぎをやめてこの端末で続ける
           </button>
 
           <button
@@ -1426,9 +1434,6 @@
         </div>
       </div>
     </div>
-  </div>
-
-      </div>
   </div>
 
   <!-- 名前変更・初期化引き継ぎコード確認用カスタムモーダル -->
@@ -1448,6 +1453,7 @@
       </div>
     </div>
   </div>
+
   <!-- 毎日1回お宝チェスト（おみくじコレクション）開封結果モーダル -->
   <div id="chest-result-modal-overlay" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
     <div class="relative bg-gradient-to-b from-amber-50 via-white to-yellow-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border-4 border-amber-400 text-center space-y-3 overflow-hidden">
@@ -2484,10 +2490,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
     }
 
     /**
-     * ============================================================================
-     * 2. データ永続化アダプター層 (StorageAdapter: LocalStorage + Firebase連携)
-     * ============================================================================
-     */
+       * ============================================================================
+       * 2. データ永続化アダプター層 (StorageAdapter: LocalStorage + Firebase連携)
+       * ============================================================================
+       */
     class StorageAdapter {
       constructor(storageKey = 'beaver_ranch_save_v1') {
         this.storageKey = storageKey;
@@ -2495,6 +2501,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         this.sessionToken = `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
         this.activeSessionLockId = null;
         this.onlineConnected = false;
+        this._lastTransferTakeover = null;
       }
 
       setUserId(uid) {
@@ -2581,6 +2588,36 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         this.onlineConnected = false;
       }
 
+      async takeoverSessionLockForTransfer(accountId) {
+        const normalizedId = String(accountId || '').trim().toUpperCase();
+        if (!/^BV-\d{6}$/.test(normalizedId)) return { ok: false };
+        const fb = this.getFb();
+        if (!fb || !this.onlineConnected) {
+          this.activeSessionLockId = normalizedId;
+          return { ok: true };
+        }
+        try {
+          const lockRef = fb.doc(fb.db, 'session_locks', normalizedId);
+          await fb.setDoc(lockRef, {
+            accountId: normalizedId,
+            sessionToken: this.sessionToken,
+            uid: this.uid || 'local_player_001',
+            lastHeartbeatMs: Date.now(),
+            transferredAtMs: Date.now(),
+            updatedAt: fb.serverTimestamp()
+          }, { merge: true });
+
+          if (this.activeSessionLockId && this.activeSessionLockId !== normalizedId) {
+            await this.releaseSessionLock(this.activeSessionLockId);
+          }
+          this.activeSessionLockId = normalizedId;
+          return { ok: true };
+        } catch (err) {
+          console.warn('引き継ぎ用セッションロック更新に失敗:', err);
+          return { ok: false, message: err?.message || 'ロック解除に失敗しました' };
+        }
+      }
+
       updateSyncBadge(statusText, isOnline = false) {
         const el = document.getElementById('ui-sync-status');
         if (!el) return;
@@ -2589,58 +2626,58 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       getDefaultData() {
-  return {
-    registered: false,
-    generation: 1,
-    heirBeaver: null,
-    user: {
-      uid: 'local_player_001',
-      accountId: this.generateAccountId(),
-      transferCode: '',
-      ownerName: 'あなた',
-      wood: 6,
-      coins: 35,
-      favoriteIds: [],
-      lastUpdatedAt: Date.now()
-    },
-    gameClock: {
-      mode: 'realtime',
-      hour: new Date().getHours(),
-      minute: new Date().getMinutes(),
-      lastTickAt: Date.now()
-    },
-    beaver: {
-      name: 'ぽんた',
-      generation: 1,
-      hunger: 20,
-      mood: 85,
-      damLevel: 1,
-      damProgress: 0,
-      totalFed: 0,
-      color: '#5c3317',
-      bodyStyle: {
-        headSize: 'medium',
-        waistSize: 'medium',
-        tailLength: 'medium',
-        tailSize: 'medium'
+        return {
+          registered: false,
+          generation: 1,
+          heirBeaver: null,
+          user: {
+            uid: 'local_player_001',
+            accountId: this.generateAccountId(),
+            transferCode: '',
+            ownerName: 'あなた',
+            wood: 6,
+            coins: 35,
+            favoriteIds: [],
+            lastUpdatedAt: Date.now()
+          },
+          gameClock: {
+            mode: 'realtime',
+            hour: new Date().getHours(),
+            minute: new Date().getMinutes(),
+            lastTickAt: Date.now()
+          },
+          beaver: {
+            name: 'ぽんた',
+            generation: 1,
+            hunger: 20,
+            mood: 85,
+            damLevel: 1,
+            damProgress: 0,
+            totalFed: 0,
+            color: '#5c3317',
+            bodyStyle: {
+              headSize: 'medium',
+              waistSize: 'medium',
+              tailLength: 'medium',
+              tailSize: 'medium'
+            }
+          },
+          stamina: {
+            current: 10,
+            max: 10,
+            lastRegenAt: Date.now()
+          },
+          activityLogs: [],
+          guestbook: [],
+          claimedGiftIds: [],
+          dailyChest: {
+            lastOpenedDate: '',
+            collectedIds: [],
+            itemCounts: {},
+            totalOpened: 0
+          }
+        };
       }
-    },
-    stamina: {
-      current: 10,
-      max: 10,
-      lastRegenAt: Date.now()
-    },
-    activityLogs: [],
-    guestbook: [],
-    claimedGiftIds: [],
-    dailyChest: {
-      lastOpenedDate: '',
-      collectedIds: [],
-      itemCounts: {},
-      totalOpened: 0
-    }
-  };
-}
 
       generateAccountId() {
         const num = Math.floor(100000 + Math.random() * 900000);
@@ -2901,25 +2938,54 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
       }
 
-      async reserveUniqueAccountId(preferredId = null, uid = null) {
+      async reserveUniqueAccountId(preferredId = null, uid = null, options = {}) {
         const activeUid = uid || this.uid || 'local_player_001';
+        const allowTransferTakeover = Boolean(options && options.allowTransferTakeover);
+        const normalizedPref = preferredId ? String(preferredId).trim().toUpperCase() : null;
+        this._lastTransferTakeover = null;
+
         const fb = this.getFb();
         if (!fb || !this.onlineConnected) {
-          return preferredId || this.generateAccountId();
+          return (normalizedPref && /^BV-\d{6}$/.test(normalizedPref))
+            ? normalizedPref
+            : this.generateAccountId();
         }
 
         try {
           const reservedId = await fb.runTransaction(fb.db, async (transaction) => {
-            if (preferredId && /^BV-\d{6}$/.test(preferredId)) {
-              const prefRef = fb.doc(fb.db, 'account_registry', preferredId);
+            if (normalizedPref && /^BV-\d{6}$/.test(normalizedPref)) {
+              const prefRef = fb.doc(fb.db, 'account_registry', normalizedPref);
               const prefSnap = await transaction.get(prefRef);
-              if (!prefSnap.exists() || prefSnap.data().uid === activeUid) {
+              const prevUid = prefSnap.exists() ? (prefSnap.data()?.uid || null) : null;
+
+              if (!prefSnap.exists() || prevUid === activeUid) {
                 transaction.set(prefRef, {
                   uid: activeUid,
-                  accountId: preferredId,
+                  accountId: normalizedPref,
                   updatedAt: fb.serverTimestamp()
                 }, { merge: true });
-                return preferredId;
+                this._lastTransferTakeover = {
+                  accountId: normalizedPref,
+                  previousUid: prevUid && prevUid !== activeUid ? prevUid : null,
+                  tookOver: false
+                };
+                return normalizedPref;
+              }
+
+              if (allowTransferTakeover) {
+                transaction.set(prefRef, {
+                  uid: activeUid,
+                  accountId: normalizedPref,
+                  previousUid: prevUid,
+                  transferredAtMs: Date.now(),
+                  updatedAt: fb.serverTimestamp()
+                }, { merge: true });
+                this._lastTransferTakeover = {
+                  accountId: normalizedPref,
+                  previousUid: prevUid,
+                  tookOver: true
+                };
+                return normalizedPref;
               }
             }
 
@@ -2941,11 +3007,43 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           return reservedId;
         } catch (err) {
           console.warn('FirestoreでのID重複チェックに失敗（ローカルIDを使用）:', err);
-          return preferredId || this.generateAccountId();
+          return (normalizedPref && /^BV-\d{6}$/.test(normalizedPref))
+            ? normalizedPref
+            : this.generateAccountId();
         }
       }
 
-      normalizeBeaverHistoryArray(rawHistory) {
+      async takeoverSessionLockForTransfer(accountId) {
+        const normalizedId = String(accountId || '').trim().toUpperCase();
+        if (!/^BV-\d{6}$/.test(normalizedId)) return { ok: false };
+        const fb = this.getFb();
+        if (!fb || !this.onlineConnected) {
+          this.activeSessionLockId = normalizedId;
+          return { ok: true };
+        }
+        try {
+          const lockRef = fb.doc(fb.db, 'session_locks', normalizedId);
+          await fb.setDoc(lockRef, {
+            accountId: normalizedId,
+            sessionToken: this.sessionToken,
+            uid: this.uid || 'local_player_001',
+            lastHeartbeatMs: Date.now(),
+            transferredAtMs: Date.now(),
+            updatedAt: fb.serverTimestamp()
+          }, { merge: true });
+
+          if (this.activeSessionLockId && this.activeSessionLockId !== normalizedId) {
+            await this.releaseSessionLock(this.activeSessionLockId);
+          }
+          this.activeSessionLockId = normalizedId;
+          return { ok: true };
+        } catch (err) {
+          console.warn('引き継ぎ用セッションロック更新に失敗:', err);
+          return { ok: false, message: err?.message || 'ロック解除に失敗しました' };
+        }
+      }
+
+      normalizeBeaverHistoryArray(arr) {
         if (!Array.isArray(rawHistory)) return [];
         const byGen = new Map();
         const nowFallback = Date.now();
@@ -3397,25 +3495,38 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
 
         const fb = this.getFb();
+        const effectiveUid = fb?.auth?.currentUser?.uid || this.uid;
+        if (effectiveUid && !String(effectiveUid).startsWith('local_')) {
+          this.uid = effectiveUid;
+        }
+
         if (fb && this.uid) {
           try {
-            // 引き継ぎ後に別端末へオーナーが移っている場合は、元端末のローカルデータを破棄して初期化
-            const localAccountId = String(localData?.user?.accountId || '').trim().toUpperCase();
-            if (
-              localData?.registered &&
-              /^BV-\d{6}$/.test(localAccountId) &&
-              typeof this.verifyIsCurrentAccountOwner === 'function'
-            ) {
-              this.onlineConnected = true;
-              const isOwner = await this.verifyIsCurrentAccountOwner(localAccountId);
-              if (!isOwner) {
-                return buildFreshMigratedResetData('別端末へ引き継ぎ済（初期化）');
-              }
-            }
-
             const userDocRef = fb.doc(fb.db, 'players', this.uid);
             const snap = await fb.getDoc(userDocRef);
             this.onlineConnected = true;
+
+            const localAccountId = String(localData?.user?.accountId || '').trim().toUpperCase();
+            const isRecentTransfer = Number(localData?.transfer?.usedAt || 0) > 0 &&
+              (Date.now() - Number(localData.transfer.usedAt)) < 60000;
+
+            if (
+              localData?.registered &&
+              /^BV-\d{6}$/.test(localAccountId) &&
+              typeof this.verifyIsCurrentAccountOwner === 'function' &&
+              !isRecentTransfer
+            ) {
+              const isOwner = await this.verifyIsCurrentAccountOwner(localAccountId);
+              if (!isOwner) {
+                const cloudAccId = snap.exists()
+                  ? String(snap.data()?.user?.accountId || snap.data()?.publicProfile?.accountId || '').trim().toUpperCase()
+                  : '';
+                // 自分の players ドキュメントに同じ accountId が残っている場合は誤リセットを避ける
+                if (!snap.exists() || cloudAccId !== localAccountId) {
+                  return buildFreshMigratedResetData('別端末へ引き継ぎ済（初期化）');
+                }
+              }
+            }
 
             const TEN_DAYS_MS = 10 * 24 * 60 * 60 * 1000;
             const MAX_GUESTBOOK_HISTORY = 50;
@@ -3599,7 +3710,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               }
               cloudData.user.uid = this.uid;
 
-              // クラウド側に beaverHistory 配列が存在する場合はクラウド側を正とする（削除した世代の復活防止）
               const hasCloudHistoryField = Array.isArray(rawCloud.beaverHistory);
               if (hasCloudHistoryField) {
                 cloudData.beaverHistory = restoreHistoryWeights(rawCloud.beaverHistory);
@@ -3645,7 +3755,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               return cloudData;
             }
 
-            // 登録済みだったのにクラウド側が消えている場合は、引き継ぎ・削除済みとして初期化し復活を防ぐ
             if (localData && localData.registered) {
               return buildFreshMigratedResetData('元データ削除済（初期化）');
             }
@@ -3791,7 +3900,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
           }
 
-          // ▼▼▼ ここにこれを入れる ▼▼▼
+          // activityLogs マージ
           try {
             const rawLocal = localStorage.getItem(this.storageKey);
             if (rawLocal) {
@@ -3801,7 +3910,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               }
             }
           } catch (_) {}
-          // ▲▲▲ ここまで ▲▲▲
 
           // 2. activityLogs の整理（10日以内のみ保持／未受取通知保護＋その他は最新50件まで）
           if (Array.isArray(data.activityLogs)) {
@@ -3813,7 +3921,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               return true;
             });
 
-            // ▼▼▼ ここから差し替え（流木・お宝ギフト通知も未受取として保護） ▼▼▼
             const isUnclaimedLog = (entry) => {
               const isGiftNotice = Boolean(
                 entry.isGiftNotice ||
@@ -3833,7 +3940,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               if (entry.id && claimedSet.has(String(entry.id))) return false;
               return true;
             };
-            // ▲▲▲ ここまで差し替え ▲▲▲
 
             const unclaimedLogs = validLogs
               .filter(isUnclaimedLog)
@@ -3867,15 +3973,20 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             };
           });
 
-          data.user.lastUpdatedAt = nowMs;
-          if (this.uid) {
+          const fb = this.getFb();
+          const authUid = fb?.auth?.currentUser?.uid || null;
+          const targetUid = authUid || this.uid || data.user.uid;
+          if (targetUid && !String(targetUid).startsWith('local_')) {
+            this.uid = targetUid;
+            data.user.uid = targetUid;
+          } else if (this.uid) {
             data.user.uid = this.uid;
           }
+
+          data.user.lastUpdatedAt = nowMs;
           localStorage.setItem(this.storageKey, JSON.stringify(data));
 
-          const fb = this.getFb();
-          const targetUid = this.uid || data.user.uid;
-          if (fb && targetUid && this.onlineConnected) {
+          if (fb && targetUid && !String(targetUid).startsWith('local_') && this.onlineConnected) {
             const payload = {
               ...data,
               beaverHistory: data.beaverHistory,
@@ -3901,6 +4012,13 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             };
             await fb.setDoc(fb.doc(fb.db, 'players', targetUid), payload, { merge: true });
             this.updateSyncBadge('オンライン同期済 (Firebase)', true);
+          } else {
+            console.warn('[saveGameData] Firestore保存スキップ:', {
+              hasFb: Boolean(fb),
+              authUid,
+              targetUid,
+              onlineConnected: this.onlineConnected
+            });
           }
           return true;
         } catch (e) {
@@ -6016,7 +6134,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
       }
 
-      async performTransferLoad(rawIdDigits, rawCode) {
+      async performTransferLoad(rawIdDigits, rawCode, options = {}) {
         const digits = String(rawIdDigits || '').replace(/[^0-9]/g, '').slice(0, 6);
         const code = String(rawCode || '').replace(/[^0-9]/g, '').slice(0, 8);
         if (digits.length !== 6) {
@@ -6036,6 +6154,28 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
         this.showToast(`「${fullId}」のログイン情報確認中…`);
 
+        const confirmTakeoverDialog = async (msg) => {
+          const text = `${msg}\n\n元端末のロックを解除して、この端末へ引き継ぎを確定しますか？`;
+          if (typeof this.openModal === 'function') {
+            return await new Promise((resolve) => {
+              let settled = false;
+              const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                resolve(val);
+              };
+              this.openModal({
+                title: '引き継ぎの確定確認',
+                desc: text,
+                confirmText: 'ロックを解除して引き継ぐ',
+                onConfirm: () => finish(true),
+                onCancel: () => finish(false)
+              });
+            });
+          }
+          return window.confirm(text);
+        };
+
         try {
           const res = await this.storage.fetchSaveByTransferCode(fullId, code);
           if (!res.ok || !res.data) {
@@ -6046,10 +6186,26 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           if (statusMsgEl) {
             statusMsgEl.textContent = `「${fullId}」の二重ログインを確認中…`;
           }
+
+          let takeoverApplied = Boolean(options && options.confirmTakeover);
           const lockResult = await this.storage.acquireOrRenewSessionLock(fullId);
           if (!lockResult.ok) {
-            this.showToast(lockResult.message || 'このアカウントは現在別の端末でログイン中です');
-            return;
+            const accepted = takeoverApplied || await confirmTakeoverDialog(
+              lockResult.message || 'このアカウントは現在別の端末でログイン中です'
+            );
+            if (!accepted) {
+              this.showToast('引き継ぎをキャンセルしました');
+              return;
+            }
+            if (statusMsgEl) {
+              statusMsgEl.textContent = `「${fullId}」の元端末ロックを解除して引き継ぎ中…`;
+            }
+            const takeoverRes = await this.storage.takeoverSessionLockForTransfer(fullId);
+            if (!takeoverRes || !takeoverRes.ok) {
+              this.showToast((takeoverRes && takeoverRes.message) || '元端末のロック解除に失敗しました');
+              return;
+            }
+            takeoverApplied = true;
           }
 
           const currentUid = this.storage.uid || this.state.user.uid;
@@ -6150,13 +6306,26 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           };
 
           this.syncMaxStamina(false);
-          this.addActivityLog(`ID「${fullId}」と8桁引き継ぎコードでログインしました！`, '#ico-sparkle');
+          this.addActivityLog(
+            takeoverApplied
+              ? `ID「${fullId}」の元端末ロックを解除して引き継ぎログインしました！`
+              : `ID「${fullId}」と8桁引き継ぎコードでログインしました！`,
+            '#ico-sparkle'
+          );
           await this.storage.saveGameData(this.state);
-          await this.storage.reserveUniqueAccountId(fullId, currentUid);
+          await this.storage.reserveUniqueAccountId(fullId, currentUid, {
+            allowTransferTakeover: takeoverApplied
+          });
 
-          // 起動完了後に安全に削除できるよう、移行元UIDを控えておく
-          if (sourceUid && sourceUid !== currentUid && !String(sourceUid).startsWith('local_')) {
-            this._pendingDeleteSource = { sourceUid, accountId: fullId };
+          const takeoverInfo = this.storage._lastTransferTakeover;
+          const deleteTargetUid = (sourceUid && sourceUid !== currentUid && !String(sourceUid).startsWith('local_'))
+            ? sourceUid
+            : (takeoverInfo && takeoverInfo.previousUid && takeoverInfo.previousUid !== currentUid && !String(takeoverInfo.previousUid).startsWith('local_')
+              ? takeoverInfo.previousUid
+              : null);
+
+          if (deleteTargetUid) {
+            this._pendingDeleteSource = { sourceUid: deleteTargetUid, accountId: fullId };
             if (typeof this.cleanupMigratedSourceAfterBoot === 'function') {
               await this.cleanupMigratedSourceAfterBoot();
             }
@@ -6778,12 +6947,17 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
         if (topEl && !topEl.classList.contains('hidden')) {
           overlay.classList.add('hidden');
           overlay.classList.remove('flex');
+          overlay.style.display = 'none';
           return;
         }
 
-        const isRegistered = Boolean(this.state.registered);
-        overlay.classList.toggle('hidden', isRegistered);
-        overlay.classList.toggle('flex', !isRegistered);
+        const hasAccount = Boolean(
+          this.state.registered ||
+          (this.state.user && /^BV-\d{6}$/.test(String(this.state.user.accountId || '').toUpperCase()) && this.state.beaver && this.state.beaver.name && this.state.beaver.name !== 'ぽんた')
+        );
+        overlay.classList.toggle('hidden', hasAccount);
+        overlay.classList.toggle('flex', !hasAccount);
+        overlay.style.display = hasAccount ? 'none' : '';
       }
 
       copyToClipboard(text, successMessage) {
@@ -8532,6 +8706,70 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
 
         on('btn-request-transfer', 'click', async () => {
           await this.requestAccountTransfer();
+        });
+
+        on('btn-release-transfer-lock', 'click', async () => {
+          const accountId = String(this.state?.user?.accountId || '').trim().toUpperCase();
+          if (!/^BV-\d{6}$/.test(accountId)) {
+            this.showToast('アカウントIDが見つからないため解除できません。');
+            return;
+          }
+
+          const confirmed = window.confirm(
+            '引き継ぎをやめて、この端末でそのまま続けますか？\n※他端末での引き継ぎ制限が解除されます。'
+          );
+          if (!confirmed) return;
+
+          const btn = document.getElementById('btn-release-transfer-lock');
+          const prevText = btn ? btn.textContent : '';
+          if (btn) {
+            btn.disabled = true;
+            btn.textContent = '解除中...';
+          }
+
+          try {
+            if (typeof this.storage?.releaseSessionLock === 'function') {
+              await this.storage.releaseSessionLock(accountId);
+            } else {
+              const fb = this.storage?.getFb?.();
+              if (fb && this.storage?.onlineConnected && typeof fb.deleteDoc === 'function') {
+                await fb.deleteDoc(fb.doc(fb.db, 'session_locks', accountId));
+              }
+            }
+
+            this.pendingStartTransferCode = '';
+            if (this.state.transfer && typeof this.state.transfer === 'object') {
+              this.state.transfer.status = 'none';
+              this.state.transfer.code = '';
+              this.state.transfer.lockedBySource = false;
+              this.state.transfer.unlockedAt = Date.now();
+            }
+            if (this.state.user) {
+              this.state.user.transferCode = '';
+            }
+
+            if (typeof this.storage?.saveGameData === 'function') {
+              await this.storage.saveGameData(this.state);
+            }
+            if (typeof this.renderTransferModal === 'function') {
+              this.renderTransferModal();
+            }
+            if (typeof this.updateTransferStatusUI === 'function') {
+              this.updateTransferStatusUI();
+            }
+            this.showToast('引き継ぎをやめて、この端末で続けられるようにしました。');
+          } catch (err) {
+            console.error('[release-transfer-lock] 失敗:', err);
+            const msg = err?.code === 'permission-denied'
+              ? '権限エラーで解除できませんでした。Firestoreルールを確認してください。'
+              : '解除に失敗しました。通信状況を確認してもう一度お試しください。';
+            this.showToast(msg);
+          } finally {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = prevText || '引き継ぎをやめてこの端末で続ける';
+            }
+          }
         });
 
         on('btn-complete-transfer-delete-source', 'click', () => {
