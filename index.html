@@ -470,8 +470,8 @@
           <input id="input-start-beaver" type="text" maxlength="12" required placeholder="例：ぽんた" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none font-bold text-sm text-amber-950 bg-amber-50/40">
         </div>
 
-        <!-- 8桁引き継ぎコード（2段階確認） -->
-        <div class="bg-emerald-50/80 border-2 border-emerald-200 rounded-2xl p-3 space-y-2">
+        <!-- 8桁引き継ぎコード（2段階確認：スタート画面では非表示／管理モーダルで設定） -->
+        <div id="start-pass-setup-box" class="hidden bg-emerald-50/80 border-2 border-emerald-200 rounded-2xl p-3 space-y-2" aria-hidden="true">
           <div class="flex items-center justify-between">
             <span class="text-xs font-extrabold text-emerald-950">8桁引き継ぎコード設定（2段階確認）</span>
             <span class="text-[10px] font-bold text-emerald-700">半角数字8桁</span>
@@ -479,11 +479,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label for="input-start-pass-1" class="block text-[11px] font-bold text-emerald-900 mb-0.5">1段階目：引き継ぎコード（8桁）</label>
-              <input id="input-start-pass-1" type="password" inputmode="numeric" maxlength="8" required placeholder="例: 12345678" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
+              <input id="input-start-pass-1" type="password" inputmode="numeric" maxlength="8" placeholder="例: 12345678" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
             </div>
             <div>
               <label for="input-start-pass-2" class="block text-[11px] font-bold text-emerald-900 mb-0.5">2段階目：確認用（再入力）</label>
-              <input id="input-start-pass-2" type="password" inputmode="numeric" maxlength="8" required placeholder="もう一度8桁入力" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
+              <input id="input-start-pass-2" type="password" inputmode="numeric" maxlength="8" placeholder="もう一度8桁入力" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
             </div>
           </div>
           <p class="text-[10px] font-bold text-emerald-700">
@@ -2490,9 +2490,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
     }
 
     /**
-       * ============================================================================
-       * 2. データ永続化アダプター層 (StorageAdapter: LocalStorage + Firebase連携)
-       * ============================================================================
+- ============================================================================
+- 2. データ永続化アダプター層 (StorageAdapter: LocalStorage + Firebase連携)
+- ============================================================================
        */
     class StorageAdapter {
       constructor(storageKey = 'beaver_ranch_save_v1') {
@@ -2521,6 +2521,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         if (!fb) return false;
         if (this.onlineConnected && this.uid) return true;
         try {
+          if (fb.auth && typeof fb.auth.authStateReady === 'function') {
+            await fb.auth.authStateReady();
+          }
           if (fb.auth && fb.auth.currentUser && fb.auth.currentUser.uid) {
             this.uid = fb.auth.currentUser.uid;
           } else if (fb.auth && typeof fb.signInAnonymously === 'function') {
@@ -3013,37 +3016,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
       }
 
-      async takeoverSessionLockForTransfer(accountId) {
-        const normalizedId = String(accountId || '').trim().toUpperCase();
-        if (!/^BV-\d{6}$/.test(normalizedId)) return { ok: false };
-        const fb = this.getFb();
-        if (!fb || !this.onlineConnected) {
-          this.activeSessionLockId = normalizedId;
-          return { ok: true };
-        }
-        try {
-          const lockRef = fb.doc(fb.db, 'session_locks', normalizedId);
-          await fb.setDoc(lockRef, {
-            accountId: normalizedId,
-            sessionToken: this.sessionToken,
-            uid: this.uid || 'local_player_001',
-            lastHeartbeatMs: Date.now(),
-            transferredAtMs: Date.now(),
-            updatedAt: fb.serverTimestamp()
-          }, { merge: true });
-
-          if (this.activeSessionLockId && this.activeSessionLockId !== normalizedId) {
-            await this.releaseSessionLock(this.activeSessionLockId);
-          }
-          this.activeSessionLockId = normalizedId;
-          return { ok: true };
-        } catch (err) {
-          console.warn('引き継ぎ用セッションロック更新に失敗:', err);
-          return { ok: false, message: err?.message || 'ロック解除に失敗しました' };
-        }
-      }
-
-      normalizeBeaverHistoryArray(arr) {
+      normalizeBeaverHistoryArray(rawHistory) {
         if (!Array.isArray(rawHistory)) return [];
         const byGen = new Map();
         const nowFallback = Date.now();
@@ -3111,7 +3084,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         };
 
         let existingLocalFavIds = [];
-        
 
         const parsedFavIds = Array.isArray(safeParsed.user?.favoriteIds)
           ? safeParsed.user.favoriteIds.filter(Boolean)
@@ -3185,9 +3157,24 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           dismissedByLocal
         );
 
+        const hasExplicitFalse = safeParsed.registered === false;
+        const ownerName = String(mergedUser.ownerName || '').trim();
+        const hasRegisteredEvidence = Boolean(
+          mergedUser.transferCode ||
+          (ownerName && ownerName !== 'あなた') ||
+          Number(mergedBeaver.totalFed || 0) > 0 ||
+          Number(mergedBeaver.damProgress || 0) > 0 ||
+          Number(mergedBeaver.damLevel || 1) > 1 ||
+          normalizedBeaverHistory.length > 0 ||
+          (safeParsed.publicProfile && safeParsed.publicProfile.registered === true)
+        );
+        const resolvedRegistered = safeParsed.registered === true
+          ? true
+          : (!hasExplicitFalse && hasRegisteredEvidence);
+
         return {
           ...def,
-          registered: Boolean(safeParsed.registered),
+          registered: resolvedRegistered,
           generation: resolvedGeneration,
           hideGenerationPromptAtLv30,
           generationPromptDismissed: hideGenerationPromptAtLv30,
@@ -3224,57 +3211,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         };
       }
 
-      normalizeBeaverHistoryArray(rawHistory) {
-        if (!Array.isArray(rawHistory)) return [];
-        const byGen = new Map();
-        const nowFallback = Date.now();
-        const formatGenLabel = (g) => {
-          const n = Math.max(1, Math.floor(Number(g) || 1));
-          if (n === 1) return '初代';
-          if (typeof this.formatGenerationLabel === 'function') {
-            const lbl = String(this.formatGenerationLabel(n) || '').trim();
-            if (lbl && lbl !== '1代目') return lbl;
-          }
-          return `${n}代目`;
-        };
-        const cleanNameFn = (n) => {
-          if (typeof this.cleanBeaverBaseName === 'function') {
-            return this.cleanBeaverBaseName(n || 'ビーバー');
-          }
-          return String(n || 'ビーバー').trim() || 'ビーバー';
-        };
-
-        rawHistory.forEach((rawItem, idx) => {
-          if (!rawItem || typeof rawItem !== 'object') return;
-          const gen = Math.max(
-            1,
-            Math.floor(Number(rawItem.generation ?? rawItem.generationNumber ?? (idx + 1)) || 1)
-          );
-          const bs = rawItem.bodyStyle || {};
-          const entry = {
-            id: String(rawItem.id || `gen-${gen}-${Number(rawItem.retiredAtMs) || 0}`),
-            generation: gen,
-            generationLabel: formatGenLabel(gen),
-            name: cleanNameFn(rawItem.name),
-            color: String(rawItem.color || '#5c3317'),
-            bodyStyle: {
-              headSize: String(bs.headSize || 'medium'),
-              waistSize: String(bs.waistSize || 'medium'),
-              tailLength: String(bs.tailLength || 'medium'),
-              tailSize: String(bs.tailSize || 'medium')
-            },
-            birthdayAtMs: Number(rawItem.birthdayAtMs || rawItem.retiredAtMs || nowFallback),
-            retiredAtMs: Number(rawItem.retiredAtMs || nowFallback),
-            reachedDamLevel: Math.max(1, Math.min(30, Math.floor(Number(rawItem.reachedDamLevel) || 30)))
-          };
-
-          if (!byGen.has(gen)) {
-            byGen.set(gen, entry);
-          }
-        });
-
-        return Array.from(byGen.values()).sort((a, b) => Number(a.generation) - Number(b.generation));
-      }
+      
 
       mergeBeaverHistoryArrays(primaryHistory, secondaryHistory) {
         const merged = new Map();
@@ -3521,10 +3458,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 const cloudAccId = snap.exists()
                   ? String(snap.data()?.user?.accountId || snap.data()?.publicProfile?.accountId || '').trim().toUpperCase()
                   : '';
-                // 自分の players ドキュメントに同じ accountId が残っている場合は誤リセットを避ける
-                if (!snap.exists() || cloudAccId !== localAccountId) {
-                  return buildFreshMigratedResetData('別端末へ引き継ぎ済（初期化）');
-                }
+                console.warn('オーナー照合不一致を検知（誤リセット防止のためローカル保持）:', {
+                  uid: this.uid,
+                  localAccountId,
+                  cloudAccId,
+                  snapExists: snap.exists()
+                });
               }
             }
 
@@ -3719,6 +3658,22 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                 );
               }
 
+              if (localData && localData.registered && !cloudData.registered) {
+                localData.user.uid = this.uid;
+                localData.activityLogs = this.mergeActivityLogs(
+                  localData.activityLogs,
+                  cloudData.activityLogs
+                );
+                await mergeRemoteGuestbook(localData);
+                mergeGnawTreeData(localData, cloudData);
+                localStorage.setItem(this.storageKey, JSON.stringify(localData));
+                if (typeof this.saveGameData === 'function') {
+                  await this.saveGameData(localData);
+                }
+                this.updateSyncBadge('オンライン同期済 (Firebase)', true);
+                return localData;
+              }
+
               if (localData && (localData.user.lastUpdatedAt || 0) > (cloudData.user.lastUpdatedAt || 0)) {
                 localData.user.uid = this.uid;
                 if (hasCloudHistoryField) {
@@ -3750,13 +3705,25 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
               }
               await mergeRemoteGuestbook(cloudData);
               mergeGnawTreeData(cloudData, localData);
+
+              // クラウド側に登録済み証拠があるのに registered: false で返るケースを救済
+              const cloudOwner = String(cloudData.user?.ownerName || '').trim();
+              const cloudHasEvidence = Boolean(
+                cloudData.user?.transferCode ||
+                (cloudOwner && cloudOwner !== 'あなた') ||
+                Number(cloudData.beaver?.totalFed || 0) > 0 ||
+                Number(cloudData.beaver?.damProgress || 0) > 0 ||
+                Number(cloudData.beaver?.damLevel || 1) > 1 ||
+                (Array.isArray(cloudData.beaverHistory) && cloudData.beaverHistory.length > 0)
+              );
+              if (!cloudData.registered && cloudHasEvidence) {
+                cloudData.registered = true;
+              }
+
+              
               localStorage.setItem(this.storageKey, JSON.stringify(cloudData));
               this.updateSyncBadge('オンライン同期済 (Firebase)', true);
               return cloudData;
-            }
-
-            if (localData && localData.registered) {
-              return buildFreshMigratedResetData('元データ削除済（初期化）');
             }
 
             const base = localData || this.getDefaultData();
@@ -3774,7 +3741,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             await mergeRemoteGuestbook(base);
             mergeGnawTreeData(base, localData);
             localStorage.setItem(this.storageKey, JSON.stringify(base));
-            await this.saveGameData(base);
+            if (base.registered && typeof this.saveGameData === 'function') {
+              await this.saveGameData(base);
+            }
             this.updateSyncBadge('オンライン同期済 (Firebase)', true);
             return base;
           } catch (err) {
@@ -3983,6 +3952,19 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             data.user.uid = this.uid;
           }
 
+          const ownerNameTrim = String(data.user?.ownerName || '').trim();
+          const hasSaveEvidence = Boolean(
+            String(data.user?.transferCode || '').trim() ||
+            (ownerNameTrim && ownerNameTrim !== 'あなた') ||
+            Number(data.beaver?.totalFed || 0) > 0 ||
+            Number(data.beaver?.damProgress || 0) > 0 ||
+            Number(data.beaver?.damLevel || 1) > 1 ||
+            (Array.isArray(data.beaverHistory) && data.beaverHistory.length > 0)
+          );
+          if (!data.registered && hasSaveEvidence) {
+            data.registered = true;
+          }
+
           data.user.lastUpdatedAt = nowMs;
           localStorage.setItem(this.storageKey, JSON.stringify(data));
 
@@ -4031,6 +4013,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       async resetGameData() {
         localStorage.removeItem(this.storageKey);
         const fresh = this.getDefaultData();
+        fresh.registered = false;
         if (this.uid) {
           fresh.user.uid = this.uid;
           fresh.user.accountId = await this.reserveUniqueAccountId(null, this.uid);
@@ -4397,11 +4380,14 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         this._pendingGiftClaims = new Map();
         this._flushDelayMs = 800;
 
-        const flushOnHide = () => {
-          this.flushWriteBatch(true);
-        };
-        window.addEventListener('pagehide', flushOnHide);
-        window.addEventListener('beforeunload', flushOnHide);
+        if (!this._batcherUnloadBound) {
+          this._batcherUnloadBound = true;
+          const flushOnHide = () => {
+            this.flushWriteBatch(true);
+          };
+          window.addEventListener('pagehide', flushOnHide);
+          window.addEventListener('beforeunload', flushOnHide);
+        }
       }
 
       scheduleBatchSave(delayMs = this._flushDelayMs) {
@@ -4490,7 +4476,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           { key: 'legend',  label: '伝説' }
         ];
         const rawItems = [
-          // 1-20: 開運 (fortune)
           ['🍀', '四つ葉の川辺クローバー', 'common', '見つけると今日一日ちょっと良いことが起きる幸せの葉っぱ。'],
           ['🌈', '虹色の水しぶきドロップ', 'rare', '朝日に照らされた水しぶきがそのまま結晶になった美しい雫。'],
           ['🎐', 'せせらぎのガラス風鈴', 'common', '川風が吹くたびにチリンと涼やかな音色を奏でる小さな風鈴。'],
@@ -4511,8 +4496,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           ['🎴', '川辺の花札「松に鶴」', 'common', '縁起の良い絵柄が描かれた、木製のミニチュア花札。'],
           ['✨', '妖精のキラキラ粉ボトル', 'super', '小瓶の中で七色に舞い続ける不思議な光の粉。'],
           ['👑', '祝福のクローバーティアラ', 'legend', '100の幸運を象徴する、四つ葉と朝露で編まれた王冠。'],
-
-          // 21-40: 自然 (nature)
           ['🐚', '渦巻きカワニナの貝殻', 'common', 'きれいな水辺にしか住まない巻貝のつやつやした貝殻。'],
           ['🪨', 'ハート型の川原石', 'common', '川の流れに削られて奇跡的にハート型になった丸い小石。'],
           ['🍁', '真っ赤なモミジの押し葉', 'common', '秋の川辺を彩った鮮やかなモミジを丁寧に押し葉にしたもの。'],
@@ -4533,8 +4516,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           ['🌊', 'さざ波のボトルシップ', 'super', '小さなガラス瓶の中に川辺のカヌーが浮かぶ精巧な作品。'],
           ['🍂', '黄金イチョウのしおり', 'common', '本に挟むとページを開くたびに秋の香りがするしおり。'],
           ['🌳', '世界樹の若葉の苗木', 'legend', '川辺の自然を永遠に守り続けると伝えられる神聖な若葉。'],
-
-          // 41-60: おやつ (sweets)
           ['🍎', '蜜たっぷり特選りんご', 'common', 'かじるとシャキッと甘い果汁があふれる真っ赤なりんご。'],
           ['🍯', '森のレンゲはちみつ壺', 'rare', 'ミツバチたちが集めた濃厚で香り高い黄金のはちみつ。'],
           ['🍪', 'どんぐり粉のサクサククッキー', 'common', '香ばしく焼き上げたビーバー型の可愛い手作りクッキー。'],
@@ -4555,8 +4536,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           ['🍫', '木こり風丸太ロールケーキ', 'rare', '見た目は流木そっくり、食べると甘いチョコクリームケーキ。'],
           ['🧁', 'お花畑のカップケーキ', 'common', 'エディブルフラワーがちょこんと乗った華やかカップケーキ。'],
           ['🎂', '伝説の黄金りんごタルト', 'legend', '幻の黄金りんごを贅沢に使った、王様気分になれる極上タルト。'],
-
-          // 61-80: 匠の道具 (craft)
           ['🪵', '年輪くっきり銘木サンプル', 'common', '美しい木目が浮かび上がった、建築好きにはたまらない銘木。'],
           ['🔨', '名工のミニ木槌', 'common', 'トントンと心地よいリズムでダムを固められる特注木槌。'],
           ['📐', '黄金比の三角定規', 'common', 'どんなダムも美しく頑丈に設計できる不思議な木の定規。'],
@@ -4577,8 +4556,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           ['📯', '完成を知らせる木の角笛', 'rare', 'ダムがレベルアップしたときに高らかに鳴らすお祝いの角笛。'],
           ['🏗️', 'からくり滑車リフト模型', 'super', '重い流木も軽々と持ち上げられる賢い滑車仕掛けの模型。'],
           ['🏆', '親方ビーバー名誉トロフィー', 'legend', '川辺一の建築家にだけ贈られる、純金と銘木の最高栄誉トロフィー。'],
-
-          // 81-100: 伝説 (legend)
           ['👑', '川辺の王様のミニ王冠', 'super', '小さな宝石が散りばめられた、ビーバーにぴったりの王冠。'],
           ['🦄', '一角獣のきらめき角飾り', 'super', '川の水を清める力を持つと言われる神秘的な螺旋の角飾り。'],
           ['🐉', '水神の翡翠の勾玉', 'legend', '川辺に豊かな水と恵みをもたらす古代の翡翠の勾玉。'],
@@ -4631,30 +4608,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
       getRarityStyleMeta(rarity) {
         const table = {
-          legend: {
-            stars: '★★★★★',
-            label: '★★★★★ 伝説',
-            frameClass: 'treasure-frame-legend',
-            badgeClass: 'rarity-badge-legend'
-          },
-          super: {
-            stars: '★★★★',
-            label: '★★★★ 超レア',
-            frameClass: 'treasure-frame-super',
-            badgeClass: 'rarity-badge-super'
-          },
-          rare: {
-            stars: '★★★',
-            label: '★★★ レア',
-            frameClass: 'treasure-frame-rare',
-            badgeClass: 'rarity-badge-rare'
-          },
-          common: {
-            stars: '★★',
-            label: '★★ かわいい',
-            frameClass: 'treasure-frame-common',
-            badgeClass: 'rarity-badge-common'
-          }
+          legend: { stars: '★★★★★', label: '★★★★★ 伝説', frameClass: 'treasure-frame-legend', badgeClass: 'rarity-badge-legend' },
+          super:  { stars: '★★★★',  label: '★★★★ 超レア', frameClass: 'treasure-frame-super',  badgeClass: 'rarity-badge-super' },
+          rare:   { stars: '★★★',   label: '★★★ レア',   frameClass: 'treasure-frame-rare',   badgeClass: 'rarity-badge-rare' },
+          common: { stars: '★★',    label: '★★ かわいい', frameClass: 'treasure-frame-common', badgeClass: 'rarity-badge-common' }
         };
         return table[rarity] || table.common;
       }
@@ -4784,8 +4741,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         }
       }
 
-
-
       getTodayDateKey() {
         const now = new Date();
         const y = now.getFullYear();
@@ -4823,7 +4778,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         let bonusStamina = 0;
         let activeTitle = 'なし（まずは今日の宝箱を開けよう！）';
 
-        // お宝10種類ごとに+1回
         bonusStamina += Math.floor(collectedCount / 10);
 
         if (collectedCount >= 1) {
@@ -4901,7 +4855,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const ownedSet = new Set(dc.collectedIds || []);
         const prevCount = ownedSet.size;
 
-        // 未所持アイテムが出やすい優しいおみくじ抽選（レア度重み付き）
         const rarityWeights = { common: 10, rare: 6, super: 3, legend: 1.5 };
         const pool = [];
         this.collectionCatalog.forEach((item) => {
@@ -4916,7 +4869,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const chosen = pool[Math.floor(Math.random() * pool.length)] || this.collectionCatalog[0];
         const isNew = !ownedSet.has(chosen.id);
 
-        // おみくじ運勢と即時ボーナス
         const fortunesByRarity = {
           legend: { fortune: '超大吉！！', coins: 25, wood: 4, mood: 25 },
           super:  { fortune: '大大吉！',   coins: 15, wood: 3, mood: 20 },
@@ -4964,7 +4916,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           this.triggerLevelUpFireworks(4000);
         }
 
-        // 結果モーダルへ反映
         const newBadge = document.getElementById('chest-result-new-badge');
         const rarityBadge = document.getElementById('chest-result-rarity-badge');
         const emojiEl = document.getElementById('chest-result-emoji');
@@ -5179,7 +5130,24 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           }, true);
         }
 
+        if (this.storage && typeof this.storage.ensureOnlineReady === 'function') {
+          await this.storage.ensureOnlineReady();
+        }
         this.state = await this.storage.loadGameData();
+        if (this.state && this.state.user) {
+          const ownerTrim = String(this.state.user.ownerName || '').trim();
+          const hasEvidence = Boolean(
+            String(this.state.user.transferCode || '').trim() ||
+            (ownerTrim && ownerTrim !== 'あなた') ||
+            Number(this.state.beaver?.totalFed || 0) > 0 ||
+            Number(this.state.beaver?.damProgress || 0) > 0 ||
+            Number(this.state.beaver?.damLevel || 1) > 1 ||
+            (Array.isArray(this.state.beaverHistory) && this.state.beaverHistory.length > 0)
+          );
+          if (!this.state.registered && hasEvidence) {
+            this.state.registered = true;
+          }
+        }
         if (typeof this.syncFavoritesInternal === 'function') {
           this.syncFavoritesInternal(true);
         }
@@ -5208,9 +5176,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           this.advanceGameClockByRealElapsed(Date.now() - this.state.user.lastUpdatedAt, false);
         }
         this.applyElapsedTime(Date.now() - this.state.user.lastUpdatedAt);
-        if (this.state.registered && this.state.user.accountId) {
-          // 起動時の自動ロック取得・更新は行わない（ログイン時・登録時のみチェック）
-        }
         await this.storage.saveGameData(this.state);
 
         this.applyResponsiveZoom();
@@ -5230,13 +5195,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         this.renderGuestbook();
         this.renderCollectionTab();
         this.updateDailyChestVisibility();
-        // ▼▼▼ ここから追加（起動時の初期レイアウト確定後にズームとキャンバスを再同期） ▼▼▼
         this.applyResponsiveZoom(0, false);
         if (typeof this.resizeCanvas === 'function') {
           this.resizeCanvas();
         }
-        // ▲▲▲ ここまで追加 ▲▲▲
-
 
         let lastGiftSaveAt = 0;
         setInterval(async () => {
@@ -5258,13 +5220,10 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           this.updateStaminaUI();
         }, 1000);
 
-        // プレイ中の定期ロックチェックは行わない（ログイン時・新規登録時のみチェック）
-
         window.addEventListener('beforeunload', () => {
           this.storage.releaseSessionLock();
         });
 
-        // リロード直後に睡眠状態で固まって見えないよう初期アクションを整える
         if (this.beaverAnim && this.beaverAnim.action === 'sleep') {
           this.beaverAnim.action = 'idle';
           this.beaverAnim.sleepHasClosedEyes = false;
@@ -5274,7 +5233,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
 
         requestAnimationFrame(() => this.loop());
       }
-
 
       setLoadingState(isLoading, text = '読込中。。。') {
         const overlay = document.getElementById('loading-screen-overlay');
@@ -5340,7 +5298,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           setTimeout(() => banner.remove(), 300);
         }, durationMs);
       }
-
 
       async autoReceiveGiftsAndLogVisitors(notifyChanges = true, options = {}) {
         if (!this.state) return false;
@@ -5425,7 +5382,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           const forceSync = Boolean(options && options.forceSync);
           const syncCooldownMs = Number(options && options.cooldownMs) > 0
             ? Number(options.cooldownMs)
-            : 180000; // 3分以内の再取得を抑制（forceSync時はバイパス）
+            : 180000;
           const isHiddenTab = typeof document !== 'undefined' && document.hidden;
           const nowSyncMs = Date.now();
           const canFetchRemote = Boolean(
@@ -5474,7 +5431,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
                   );
 
                   const finalWoodAmt = tId ? 0 : wAmt;
-                  // claimedSet に一度入ったIDは、Firestore側の反映遅れがあっても必ず受取済として扱う
                   const isClaimed = isAnyGift
                     ? Boolean(
                         claimedSet.has(docId) ||
@@ -5535,7 +5491,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             const entryId = String(rawEntryId || '');
             if (!entry || !entryId) continue;
             const vName = entry.visitorName || 'ななしの訪問者';
-            const bName = entry.beaverName || 'ビーバー';
             const ts = Number(entry.timestamp || Date.now());
             const entryMeta = this.resolveTreasureGiftMeta(
               entry.treasureId,
@@ -5674,181 +5629,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       async _claimGiftById(giftId) {
-        // 退避用（戻すときはこのブロックを元に戻す）
-        if (false) {
-          if (!this.state || !giftId) return false;
-          if (this._claimingGiftId === giftId) return false;
-          this._claimingGiftId = giftId;
-
-          try {
-            if (!Array.isArray(this.state.guestbook)) this.state.guestbook = [];
-            if (!Array.isArray(this.state.claimedGiftIds)) this.state.claimedGiftIds = [];
-            if (!Array.isArray(this.state.activityLogs)) this.state.activityLogs = [];
-
-            const claimedSet = new Set(this.state.claimedGiftIds);
-            const entryIdx = this.state.guestbook.findIndex((g) => g && g.id === giftId);
-            const entry = entryIdx >= 0 ? this.state.guestbook[entryIdx] : null;
-
-            if (claimedSet.has(giftId) || (entry && entry.claimed)) {
-              claimedSet.add(giftId);
-              this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
-              if (entry) entry.claimed = true;
-              this.markGiftLogClaimed(giftId);
-              this.renderGuestbook();
-              this.renderActivityLogs();
-              this.showToast('このお裾分けはすでに受け取り済みです');
-              return false;
-            }
-
-            const matchedLog = this.state.activityLogs.find((l) => l && (l.giftId === giftId || l.id === `visit_gb_${giftId}`));
-            const localMeta = this.resolveTreasureGiftMeta(
-              (entry && entry.treasureId) || (matchedLog && matchedLog.treasureId) || 0,
-              (entry && entry.treasureName) || (matchedLog && matchedLog.treasureName) || '',
-              (entry && entry.message) || (matchedLog && matchedLog.text) || '',
-              this.collectionCatalog || []
-            );
-            let tId = localMeta.treasureId || 0;
-            let tName = localMeta.treasureName || '';
-            let isTreasureGift = Boolean(
-              tId > 0 ||
-              (entry && entry.action === 'gift_treasure') ||
-              (matchedLog && matchedLog.action === 'gift_treasure')
-            );
-            let grantedWood = (tId > 0 || isTreasureGift) ? 0 : (entry ? Math.max(1, Number(entry.woodAmount) || 1) : 1);
-            const visitorName = (entry && entry.visitorName) || (matchedLog && matchedLog.visitorName) || 'ななしの訪問者';
-
-            const fb = this.storage.getFb();
-            const uid = this.storage.uid || (this.state.user && this.state.user.uid);
-            if (fb && uid && this.storage.onlineConnected) {
-              try {
-                const docRef = fb.doc(fb.db, 'players', uid, 'guestbook', giftId);
-                if (typeof fb.runTransaction === 'function') {
-                  const txRes = await fb.runTransaction(fb.db, async (tx) => {
-                    const snap = await tx.get(docRef);
-                    if (!snap.exists()) {
-                      return { granted: grantedWood, treasureId: tId, treasureName: tName, isTreasure: isTreasureGift, already: false };
-                    }
-                    const fd = snap.data() || {};
-                    if (fd.woodClaimed || fd.claimed) {
-                      return { granted: 0, treasureId: 0, treasureName: '', isTreasure: false, already: true };
-                    }
-                    const remoteMeta = this.resolveTreasureGiftMeta(
-                      fd.treasureId || tId || 0,
-                      fd.treasureName || tName || '',
-                      fd.message || (entry && entry.message) || '',
-                      this.collectionCatalog || []
-                    );
-                    const remoteTid = remoteMeta.treasureId || 0;
-                    const remoteTname = remoteMeta.treasureName || '';
-                    const remoteIsTreasure = Boolean(remoteTid > 0 || fd.action === 'gift_treasure' || isTreasureGift);
-                    const amt = remoteIsTreasure ? 0 : Math.max(1, Number(fd.woodAmount || grantedWood) || 1);
-                    tx.set(docRef, { woodClaimed: true, claimed: true }, { merge: true });
-                    return { granted: amt, treasureId: remoteTid, treasureName: remoteTname, isTreasure: remoteIsTreasure, already: false };
-                  });
-                  if (txRes && txRes.already) {
-                    claimedSet.add(giftId);
-                    this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
-                    if (entry) entry.claimed = true;
-                    this.markGiftLogClaimed(giftId);
-                    this.renderGuestbook();
-                    this.renderActivityLogs();
-                    await this.storage.saveGameData(this.state);
-                    this.showToast('このお裾分けはすでに受け取り済みです');
-                    return false;
-                  }
-                  if (txRes) {
-                    if (txRes.treasureId > 0 || txRes.isTreasure) {
-                      tId = txRes.treasureId || tId;
-                      tName = txRes.treasureName || tName;
-                      isTreasureGift = true;
-                      grantedWood = 0;
-                    } else if (txRes.granted > 0) {
-                      grantedWood = txRes.granted;
-                    }
-                  }
-                } else {
-                  const snap = await fb.getDoc(docRef);
-                  if (snap && snap.exists()) {
-                    const fd = snap.data() || {};
-                    const remoteMeta = this.resolveTreasureGiftMeta(
-                      fd.treasureId || tId || 0,
-                      fd.treasureName || tName || '',
-                      fd.message || (entry && entry.message) || '',
-                      this.collectionCatalog || []
-                    );
-                    if (remoteMeta.treasureId > 0 || fd.action === 'gift_treasure') {
-                      tId = remoteMeta.treasureId || tId;
-                      tName = remoteMeta.treasureName || tName;
-                      isTreasureGift = true;
-                      grantedWood = 0;
-                    }
-                  }
-                  await fb.setDoc(docRef, { woodClaimed: true, claimed: true }, { merge: true });
-                }
-              } catch (err) {
-                console.warn('お裾分け受取のFirestore更新に失敗（ローカル受取済みは維持）:', err);
-              }
-            }
-
-            claimedSet.add(giftId);
-            this.state.claimedGiftIds = Array.from(claimedSet).slice(-300);
-            if (entry) {
-              entry.claimed = true;
-              entry.woodAmount = grantedWood;
-              if (isTreasureGift) entry.action = 'gift_treasure';
-            }
-            this.markGiftLogClaimed(giftId, visitorName, grantedWood, tId, tName);
-            this.renderGuestbook();
-            this.renderActivityLogs();
-
-            if (tId > 0) {
-              if (!this.state.dailyChest) {
-                this.state.dailyChest = { lastOpenedDate: '', collectedIds: [], itemCounts: {}, totalOpened: 0 };
-              }
-              const dc = this.state.dailyChest;
-              if (!dc.itemCounts || typeof dc.itemCounts !== 'object') dc.itemCounts = {};
-              const cSet = new Set(Array.isArray(dc.collectedIds) ? dc.collectedIds.map(Number) : []);
-              const wasNew = !cSet.has(tId);
-              cSet.add(tId);
-              dc.collectedIds = Array.from(cSet).sort((a, b) => a - b);
-              dc.itemCounts[tId] = Math.max(0, Number(dc.itemCounts[tId] || 0)) + 1;
-              const cItem = (this.collectionCatalog || []).find((c) => Number(c.id) === tId);
-              const resolvedName = tName || (cItem ? cItem.name : `No.${tId}`);
-              tName = resolvedName;
-              if (entry) {
-                entry.treasureId = tId;
-                entry.treasureName = resolvedName;
-                entry.woodAmount = 0;
-              }
-              this.markGiftLogClaimed(giftId, visitorName, 0, tId, resolvedName);
-              await this.storage.saveGameData(this.state);
-              this.updateUI();
-              this.renderGuestbook();
-              this.renderActivityLogs();
-              this.renderCollectionTab();
-              this.sound.playChime();
-              this.spawnParticles('sparkle', 8);
-              const bannerMsg = wasNew
-                ? `${visitorName}さんからのお宝「${resolvedName}」を受け取り、お宝図鑑に穴埋めされました！`
-                : `${visitorName}さんからのお宝「${resolvedName}」を受け取りました！（所持数+1）`;
-              this.showGiftReceivedBanner(bannerMsg, 3600);
-              return true;
-            }
-
-            this.state.user.wood = Number(this.state.user.wood || 0) + grantedWood;
-            this.markGiftLogClaimed(giftId, visitorName, grantedWood, 0, '');
-            await this.storage.saveGameData(this.state);
-            this.updateUI();
-            this.renderGuestbook();
-            this.renderActivityLogs();
-            this.sound.playChime();
-            this.spawnParticles('wood', Math.min(8, grantedWood + 3));
-            this.showGiftReceivedBanner(`${visitorName}さんからの流木+${grantedWood}本を受け取りました！`, 3400);
-            return true;
-          } finally {
-            this._claimingGiftId = null;
-          }
-        }
+        return false;
       }
 
       async claimGiftById(giftId) {
@@ -5960,7 +5741,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           }
           this.showGiftReceivedBanner(bannerMsg, 3500);
 
-          // 1秒ごとの同期チェックで未受取に戻らないよう、Firestore側も即時で受取済みにする
           const fb = this.storage && typeof this.storage.getFb === 'function' ? this.storage.getFb() : null;
           const uid = (this.storage && this.storage.uid) || (this.state && this.state.user && this.state.user.uid);
           if (fb && uid && this.storage && this.storage.onlineConnected && typeof fb.setDoc === 'function' && typeof fb.doc === 'function') {
@@ -6047,7 +5827,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         });
       }
 
-            applyResponsiveZoom(delta = 0, resetAuto = false) {
+      applyResponsiveZoom(delta = 0, resetAuto = false) {
         if (resetAuto) {
           this.manualZoomScale = null;
         } else if (delta !== 0) {
@@ -6086,11 +5866,9 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           pctEl.textContent = `${Math.round(targetScale * 100)}%`;
         }
 
-        // ▼▼▼ ここから追加（ズーム変更時にキャンバスサイズも追従させる） ▼▼▼
         if (typeof this.resizeCanvas === 'function') {
           this.resizeCanvas();
         }
-        // ▲▲▲ ここまで追加 ▲▲▲
       }
 
       formatSecretId(accountId, forceVisible = false) {
@@ -6105,9 +5883,15 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         return '●'.repeat(code.length);
       }
 
-      validateTwoStepPassword8(p1Raw, p2Raw) {
-        const p1 = String(p1Raw || '').replace(/[^0-9]/g, '');
-        const p2 = String(p2Raw || '').replace(/[^0-9]/g, '');
+      validateTwoStepPassword8(p1Raw, p2Raw, options = {}) {
+        const allowEmpty = Boolean(options && options.allowEmpty);
+        const raw1 = String(p1Raw || '').trim();
+        const raw2 = String(p2Raw || '').trim();
+        const p1 = raw1.replace(/[^0-9]/g, '');
+        const p2 = raw2.replace(/[^0-9]/g, '');
+        if (allowEmpty && !raw1 && !raw2) {
+          return { ok: true, password8: '', empty: true };
+        }
         if (p1.length !== 8 || p2.length !== 8) {
           return { ok: false, message: '8桁引き継ぎコードは1段階目・2段階目ともに8桁の半角数字で入力してください' };
         }
@@ -6239,7 +6023,6 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             usedAt: Date.now()
           };
 
-          // 移行元端末のFirestoreゲストブックに未受取プレゼントが残っていれば引き継ぐ
           const fb = this.storage.getFb();
           if (fb && this.storage.onlineConnected && sourceUid && sourceUid !== currentUid && !String(sourceUid).startsWith('local_')) {
             try {
@@ -6350,7 +6133,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           }
         }
       }
-      
+
       async cleanupMigratedSourceAfterBoot() {
         const pending = this._pendingDeleteSource;
         if (!pending || !pending.sourceUid || !pending.accountId) return false;
@@ -6442,7 +6225,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         };
       }
 
-addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra = {}) {
+      addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra = {}) {
         if (!Array.isArray(this.state.activityLogs)) {
           this.state.activityLogs = [];
         }
@@ -6452,9 +6235,8 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           text,
           timestamp: customTimestamp,
           ...extra
-       });
+        });
 
-        // ▼▼▼ ここから差し替え（part004 側の normalizeActivityLogs がある場合はそちらを優先） ▼▼▼
         if (typeof this.normalizeActivityLogs === 'function') {
           this.state.activityLogs = this.normalizeActivityLogs(this.state.activityLogs, {
             now: Date.now(),
@@ -6488,130 +6270,128 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           this.state.activityLogs = [...unclaimed.slice(0, 50), ...others.slice(0, 50)]
             .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0));
         }
-        // ▲▲▲ ここまで差し替え ▲▲▲
 
         this.renderActivityLogs();
       }
 
       renderActivityLogs() {
-          const container = document.getElementById('activity-log-window');
-          if (!container) return;
-          const rawLogs = Array.isArray(this.state && this.state.activityLogs) ? this.state.activityLogs : [];
-          const claimedSet = new Set(
-            Array.isArray(this.state && this.state.claimedGiftIds)
-              ? this.state.claimedGiftIds.map((id) => String(id || '')).filter(Boolean)
-              : []
-          );
-          // 【修正後】お裾分け通知 ＋ 実際の操作・イベント発生ログの両方を表示する箇所
-          const logs = rawLogs
-            .map((entry, idx) => ({ entry, idx }))
-            .filter(({ entry }) => {
-              if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
-              if (entry.id === 'log_init') return false;
-              if (entry.text.includes('ごきげんMAXのため、お世話回数を減らさずなでなでした！')) return false;
+        const container = document.getElementById('activity-log-window');
+        if (!container) return;
+        const rawLogs = Array.isArray(this.state && this.state.activityLogs) ? this.state.activityLogs : [];
+        const claimedSet = new Set(
+          Array.isArray(this.state && this.state.claimedGiftIds)
+            ? this.state.claimedGiftIds.map((id) => String(id || '')).filter(Boolean)
+            : []
+        );
+        const logs = rawLogs
+          .map((entry, idx) => ({ entry, idx }))
+          .filter(({ entry }) => {
+            if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) return false;
+            if (entry.id === 'log_init') return false;
+            if (entry.text.includes('ごきげんMAXのため、お世話回数を減らさずなでなでした！')) return false;
 
-              const isGiftNotice = Boolean(
-                entry.isGiftNotice || entry.text.includes('【お裾分け通知】')
-              );
-              if (isGiftNotice) {
-                const refId = String(entry.giftId || entry.guestbookId || '');
-                const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
-                  ? entry.id.slice('visit_gb_'.length)
-                  : '';
-                const isClaimed = Boolean(
-                  entry.giftClaimed ||
-                  entry.claimed ||
-                  entry.text.includes('（受取済み）') ||
-                  (refId && claimedSet.has(refId)) ||
-                  (visitRefId && claimedSet.has(visitRefId))
-                );
-                if (isClaimed) return false;
-              }
-              return true;
-            })
-            .sort((a, b) => {
-              const ta = Number(a.entry.timestamp) || 0;
-              const tb = Number(b.entry.timestamp) || 0;
-              if (tb !== ta) return tb - ta;
-              return b.idx - a.idx;
-            })
-            .map(({ entry }) => entry);
-
-          const signature = logs
-            .map((e) => {
-              const refId = String((e && (e.giftId || e.guestbookId)) || '');
-              const visitRefId = (typeof e.id === 'string' && e.id.startsWith('visit_gb_'))
-                ? e.id.slice('visit_gb_'.length)
+            const isGiftNotice = Boolean(
+              entry.isGiftNotice || entry.text.includes('【お裾分け通知】')
+            );
+            if (isGiftNotice) {
+              const refId = String(entry.giftId || entry.guestbookId || '');
+              const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
+                ? entry.id.slice('visit_gb_'.length)
                 : '';
-              const isGiftNotice = Boolean(
-                e.isGiftNotice || (typeof e.text === 'string' && e.text.includes('【お裾分け通知】'))
-              );
               const isClaimed = Boolean(
-                e.giftClaimed ||
-                e.claimed ||
+                entry.giftClaimed ||
+                entry.claimed ||
+                entry.text.includes('（受取済み）') ||
                 (refId && claimedSet.has(refId)) ||
                 (visitRefId && claimedSet.has(visitRefId))
               );
-              return `${e.id || ''}|${e.timestamp || 0}|${isGiftNotice ? 1 : 0}|${isClaimed ? 1 : 0}|${e.text}`;
-            })
-            .join('\n');
-          if (container.dataset.lastLogSig === signature) return;
-          container.dataset.lastLogSig = signature;
+              if (isClaimed) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const ta = Number(a.entry.timestamp) || 0;
+            const tb = Number(b.entry.timestamp) || 0;
+            if (tb !== ta) return tb - ta;
+            return b.idx - a.idx;
+          })
+          .map(({ entry }) => entry);
 
-          if (logs.length === 0) {
-            container.innerHTML = '<p class="text-[11px] font-bold text-amber-700/80 py-1">まだお裾分け通知や活動の記録はありません。</p>';
-            return;
+        const signature = logs
+          .map((e) => {
+            const refId = String((e && (e.giftId || e.guestbookId)) || '');
+            const visitRefId = (typeof e.id === 'string' && e.id.startsWith('visit_gb_'))
+              ? e.id.slice('visit_gb_'.length)
+              : '';
+            const isGiftNotice = Boolean(
+              e.isGiftNotice || (typeof e.text === 'string' && e.text.includes('【お裾分け通知】'))
+            );
+            const isClaimed = Boolean(
+              e.giftClaimed ||
+              e.claimed ||
+              (refId && claimedSet.has(refId)) ||
+              (visitRefId && claimedSet.has(visitRefId))
+            );
+            return `${e.id || ''}|${e.timestamp || 0}|${isGiftNotice ? 1 : 0}|${isClaimed ? 1 : 0}|${e.text}`;
+          })
+          .join('\n');
+        if (container.dataset.lastLogSig === signature) return;
+        container.dataset.lastLogSig = signature;
+
+        if (logs.length === 0) {
+          container.innerHTML = '<p class="text-[11px] font-bold text-amber-700/80 py-1">まだお裾分け通知や活動の記録はありません。</p>';
+          return;
+        }
+
+        container.innerHTML = '';
+
+        logs.forEach((entry) => {
+          const d = new Date(entry.timestamp || Date.now());
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          const iconId = entry.icon || '#ico-sparkle';
+          const isGiftNotice = Boolean(entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】')));
+          const refId = String((entry && (entry.giftId || entry.guestbookId)) || '');
+          const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
+            ? entry.id.slice('visit_gb_'.length)
+            : '';
+          const isClaimed = Boolean(
+            entry.giftClaimed ||
+            entry.claimed ||
+            (refId && claimedSet.has(refId)) ||
+            (visitRefId && claimedSet.has(visitRefId)) ||
+            (typeof entry.text === 'string' && entry.text.includes('（受取済み）'))
+          );
+
+          const row = document.createElement('div');
+          if (isGiftNotice && !isClaimed) {
+            row.className = 'flex items-center justify-between gap-2 bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 rounded-xl px-2.5 py-2 border-2 border-amber-400 shadow-xs';
+          } else if (isGiftNotice && isClaimed) {
+            row.className = 'flex items-center justify-between gap-2 bg-emerald-50/95 rounded-xl px-2.5 py-1.5 border border-emerald-300 shadow-2xs';
+          } else {
+            row.className = 'flex items-start gap-2 bg-white/90 rounded-lg px-2.5 py-1.5 border border-amber-200/80 shadow-2xs';
           }
 
-          container.innerHTML = '';
-
-          logs.forEach((entry) => {
-            const d = new Date(entry.timestamp || Date.now());
-            const hh = String(d.getHours()).padStart(2, '0');
-            const mm = String(d.getMinutes()).padStart(2, '0');
-            const iconId = entry.icon || '#ico-sparkle';
-            const isGiftNotice = Boolean(entry.isGiftNotice || (typeof entry.text === 'string' && entry.text.includes('【お裾分け通知】')));
-            const refId = String((entry && (entry.giftId || entry.guestbookId)) || '');
-            const visitRefId = (typeof entry.id === 'string' && entry.id.startsWith('visit_gb_'))
-              ? entry.id.slice('visit_gb_'.length)
-              : '';
-            const isClaimed = Boolean(
-              entry.giftClaimed ||
-              entry.claimed ||
-              (refId && claimedSet.has(refId)) ||
-              (visitRefId && claimedSet.has(visitRefId)) ||
-              (typeof entry.text === 'string' && entry.text.includes('（受取済み）'))
-            );
-
-            const row = document.createElement('div');
-            if (isGiftNotice && !isClaimed) {
-              row.className = 'flex items-center justify-between gap-2 bg-gradient-to-r from-amber-100 via-orange-100 to-amber-100 rounded-xl px-2.5 py-2 border-2 border-amber-400 shadow-xs';
-            } else if (isGiftNotice && isClaimed) {
-              row.className = 'flex items-center justify-between gap-2 bg-emerald-50/95 rounded-xl px-2.5 py-1.5 border border-emerald-300 shadow-2xs';
+          let rightBadgeOrBtn = `<span class="text-[10px] font-extrabold text-amber-600 shrink-0 mt-0.5">${hh}:${mm}</span>`;
+          if (isGiftNotice && entry.giftId) {
+            if (isClaimed) {
+              rightBadgeOrBtn = `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-2xs">✓ 受取済</span>
+                  <span class="text-[10px] font-extrabold text-emerald-700">${hh}:${mm}</span>
+                </div>
+              `;
             } else {
-              row.className = 'flex items-start gap-2 bg-white/90 rounded-lg px-2.5 py-1.5 border border-amber-200/80 shadow-2xs';
+              rightBadgeOrBtn = `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-log-claim-gift="${entry.giftId}" class="btn-game px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-extrabold shadow-xs border-b-2 border-amber-700">
+                    受取
+                  </button>
+                  <span class="text-[10px] font-extrabold text-amber-700">${hh}:${mm}</span>
+                </div>
+              `;
             }
-
-            let rightBadgeOrBtn = `<span class="text-[10px] font-extrabold text-amber-600 shrink-0 mt-0.5">${hh}:${mm}</span>`;
-            if (isGiftNotice && entry.giftId) {
-              if (isClaimed) {
-                rightBadgeOrBtn = `
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-2xs">✓ 受取済</span>
-                    <span class="text-[10px] font-extrabold text-emerald-700">${hh}:${mm}</span>
-                  </div>
-                `;
-              } else {
-                rightBadgeOrBtn = `
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-log-claim-gift="${entry.giftId}" class="btn-game px-2.5 py-1 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-extrabold shadow-xs border-b-2 border-amber-700">
-                      受取
-                    </button>
-                    <span class="text-[10px] font-extrabold text-amber-700">${hh}:${mm}</span>
-                  </div>
-                `;
-              }
-            }
+          }
 
           const badgePrefix = isGiftNotice
             ? (isClaimed
@@ -6935,11 +6715,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           if (beaverInput && this.state.beaver.name) {
             beaverInput.value = this.state.beaver.name;
           }
-          if (p1Input && !p1Input.value && /^\d{8}$/.test(String(this.pendingStartTransferCode || ''))) {
-            p1Input.value = this.pendingStartTransferCode;
+          const savedCode = /^\d{8}$/.test(String(this.pendingStartTransferCode || '').trim())
+            ? String(this.pendingStartTransferCode || '').trim()
+            : '';
+          if (p1Input && !p1Input.value && savedCode) {
+            p1Input.value = savedCode;
           }
-          if (p2Input && !p2Input.value && /^\d{8}$/.test(String(this.pendingStartTransferCode || ''))) {
-            p2Input.value = this.pendingStartTransferCode;
+          if (p2Input && !p2Input.value && savedCode) {
+            p2Input.value = savedCode;
           }
         }
         this.renderStartCustomizationOptions();
@@ -6951,9 +6734,18 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
           return;
         }
 
+        const hasValidAccountId = Boolean(
+          this.state.user && /^BV-\d{6}$/.test(String(this.state.user.accountId || '').toUpperCase())
+        );
+        const hasCustomOwner = Boolean(
+          this.state.user && this.state.user.ownerName && String(this.state.user.ownerName).trim() !== 'あなた'
+        );
+        const hasCustomBeaver = Boolean(
+          this.state.beaver && this.state.beaver.name && String(this.state.beaver.name).trim() !== 'ぽんた'
+        );
         const hasAccount = Boolean(
           this.state.registered ||
-          (this.state.user && /^BV-\d{6}$/.test(String(this.state.user.accountId || '').toUpperCase()) && this.state.beaver && this.state.beaver.name && this.state.beaver.name !== 'ぽんた')
+          (hasValidAccountId && (hasCustomOwner || hasCustomBeaver))
         );
         overlay.classList.toggle('hidden', hasAccount);
         overlay.classList.toggle('flex', !hasAccount);
@@ -8412,17 +8204,23 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             try {
               const ownerVal = (document.getElementById('input-start-owner').value || '').trim();
               const beaverVal = (document.getElementById('input-start-beaver').value || '').trim();
-              const p1Val = document.getElementById('input-start-pass-1') ? document.getElementById('input-start-pass-1').value : '';
-              const p2Val = document.getElementById('input-start-pass-2') ? document.getElementById('input-start-pass-2').value : '';
               if (!ownerVal || !beaverVal) {
                 this.showToast('飼い主の名前とビーバーの名前をどちらも入力してください');
                 return;
               }
-              const passCheck = this.validateTwoStepPassword8(p1Val, p2Val);
+
+              const passBox = document.getElementById('start-pass-setup-box');
+              const isPassBoxHidden = !passBox || passBox.classList.contains('hidden');
+              const p1Val = isPassBoxHidden ? '' : (document.getElementById('input-start-pass-1') ? document.getElementById('input-start-pass-1').value : '');
+              const p2Val = isPassBoxHidden ? '' : (document.getElementById('input-start-pass-2') ? document.getElementById('input-start-pass-2').value : '');
+
+              const passCheck = this.validateTwoStepPassword8(p1Val, p2Val, { allowEmpty: true });
               if (!passCheck.ok) {
                 this.showToast(passCheck.message);
                 return;
               }
+              const startTransferCode = isPassBoxHidden ? '' : (passCheck.password8 || '');
+
               this.state.user.ownerName = ownerVal.slice(0, 12);
               const desiredId = this.pendingStartAccountId || this.state.user.accountId;
               const lockCheck = await this.storage.checkAccountSessionLock(desiredId, false);
@@ -8431,7 +8229,7 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
                 return;
               }
               this.state.user.accountId = await this.storage.reserveUniqueAccountId(desiredId, this.state.user.uid);
-              this.state.user.transferCode = passCheck.password8;
+              this.state.user.transferCode = startTransferCode;
               await this.storage.acquireOrRenewSessionLock(this.state.user.accountId);
               this.pendingStartAccountId = this.state.user.accountId;
               this.pendingStartTransferCode = this.state.user.transferCode;
@@ -8642,14 +8440,14 @@ addActivityLog(text, icon = '#ico-sparkle', customTimestamp = Date.now(), extra 
             '初期化を実行すると、これまでの成長記録・流木・ツヤツヤのどんぐり・ダムLv・お気に入り・おすそわけログ・お裾分け履歴がすべて完全削除され、二度と元に戻せません！',
             hasPass
               ? '本当に初期化する場合は、設定した8桁の引き継ぎコードを正確に入力してください。'
-              : '本当に初期化してよろしいですか？（引き継ぎコード未設定のため、このまま決定すると即座に削除されます）'
+              : '引き継ぎコードが未設定のため、入力不要です。このまま「完全削除して初期化する」を押してください。'
           ].join('\n');
 
           this.openModal({
             title: '⚠️ セーブデータの完全初期化（復元不可）',
             desc: warningNotice,
             showInput: false,
-            showPasswordInput: true,
+            showPasswordInput: hasPass,
             onConfirm: async (_val, enteredPass) => {
               if (hasPass) {
                 const norm = String(enteredPass || '').replace(/[^0-9]/g, '').slice(0, 8);
@@ -15962,6 +15760,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
