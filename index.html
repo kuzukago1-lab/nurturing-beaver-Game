@@ -7341,7 +7341,11 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             const heir = this.ensureHeirBeaverState();
             if (heir && !heir.unlocked) {
               heir.unlocked = true;
-              this.addActivityLog(`親方ビーバー到達！ベビーバー「${heir.name}」の子が生まれました`, '#ico-beaver');
+              const parentName = this.cleanBeaverBaseName
+                ? this.cleanBeaverBaseName(this.state.beaver && this.state.beaver.name)
+                : ((this.state.beaver && this.state.beaver.name) || 'ビーバー');
+              const heirName = (heir && heir.name) || 'ベビーバー';
+              this.addActivityLog(`ダムLv.20到達！${parentName}の「${heirName}」が誕生しました`, '#ico-beaver');
             }
           }
           if (this.state.beaver.damLevel >= maxLv) {
