@@ -852,11 +852,11 @@
                     <p id="ui-beaver-weight" class="text-[11px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">体重: --.-kg</p>
                   </div>
                 </div>
-                <button id="btn-edit-name" title="名前を変更" class="p-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition inline-flex items-center gap-1">
+                <button id="btn-edit-name" title="名前を変更" class="px-2 py-1.5 rounded-xl bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-900 text-xs font-extrabold transition inline-flex items-center gap-1 shadow-xs cursor-pointer">
                   <svg class="w-3.5 h-3.5"><use href="#ico-edit"/></svg>
                   <span>名前変更</span>
                 </button>
-                <button type="button" id="btn-visit-favorite" title="お気に入り登録・解除" class="hidden px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-extrabold transition inline-flex items-center gap-1 shadow-2xs">
+                <button type="button" id="btn-visit-favorite" title="お気に入り登録・解除" class="hidden px-2.5 py-1 rounded-xl bg-gradient-to-b from-rose-50 to-rose-100 hover:from-rose-100 hover:to-rose-200 active:translate-y-0.5 text-rose-700 border border-rose-300 border-b-2 text-xs font-extrabold transition inline-flex items-center gap-1 shadow-xs cursor-pointer">
                   <span>☆ お気に入り登録</span>
                 </button>
                 <span id="ui-stage-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500 text-white shadow-sm">
@@ -866,21 +866,21 @@
               <p class="text-xs text-amber-700 font-bold mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <span class="inline-flex items-center gap-1">
                   <span>飼い主: <strong id="ui-owner-name" class="text-amber-950">あなた</strong></span>
-                  <button type="button" id="btn-edit-owner-name" title="飼い主の名前を変更" class="px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold transition inline-flex items-center gap-0.5">
+                  <button type="button" id="btn-edit-owner-name" title="飼い主の名前を変更" class="px-2 py-0.5 rounded-lg bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-950 text-[10px] font-extrabold transition inline-flex items-center gap-0.5 shadow-2xs cursor-pointer">
                     <svg class="w-3 h-3"><use href="#ico-edit"/></svg>
                     <span>変更</span>
                   </button>
                 </span>
                 <span id="ui-my-account-controls" class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span class="text-amber-300">|</span>
-                  <button type="button" id="btn-toggle-secret-visibility" title="アカウントIDの表示・非表示を切り替え" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-stone-100 hover:bg-stone-200 text-stone-800 font-extrabold transition">
+                  <button type="button" id="btn-toggle-secret-visibility" title="アカウントIDの表示・非表示を切り替え" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-stone-100 to-stone-200 hover:from-stone-200 hover:to-stone-300 active:translate-y-0.5 border border-stone-300 border-b-2 text-stone-800 font-extrabold transition shadow-2xs cursor-pointer">
                     <span id="ui-secret-visibility-label">IDを表示</span>
                   </button>
-                  <button type="button" id="btn-copy-my-id" title="クリックでアカウントIDをコピー" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold transition">
+                  <button type="button" id="btn-copy-my-id" title="クリックでアカウントIDをコピー" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-950 font-extrabold transition shadow-2xs cursor-pointer">
                     <span>ID: <span id="ui-my-account-id">●●●●●●</span></span>
-                    <span class="text-[10px] text-amber-700">[コピー]</span>
+                    <span class="text-[10px] text-amber-800">[コピー]</span>
                   </button>
-                  <button type="button" id="btn-open-transfer-modal" title="引き継ぎコード管理・他端末ログイン画面へ移動" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold transition">
+                  <button type="button" id="btn-open-transfer-modal" title="引き継ぎコード管理・他端末ログイン画面へ移動" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-sky-100 to-sky-200 hover:from-sky-200 hover:to-sky-300 active:translate-y-0.5 border border-sky-300 border-b-2 text-sky-950 font-extrabold transition shadow-2xs cursor-pointer">
                     <span>ID管理</span>
                   </button>
                 </span>
@@ -889,29 +889,29 @@
           </div>
 
           <!-- 所持リソース＆サウンド・設定 -->
-          <div class="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 ml-auto">
-            <div class="flex items-center gap-1.5 h-11 bg-amber-50 border border-amber-300 px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
-              <svg class="w-5 h-5 shrink-0"><use href="#ico-wood"/></svg>
+          <div class="flex items-center justify-start gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto pb-0.5 max-w-full">
+            <div class="flex items-center gap-1.5 h-10 sm:h-11 bg-amber-50 border border-amber-300 px-2.5 sm:px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"><use href="#ico-wood"/></svg>
               <div class="leading-none">
                 <div class="text-[10px] leading-none text-amber-700 font-bold">流木</div>
-                <div id="ui-wood-count" class="text-sm sm:text-base font-extrabold text-amber-950 leading-tight">6</div>
+                <div id="ui-wood-count" class="text-xs sm:text-base font-black text-amber-950 leading-tight tabular-nums">6</div>
               </div>
             </div>
 
-            <div class="flex items-center gap-1.5 h-11 bg-yellow-50 border border-yellow-300 px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
-              <svg class="w-5 h-5 shrink-0"><use href="#ico-acorn"/></svg>
+            <div class="flex items-center gap-1.5 h-10 sm:h-11 bg-yellow-50 border border-amber-300 px-2.5 sm:px-3 rounded-xl shadow-sm shrink-0 whitespace-nowrap">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"><use href="#ico-acorn"/></svg>
               <div class="leading-none">
                 <div class="text-[10px] leading-none text-yellow-700 font-bold">ツヤツヤのどんぐり</div>
-                <div id="ui-coin-count" class="text-sm sm:text-base font-extrabold text-yellow-900 leading-tight">35</div>
+                <div id="ui-coin-count" class="text-xs sm:text-base font-black text-yellow-900 leading-tight tabular-nums">35</div>
               </div>
             </div>
 
-            <button type="button" id="btn-sound-toggle" title="サウンド設定" aria-pressed="true" class="h-11 px-3 rounded-xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap">
-              <svg id="ui-sound-icon" class="w-5 h-5 shrink-0"><use href="#ico-sound-on"/></svg>
+            <button type="button" id="btn-sound-toggle" title="サウンド設定" aria-pressed="true" class="h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 active:translate-y-0.5 border border-emerald-700 border-b-4 text-white transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer">
+              <svg id="ui-sound-icon" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"><use href="#ico-sound-on"/></svg>
               <span id="ui-sound-label" class="text-xs font-extrabold leading-none">サウンド設定</span>
             </button>
 
-            <button type="button" id="btn-how-to-play" title="ゲームの遊び方" class="h-11 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-extrabold transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap">
+            <button type="button" id="btn-how-to-play" title="ゲームの遊び方" class="h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl bg-gradient-to-b from-sky-400 to-sky-600 hover:from-sky-500 hover:to-sky-700 active:translate-y-0.5 border border-sky-700 border-b-4 text-white text-xs sm:text-sm font-extrabold transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer">
               <svg class="w-4 h-4 shrink-0"><use href="#ico-book"/></svg>
               <span class="leading-none">遊び方</span>
             </button>
@@ -955,9 +955,9 @@
 
           <!-- 1日1回初回立ち上げ時のデイリーお宝チェスト -->
           <div id="daily-chest-widget" class="hidden absolute bottom-12 left-3 sm:bottom-14 sm:left-4 z-20 select-none">
-            <button type="button" id="btn-open-daily-chest" title="クリックして今日の宝箱を開けよう！" class="group relative flex flex-col items-center focus:outline-none">
+            <button type="button" id="btn-open-daily-chest" title="クリックして今日の宝箱を開けよう！" class="group relative flex flex-col items-center focus:outline-none cursor-pointer">
               <div class="absolute -inset-2 rounded-full bg-gradient-to-tr from-yellow-300/70 via-amber-200/60 to-pink-300/70 blur-md group-hover:blur-lg transition"></div>
-              <div id="daily-chest-box-visual" class="chest-float-anim relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-amber-100/95 to-amber-200/95 border-2 border-amber-400 shadow-xl flex flex-col items-center justify-center p-1.5 group-hover:scale-105 transition">
+              <div id="daily-chest-box-visual" class="chest-float-anim relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-amber-100/95 to-amber-200/95 border-2 border-amber-400 border-b-4 shadow-xl flex flex-col items-center justify-center p-1.5 group-hover:scale-105 group-active:translate-y-0.5 transition">
                 <span class="absolute -top-2 -right-2 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold shadow animate-bounce">
                   1日1回!
                 </span>
@@ -987,7 +987,7 @@
               <svg class="w-5 h-5 shrink-0"><use href="#ico-canoe"/></svg>
               <span><strong id="visit-owner-name" class="text-amber-300"></strong> さんの川辺（<span id="visit-beaver-name"></span>）に遊びに来ています！</span>
             </div>
-            <button id="btn-return-home" class="px-3 py-1 bg-amber-400 hover:bg-amber-300 text-amber-950 rounded-xl text-xs font-extrabold shadow transition shrink-0">
+            <button id="btn-return-home" class="px-3 py-1 bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-400 hover:to-amber-600 active:translate-y-0.5 text-amber-950 rounded-xl text-xs font-extrabold border border-amber-600 border-b-2 shadow transition shrink-0 cursor-pointer">
               自宅へ帰る
             </button>
           </div>
@@ -1000,7 +1000,7 @@
             </span>
 
             <div class="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
-              <button type="button" id="btn-toggle-time-mode" role="switch" aria-checked="false" aria-hidden="true" tabindex="-1" disabled class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-900/85 hover:bg-emerald-950 text-emerald-50 text-[11px] font-extrabold shadow-sm border border-emerald-300/40 backdrop-blur transition" title="本番モード（リアルタイム時刻）とテストモード（短縮時間＆1時間経過テスト）を切り替えます">
+              <button type="button" id="btn-toggle-time-mode" role="switch" aria-checked="false" aria-hidden="true" tabindex="-1" disabled class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-900/85 hover:bg-emerald-950 active:translate-y-0.5 text-emerald-50 text-[11px] font-extrabold shadow-sm border border-emerald-300/40 backdrop-blur transition cursor-pointer" title="本番モード（リアルタイム時刻）とテストモード（短縮時間＆1時間経過テスト）を切り替えます">
                 <span id="ui-time-mode-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
                 <span id="ui-time-mode-label">本番: リアルタイム</span>
                 <span class="px-1.5 py-0.2 rounded-full bg-white/15 text-[9px] font-bold">切替</span>
@@ -1008,7 +1008,7 @@
               <span id="ui-game-time-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-900/80 backdrop-blur text-[11px] font-extrabold text-amber-100 shadow-sm border border-white/25">
                 ☀️ 昼（12:00）
               </span>
-              <button id="btn-sim-time" disabled class="hidden px-2.5 py-1 rounded-full bg-amber-900/80 hover:bg-amber-900 text-amber-100 text-[11px] font-bold shadow-sm backdrop-blur transition" title="時間経過とお留守番中の変化をテストします">
+              <button id="btn-sim-time" disabled class="hidden px-2.5 py-1 rounded-full bg-amber-900/80 hover:bg-amber-900 active:translate-y-0.5 text-amber-100 text-[11px] font-bold shadow-sm backdrop-blur transition cursor-pointer" title="時間経過とお留守番中の変化をテストします">
                 ▶▶ 1時間経過テスト
               </button>
             </div>
@@ -1028,14 +1028,14 @@
         </div>
 
         <div class="mb-2.5">
-          <button id="btn-build-dam" class="btn-game w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-600 hover:to-orange-600 text-white font-extrabold shadow-md border-b-4 border-amber-700 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-build-dam" class="btn-game w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-600 hover:to-orange-600 active:translate-y-0.5 text-white font-extrabold shadow-md border border-amber-700 border-b-4 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
             <svg class="w-6 h-6"><use href="#ico-dam"/></svg>
             <span class="text-sm sm:text-base">ダムを建築する（流木 2本消費）</span>
           </button>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <button id="btn-feed-apple" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-rose-50 to-rose-100 hover:from-rose-100 hover:to-rose-200 border-2 border-rose-300 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-feed-apple" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-rose-50 to-rose-100 hover:from-rose-100 hover:to-rose-200 active:translate-y-0.5 border-2 border-rose-300 border-b-4 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
             <svg class="w-7 h-7 mb-1"><use href="#ico-apple"/></svg>
             <span class="text-xs sm:text-sm font-extrabold text-rose-950">りんごをあげる</span>
             <span class="text-[11px] font-bold text-rose-700 mt-0.5 inline-flex items-center gap-1">
@@ -1043,13 +1043,13 @@
             </span>
           </button>
 
-          <button id="btn-feed-branch" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-lime-50 to-lime-100 hover:from-lime-100 hover:to-lime-200 border-2 border-lime-300 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-feed-branch" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-lime-50 to-lime-100 hover:from-lime-100 hover:to-lime-200 active:translate-y-0.5 border-2 border-lime-300 border-b-4 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
             <svg class="w-7 h-7 mb-1"><use href="#ico-branch"/></svg>
             <span class="text-xs sm:text-sm font-extrabold text-lime-950">枝葉をかじる</span>
             <span class="text-[11px] font-bold text-lime-700 mt-0.5">無料 / まんぷく+12</span>
           </button>
 
-          <button id="btn-pet" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-pink-50 to-pink-100 hover:from-pink-100 hover:to-pink-200 border-2 border-pink-300 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-pet" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-pink-50 to-pink-100 hover:from-pink-100 hover:to-pink-200 active:translate-y-0.5 border-2 border-pink-300 border-b-4 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
             <div class="flex items-center gap-0.5 mb-1">
               <svg class="w-7 h-7"><use href="#ico-pet"/></svg>
               <svg class="w-5 h-5"><use href="#ico-heart"/></svg>
@@ -1058,7 +1058,7 @@
             <span class="text-[11px] font-bold text-pink-700 mt-0.5">ごきげん+15（MAX時回数消費なし）</span>
           </button>
 
-          <button id="btn-gather" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 border-2 border-amber-300 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
+          <button id="btn-gather" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 active:translate-y-0.5 border-2 border-amber-300 border-b-4 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
             <svg class="w-7 h-7 mb-1"><use href="#ico-wood"/></svg>
             <span class="text-xs sm:text-sm font-extrabold text-amber-950">流木を集める</span>
             <span class="text-[11px] font-bold text-amber-700 mt-0.5 inline-flex items-center gap-1">
@@ -1068,7 +1068,7 @@
         </div>
 
         <div class="mt-2.5">
-          <button id="gnaw-tree-place-btn" type="button" class="btn-game w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-900 via-amber-800 to-amber-900 hover:from-amber-950 hover:to-amber-900 text-amber-50 font-extrabold shadow-md border-b-4 border-amber-950 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm">
+          <button id="gnaw-tree-place-btn" type="button" class="btn-game w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-amber-900 via-amber-800 to-amber-900 hover:from-amber-950 hover:to-amber-900 active:translate-y-0.5 text-amber-50 font-extrabold shadow-md border border-amber-950 border-b-4 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm cursor-pointer">
             どんぐり100個で木を設置
           </button>
         </div>
@@ -1091,7 +1091,7 @@
       <!-- 訪問先アクションパネル（よその川辺訪問時のみ表示） -->
       <section id="panel-visit-actions" class="hidden bg-indigo-50/95 rounded-2xl p-3 sm:p-4 shadow-md border-2 border-indigo-200">
         <div class="grid grid-cols-2 gap-3">
-          <button id="btn-visit-pet" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-white hover:bg-pink-50 border-2 border-pink-300 shadow-sm">
+          <button id="btn-visit-pet" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-white to-pink-50 hover:from-pink-50 hover:to-pink-100 active:translate-y-0.5 border-2 border-pink-300 border-b-4 shadow-sm cursor-pointer">
             <div class="flex items-center gap-0.5 mb-1">
               <svg class="w-7 h-7"><use href="#ico-pet"/></svg>
               <svg class="w-5 h-5"><use href="#ico-heart"/></svg>
@@ -1102,7 +1102,7 @@
             </span>
           </button>
 
-          <button id="btn-visit-gift" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-300 shadow-sm">
+          <button id="btn-visit-gift" class="btn-game flex flex-col items-center justify-center p-3 rounded-2xl bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 active:translate-y-0.5 border-2 border-amber-300 border-b-4 shadow-sm cursor-pointer">
             <div class="flex items-center gap-1 mb-1">
               <svg class="w-6 h-6"><use href="#ico-gift"/></svg>
               <svg class="w-6 h-6"><use href="#ico-wood"/></svg>
@@ -1115,7 +1115,7 @@
         </div>
 
         <div class="mt-3 pt-3 border-t border-indigo-200 space-y-2">
-          <button id="btn-toggle-visit-dupes" type="button" class="btn-game w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white hover:bg-amber-50 border-2 border-amber-300 text-xs sm:text-sm font-extrabold text-amber-950 shadow-sm">
+          <button id="btn-toggle-visit-dupes" type="button" class="btn-game w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 active:translate-y-0.5 border-2 border-amber-300 border-b-4 text-xs sm:text-sm font-extrabold text-amber-950 shadow-sm cursor-pointer">
             <span class="inline-flex items-center gap-1.5">
               <svg class="w-4 h-4"><use href="#ico-sparkle"/></svg>
               <span>ダブりお宝をおすそわけ（相手図鑑穴埋め）</span>
@@ -1138,26 +1138,27 @@
       <section class="bg-white/95 rounded-2xl p-3 sm:p-4 shadow-md border-2 border-amber-200">
         <div class="flex items-center justify-between border-b-2 border-amber-100 pb-2 mb-3 gap-2 flex-wrap">
           <div class="flex gap-1.5 sm:gap-2 flex-wrap">
-            <button id="tab-neighbors" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition inline-flex items-center gap-1.5">
+            <button id="tab-neighbors" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-400 to-amber-600 text-white border border-amber-700 border-b-4 active:translate-y-0.5 shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer">
               <svg class="w-4 h-4"><use href="#ico-canoe"/></svg>
               <span>よその川辺</span>
             </button>
-            <button id="tab-friends" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
+            <button id="tab-friends" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-50 to-amber-100 text-amber-900 hover:from-amber-100 hover:to-amber-200 border border-amber-300 border-b-4 active:translate-y-0.5 shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
               <svg class="w-4 h-4"><use href="#ico-heart"/></svg>
               <span>お気に入り・ID検索</span>
               <span id="ui-friends-badge" class="ml-0.5 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">0</span>
             </button>
-            <button id="tab-guestbook" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
+            <button id="tab-guestbook" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-50 to-amber-100 text-amber-900 hover:from-amber-100 hover:to-amber-200 border border-amber-300 border-b-4 active:translate-y-0.5 shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
               <svg class="w-4 h-4"><use href="#ico-book"/></svg>
               <span>おすそわけログ</span>
               <span id="ui-guestbook-badge" class="ml-0.5 px-1.5 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">2</span>
             </button>
-            <button id="tab-collection" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5">
+            <button id="tab-collection" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-50 to-amber-100 text-amber-900 hover:from-amber-100 hover:to-amber-200 border border-amber-300 border-b-4 active:translate-y-0.5 shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
               <svg class="w-4 h-4"><use href="#ico-sparkle"/></svg>
               <span>お宝図鑑</span>
               <span id="ui-collection-badge" class="ml-0.5 px-1.5 py-0.2 bg-amber-600 text-white rounded-full text-[10px]">0/100</span>
             </button>
           </div>
+        </div>
 
         <div id="content-neighbors" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
 
@@ -1173,7 +1174,7 @@
                 </span>
                 <input id="input-friend-search-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6桁の半角数字" class="w-full px-3 py-2 focus:outline-none text-xs sm:text-sm font-extrabold text-amber-950 bg-white">
               </div>
-              <button type="button" id="btn-search-friend-id" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold shadow-sm transition shrink-0">
+              <button type="button" id="btn-search-friend-id" class="px-4 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-500 hover:to-amber-700 active:translate-y-0.5 text-white text-xs sm:text-sm font-extrabold border border-amber-700 border-b-4 shadow-sm transition shrink-0 cursor-pointer">
                 検索
               </button>
             </div>
@@ -1184,10 +1185,10 @@
             <span id="ui-favorite-count-label" class="text-xs font-extrabold text-amber-900">お気に入り: 0人</span>
             <div class="flex items-center gap-1.5">
               <span class="text-[11px] font-bold text-stone-500">並び順:</span>
-              <button type="button" data-friend-sort="dam_desc" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 text-white shadow-2xs transition">
+              <button type="button" data-friend-sort="dam_desc" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-rose-400 to-rose-600 text-white border border-rose-700 border-b-2 active:translate-y-0.5 shadow-2xs transition cursor-pointer">
                 ダムLv降順 ▼
               </button>
-              <button type="button" data-friend-sort="dam_asc" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
+              <button type="button" data-friend-sort="dam_asc" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition cursor-pointer">
                 ダムLv昇順 ▲
               </button>
             </div>
@@ -1238,14 +1239,14 @@
             <!-- カテゴリフィルター -->
             <div class="flex items-center gap-1.5 flex-wrap pt-1">
               <span class="text-[11px] font-bold text-amber-800">表示:</span>
-              <button type="button" data-col-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition">すべて (100)</button>
-              <button type="button" data-col-filter="owned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">所持済み</button>
-              <button type="button" data-col-filter="unowned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition">未発見</button>
-              <button type="button" data-col-filter="fortune" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-fortune"/></svg><span>開運</span></button>
-              <button type="button" data-col-filter="nature" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-nature"/></svg><span>自然</span></button>
-              <button type="button" data-col-filter="sweets" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-sweets"/></svg><span>おやつ</span></button>
-              <button type="button" data-col-filter="craft" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-craft"/></svg><span>匠の道具</span></button>
-              <button type="button" data-col-filter="legend" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 transition inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-legend"/></svg><span>伝説</span></button>
+              <button type="button" data-col-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-amber-400 to-amber-600 text-white border border-amber-700 border-b-2 active:translate-y-0.5 shadow-2xs transition cursor-pointer">すべて (100)</button>
+              <button type="button" data-col-filter="owned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition cursor-pointer">所持済み</button>
+              <button type="button" data-col-filter="unowned" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition cursor-pointer">未発見</button>
+              <button type="button" data-col-filter="fortune" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition inline-flex items-center gap-1 cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-fortune"/></svg><span>開運</span></button>
+              <button type="button" data-col-filter="nature" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition inline-flex items-center gap-1 cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-nature"/></svg><span>自然</span></button>
+              <button type="button" data-col-filter="sweets" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition inline-flex items-center gap-1 cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-sweets"/></svg><span>おやつ</span></button>
+              <button type="button" data-col-filter="craft" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition inline-flex items-center gap-1 cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-craft"/></svg><span>匠の道具</span></button>
+              <button type="button" data-col-filter="legend" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-gradient-to-b from-white to-amber-50 hover:from-amber-50 hover:to-amber-100 text-amber-900 border border-amber-300 border-b-2 active:translate-y-0.5 transition inline-flex items-center gap-1 cursor-pointer"><svg class="w-3.5 h-3.5 shrink-0"><use href="#ico-cat-legend"/></svg><span>伝説</span></button>
             </div>
           </div>
 
@@ -1260,7 +1261,7 @@
           <button type="button" id="btn-open-terms" class="underline hover:text-amber-950 cursor-pointer">
             利用規約
           </button>
-          <button type="button" id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition">
+          <button type="button" id="btn-reset-save" class="text-[11px] font-bold text-stone-400 hover:text-rose-600 underline transition cursor-pointer">
             データ初期化
           </button>
         </div>
@@ -1273,7 +1274,7 @@
     <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border-2 border-amber-300 space-y-3.5 max-h-[88vh] overflow-y-auto text-stone-700">
       <div class="flex items-center justify-between border-b border-amber-100 pb-2.5">
         <h3 class="text-base font-extrabold text-amber-950">利用規約</h3>
-        <button type="button" id="btn-close-terms-x" class="w-8 h-8 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-sm flex items-center justify-center cursor-pointer" aria-label="閉じる">
+        <button type="button" id="btn-close-terms-x" class="w-8 h-8 rounded-full bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-900 font-extrabold text-sm flex items-center justify-center cursor-pointer" aria-label="閉じる">
           &times;
         </button>
       </div>
@@ -1325,7 +1326,7 @@
       </div>
 
       <div class="pt-2 border-t border-amber-100 flex justify-end">
-        <button type="button" id="btn-close-terms" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs cursor-pointer">
+        <button type="button" id="btn-close-terms" class="px-4 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-500 hover:to-amber-700 active:translate-y-0.5 text-white text-xs font-extrabold border border-amber-700 border-b-4 shadow-xs cursor-pointer">
           閉じる
         </button>
       </div>
@@ -1338,10 +1339,10 @@
       <div class="flex items-center justify-between border-b border-sky-100 pb-2.5">
         <h3 class="text-base sm:text-lg font-extrabold text-amber-950">アカウントID ＆ 8桁引き継ぎコード管理</h3>
         <div class="flex items-center gap-1.5">
-          <button type="button" id="btn-toggle-modal-secret" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-extrabold transition">
+          <button type="button" id="btn-toggle-modal-secret" class="px-2.5 py-1 rounded-lg bg-gradient-to-b from-stone-100 to-stone-200 hover:from-stone-200 hover:to-stone-300 active:translate-y-0.5 border border-stone-300 border-b-2 text-stone-800 text-xs font-extrabold transition cursor-pointer">
             表示する
           </button>
-          <button type="button" id="btn-close-transfer-modal" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-700 font-extrabold flex items-center justify-center">
+          <button type="button" id="btn-close-transfer-modal" class="w-8 h-8 rounded-full bg-gradient-to-b from-stone-100 to-stone-200 hover:from-stone-200 hover:to-stone-300 active:translate-y-0.5 border border-stone-300 border-b-2 text-stone-700 font-extrabold flex items-center justify-center cursor-pointer">
             ✕
           </button>
         </div>
@@ -1361,7 +1362,7 @@
           </div>
         </div>
         <div class="flex gap-2">
-          <button type="button" id="btn-copy-transfer-pair" class="flex-1 py-2 px-3 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-extrabold transition">
+          <button type="button" id="btn-copy-transfer-pair" class="flex-1 py-2 px-3 rounded-xl bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-300 hover:to-amber-400 active:translate-y-0.5 text-amber-950 text-xs font-extrabold border border-amber-400 border-b-4 transition cursor-pointer">
             IDと8桁引き継ぎコードをコピー
           </button>
         </div>
@@ -1369,7 +1370,7 @@
         <div class="pt-2 border-t border-amber-200/80 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="text-[11px] font-extrabold text-emerald-950">8桁引き継ぎコード変更（2段階確認）</div>
-            <button type="button" id="btn-toggle-reset-pass-visibility" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-extrabold transition">
+            <button type="button" id="btn-toggle-reset-pass-visibility" class="px-2 py-0.5 rounded-md bg-gradient-to-b from-emerald-100 to-emerald-200 hover:from-emerald-200 hover:to-emerald-300 active:translate-y-0.5 border border-emerald-300 border-b-2 text-emerald-900 text-[10px] font-extrabold transition cursor-pointer">
               引き継ぎコード表示
             </button>
           </div>
@@ -1383,7 +1384,7 @@
               <input id="input-modal-new-pass-2" type="password" inputmode="numeric" maxlength="8" placeholder="もう一度8桁入力" class="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950 focus:outline-none">
             </div>
           </div>
-          <button type="button" id="btn-reissue-transfer-code" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">
+          <button type="button" id="btn-reissue-transfer-code" class="w-full py-2 px-3 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 active:translate-y-0.5 text-white text-xs font-extrabold border border-emerald-800 border-b-4 transition cursor-pointer">
             2段階確認で8桁引き継ぎコードを更新
           </button>
         </div>
@@ -1409,7 +1410,7 @@
           <button
             type="button"
             id="btn-request-transfer"
-            class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs transition"
+            class="w-full py-2 px-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-500 hover:to-amber-700 active:translate-y-0.5 text-white text-xs font-extrabold border border-amber-700 border-b-4 shadow-xs transition cursor-pointer"
           >
             引き継ぎ用コードを発行する
           </button>
@@ -1417,7 +1418,7 @@
           <button
             type="button"
             id="btn-release-transfer-lock"
-            class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-xs transition"
+            class="w-full py-2 px-3 rounded-xl bg-gradient-to-b from-sky-500 to-sky-700 hover:from-sky-600 hover:to-sky-800 active:translate-y-0.5 text-white text-xs font-extrabold border border-sky-800 border-b-4 shadow-xs transition cursor-pointer"
           >
             引き継ぎをやめてこの端末で続ける
           </button>
@@ -1444,10 +1445,10 @@
       <input id="modal-input" type="text" maxlength="12" class="hidden w-full px-3 py-2 rounded-xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none font-bold text-amber-950 mb-4" placeholder="新しい名前（12文字まで）">
       <input id="modal-password-input" type="password" inputmode="numeric" maxlength="8" class="hidden w-full px-3 py-2 rounded-xl border-2 border-rose-300 focus:border-rose-500 focus:outline-none font-extrabold text-amber-950 mb-4" placeholder="設定した8桁の引き継ぎコードを入力">
       <div class="flex justify-end gap-2">
-        <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm font-bold">
+        <button id="modal-cancel" class="px-4 py-2 rounded-xl bg-gradient-to-b from-stone-100 to-stone-200 hover:from-stone-200 hover:to-stone-300 active:translate-y-0.5 text-stone-700 text-xs sm:text-sm font-extrabold border border-stone-300 border-b-2 cursor-pointer">
           キャンセル
         </button>
-        <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-extrabold shadow">
+        <button id="modal-confirm" class="px-4 py-2 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-500 hover:to-amber-700 active:translate-y-0.5 text-white text-xs sm:text-sm font-extrabold border border-amber-700 border-b-4 shadow cursor-pointer">
           決定する
         </button>
       </div>
@@ -1502,10 +1503,10 @@
       </div>
 
       <div class="flex gap-2 pt-1">
-        <button type="button" id="btn-chest-open-collection" class="flex-1 py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold border border-amber-300 transition">
+        <button type="button" id="btn-chest-open-collection" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 text-amber-950 text-xs font-extrabold border border-amber-300 border-b-4 transition cursor-pointer">
           お宝図鑑を見る
         </button>
-        <button type="button" id="btn-close-chest-result" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-extrabold shadow border-b-2 border-amber-700 transition">
+        <button type="button" id="btn-close-chest-result" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:translate-y-0.5 text-white text-xs sm:text-sm font-extrabold shadow border border-amber-700 border-b-4 transition cursor-pointer">
           やったね！
         </button>
       </div>
@@ -8363,8 +8364,11 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             soundLabel.textContent = 'サウンド設定';
           }
           if (toggleBtn) {
-            toggleBtn.removeAttribute('aria-pressed');
-            toggleBtn.className = 'px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 transition flex items-center gap-1.5 shadow-sm shrink-0';
+            const isMuted = Boolean(this.sound && this.sound.muted);
+            toggleBtn.setAttribute('aria-pressed', String(!isMuted));
+            toggleBtn.className = isMuted
+              ? 'h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl bg-gradient-to-b from-stone-400 to-stone-600 hover:from-stone-500 hover:to-stone-700 active:translate-y-0.5 border border-stone-700 border-b-4 text-white transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer'
+              : 'h-10 sm:h-11 px-2.5 sm:px-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 active:translate-y-0.5 border border-emerald-700 border-b-4 text-white transition inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap cursor-pointer';
           }
         };
 
@@ -9542,14 +9546,30 @@ renderGuestbook() {
         const colContent = document.getElementById('content-collection');
         if (colContent) colContent.classList.toggle('hidden', !isCollection);
 
-        const activeCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition inline-flex items-center gap-1.5';
-        const idleCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-800 hover:bg-amber-200 transition inline-flex items-center gap-1.5';
+        const activeCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-400 to-amber-600 text-white border border-amber-700 border-b-4 active:translate-y-0.5 shadow-sm transition inline-flex items-center gap-1.5 cursor-pointer';
+        const idleCls = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-b from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 text-amber-900 border border-amber-300 border-b-4 active:translate-y-0.5 shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer';
 
-        document.getElementById('tab-neighbors').className = isNeighbors ? activeCls : idleCls;
-        document.getElementById('tab-friends').className = isFriends ? activeCls : idleCls;
-        document.getElementById('tab-guestbook').className = isGuestbook ? activeCls : idleCls;
+        const neighborsTab = document.getElementById('tab-neighbors');
+        const friendsTab = document.getElementById('tab-friends');
+        const guestbookTab = document.getElementById('tab-guestbook');
         const colTab = document.getElementById('tab-collection');
-        if (colTab) colTab.className = isCollection ? activeCls : idleCls;
+
+        if (neighborsTab) {
+          neighborsTab.className = isNeighbors ? activeCls : idleCls;
+          neighborsTab.setAttribute('aria-selected', String(isNeighbors));
+        }
+        if (friendsTab) {
+          friendsTab.className = isFriends ? activeCls : idleCls;
+          friendsTab.setAttribute('aria-selected', String(isFriends));
+        }
+        if (guestbookTab) {
+          guestbookTab.className = isGuestbook ? activeCls : idleCls;
+          guestbookTab.setAttribute('aria-selected', String(isGuestbook));
+        }
+        if (colTab) {
+          colTab.className = isCollection ? activeCls : idleCls;
+          colTab.setAttribute('aria-selected', String(isCollection));
+        }
 
         if (isCollection) {
           this.renderCollectionTab();
@@ -15763,6 +15783,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
