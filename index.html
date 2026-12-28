@@ -14152,7 +14152,7 @@ async executeGenerationChange() {
         this.heirBirthBannerStartTime = now;
         this.heirBirthBannerEndTime = now + 3800;
         this.heirBirthBannerTitle = `${genLabel}ベビーバー誕生！！`;
-
+        this.heirBirthBannerSubtitle = '';
         const burstCount = Math.max(4, Number(opts.fireworkCount || 6));
         this.fireworkEndTime = Math.max(this.fireworkEndTime || 0, now + 2600);
         this.nextFireworkLaunchAt = now;
