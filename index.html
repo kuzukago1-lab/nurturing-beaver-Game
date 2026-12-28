@@ -1184,11 +1184,11 @@
             <span id="ui-favorite-count-label" class="text-xs font-extrabold text-amber-900">お気に入り: 0人</span>
             <div class="flex items-center gap-1.5">
               <span class="text-[11px] font-bold text-stone-500">並び順:</span>
-              <button type="button" data-friend-sort="fav_first" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 text-white shadow-2xs transition">
-                ★お気に入り優先
+              <button type="button" data-friend-sort="dam_desc" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 text-white shadow-2xs transition">
+                ダムLv降順 ▼
               </button>
-              <button type="button" data-friend-sort="dam_desc" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
-                ダムLv順
+              <button type="button" data-friend-sort="dam_asc" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
+                ダムLv昇順 ▲
               </button>
             </div>
           </div>
@@ -1976,14 +1976,14 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
             this.bgmMasterGain.connect(this.masterCompressor);
             this.seMasterGain.connect(this.masterCompressor);
             this.masterCompressor.connect(this.ctx.destination);
-            this.nextNoteTime = this.ctx.currentTime + 0.04;
+            this.nextNoteTime = this.ctx.currentTime + 0.12;
             this.applyGainLevels();
           }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().then(() => {
             if (this.isForegroundActive() && !this.isAudioBlocked() && this.ctx) {
-              this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.04);
+              this.nextNoteTime = Math.max(this.nextNoteTime, this.ctx.currentTime + 0.12);
               this.applyGainLevels();
             }
           }).catch(() => {});
@@ -2001,12 +2001,12 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         if (this.bgmMasterGain) {
           const targetBgm = (!active || this.muted || this.bgmMuted) ? 0 : (this.bgmVolume * this.masterBoost);
           this.bgmMasterGain.gain.cancelScheduledValues(now);
-          this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.025);
+          this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.08);
         }
         if (this.seMasterGain) {
           const targetSe = (!active || this.muted || this.seMuted) ? 0 : (this.seVolume * this.masterBoost);
           this.seMasterGain.gain.cancelScheduledValues(now);
-          this.seMasterGain.gain.setTargetAtTime(targetSe, now, 0.02);
+          this.seMasterGain.gain.setTargetAtTime(targetSe, now, 0.05);
         }
       }
 
@@ -2178,7 +2178,7 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         if (this.bgmTimer !== null) {
           clearInterval(this.bgmTimer);
         }
-        this.nextNoteTime = this.ctx.currentTime + 0.03;
+        this.nextNoteTime = this.ctx.currentTime + 0.12;
         schedulerTick();
         this.bgmTimer = setInterval(schedulerTick, schedulerIntervalMs);
       }
@@ -9239,18 +9239,17 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
       }
 
       setFriendSortMode(mode) {
-        this.friendSortMode = mode;
+        const nextMode = mode === 'dam_asc' ? 'dam_asc' : 'dam_desc';
+        this.friendSortMode = nextMode;
         document.querySelectorAll('button[data-friend-sort]').forEach((btn) => {
-          const isSelected = btn.getAttribute('data-friend-sort') === mode;
-          if (mode === 'fav_first' && isSelected) {
-            btn.className = 'px-2 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 text-white shadow-2xs transition';
-          } else if (isSelected) {
-            btn.className = 'px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs transition';
-          } else {
-            btn.className = 'px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 transition';
-          }
+          const isSelected = btn.getAttribute('data-friend-sort') === nextMode;
+          btn.className = isSelected
+            ? 'px-2 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500 text-white shadow-2xs transition'
+            : 'px-2 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 transition';
         });
-        this.sound.playPop(400);
+        if (this.sound && typeof this.sound.playPop === 'function') {
+          this.sound.playPop(400);
+        }
         this.renderFriendsTab();
       }
 
@@ -9266,12 +9265,14 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
           favIds.includes(String(n?.uid || '').trim())
         );
         favorites.sort((a, b) => {
-          if (this.friendSortMode === 'dam_desc') {
-            if (b.damLevel !== a.damLevel) return b.damLevel - a.damLevel;
-            return a.ownerName.localeCompare(b.ownerName, 'ja');
+          const lvA = Number(a?.damLevel ?? 1) || 1;
+          const lvB = Number(b?.damLevel ?? 1) || 1;
+          if (this.friendSortMode === 'dam_asc') {
+            if (lvA !== lvB) return lvA - lvB;
+          } else {
+            if (lvB !== lvA) return lvB - lvA;
           }
-          if (b.damLevel !== a.damLevel) return b.damLevel - a.damLevel;
-          return a.ownerName.localeCompare(b.ownerName, 'ja');
+          return String(a?.ownerName || '').localeCompare(String(b?.ownerName || ''), 'ja');
         });
 
         if (favorites.length === 0) {
@@ -15758,6 +15759,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
