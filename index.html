@@ -190,6 +190,88 @@
       transform: scale(1.08) !important;
     }
 
+    /* タブ切り替えボタンの立体感（切り替え後も維持） */
+    #tab-neighbors,
+    #tab-friends,
+    #tab-guestbook,
+    #tab-collection {
+      border-style: solid !important;
+      border-width: 1px 1px 4px 1px !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        0 3px 6px rgba(120, 53, 15, 0.22) !important;
+      cursor: pointer !important;
+    }
+
+    #tab-neighbors:not(.bg-amber-500):not([aria-selected="true"]),
+    #tab-friends:not(.bg-amber-500):not([aria-selected="true"]),
+    #tab-guestbook:not(.bg-amber-500):not([aria-selected="true"]),
+    #tab-collection:not(.bg-amber-500):not([aria-selected="true"]) {
+      background-image: linear-gradient(to bottom, #ffffff, #fde68a) !important;
+      border-color: #f59e0b !important;
+      border-bottom-color: #b45309 !important;
+      color: #451a03 !important;
+    }
+
+    #tab-neighbors.bg-amber-500,
+    #tab-friends.bg-amber-500,
+    #tab-guestbook.bg-amber-500,
+    #tab-collection.bg-amber-500,
+    #tab-neighbors[aria-selected="true"],
+    #tab-friends[aria-selected="true"],
+    #tab-guestbook[aria-selected="true"],
+    #tab-collection[aria-selected="true"] {
+      background-image: linear-gradient(to bottom, #fbbf24, #c2410c) !important;
+      border-color: #9a3412 !important;
+      border-bottom-color: #7c2d12 !important;
+      color: #ffffff !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 4px 8px rgba(124, 45, 18, 0.35) !important;
+    }
+
+    #tab-neighbors:active,
+    #tab-friends:active,
+    #tab-guestbook:active,
+    #tab-collection:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px !important;
+      box-shadow: inset 0 2px 4px rgba(69, 26, 3, 0.25) !important;
+    }
+
+    /* お宝図鑑フィルターボタンの立体感 */
+    [data-col-filter] {
+      border-style: solid !important;
+      border-width: 1px 1px 4px 1px !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        0 2px 4px rgba(120, 53, 15, 0.16) !important;
+      cursor: pointer !important;
+    }
+
+    [data-col-filter]:not(.bg-amber-500):not([aria-pressed="true"]) {
+      background-image: linear-gradient(to bottom, #ffffff, #fef3c7) !important;
+      border-color: #f59e0b !important;
+      border-bottom-color: #b45309 !important;
+      color: #451a03 !important;
+    }
+
+    [data-col-filter].bg-amber-500,
+    [data-col-filter][aria-pressed="true"] {
+      background-image: linear-gradient(to bottom, #fbbf24, #d97706) !important;
+      border-color: #b45309 !important;
+      border-bottom-color: #92400e !important;
+      color: #ffffff !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.45),
+        0 3px 6px rgba(146, 64, 14, 0.3) !important;
+    }
+
+    [data-col-filter]:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px !important;
+      box-shadow: inset 0 2px 4px rgba(69, 26, 3, 0.25) !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
@@ -204,13 +286,13 @@
 
   <!-- 画面拡大・縮小コントローラー（常時右下に配置） -->
   <div id="ui-zoom-controls" class="fixed bottom-4 right-3 sm:right-5 z-20 flex items-center gap-1 bg-white/95 backdrop-blur px-2 py-1.5 rounded-2xl shadow-lg border-2 border-amber-300">
-    <button type="button" id="btn-zoom-out" title="画面を縮小" class="w-7 h-7 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-sm flex items-center justify-center transition">
+    <button type="button" id="btn-zoom-out" title="画面を縮小" class="w-7 h-7 rounded-xl bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-950 font-extrabold text-sm flex items-center justify-center transition cursor-pointer">
       －
     </button>
-    <button type="button" id="btn-zoom-reset" title="表示倍率をリセット（自動/100%）" class="px-2 h-7 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-extrabold text-[11px] flex items-center justify-center transition">
+    <button type="button" id="btn-zoom-reset" title="表示倍率をリセット（自動/100%）" class="px-2 h-7 rounded-xl bg-gradient-to-b from-amber-50 to-amber-100 hover:from-amber-100 hover:to-amber-200 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-900 font-extrabold text-[11px] flex items-center justify-center transition cursor-pointer">
       <span id="ui-zoom-percent">100%</span>
     </button>
-    <button type="button" id="btn-zoom-in" title="画面を拡大" class="w-7 h-7 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-sm flex items-center justify-center transition">
+    <button type="button" id="btn-zoom-in" title="画面を拡大" class="w-7 h-7 rounded-xl bg-gradient-to-b from-amber-100 to-amber-200 hover:from-amber-200 hover:to-amber-300 active:translate-y-0.5 border border-amber-300 border-b-2 text-amber-950 font-extrabold text-sm flex items-center justify-center transition cursor-pointer">
       ＋
     </button>
   </div>
@@ -299,7 +381,7 @@
       </div>
 
       <!-- スタートボタン -->
-      <button type="button" id="btn-top-game-start" class="btn-game w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-500 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-base sm:text-lg shadow-[0_8px_20px_rgba(16,185,129,0.4)] border-b-4 border-emerald-700 flex items-center justify-center gap-2">
+      <button type="button" id="btn-top-game-start" class="btn-game w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-500 hover:from-emerald-600 hover:to-teal-600 text-white font-extrabold text-base sm:text-lg shadow-[0_8px_20px_rgba(16,185,129,0.4)] border border-emerald-800 border-b-4 flex items-center justify-center gap-2 cursor-pointer">
         <svg class="w-5 h-5"><use href="#ico-sparkle"/></svg>
         <span>ゲームスタート</span>
         <svg class="w-5 h-5"><use href="#ico-sparkle"/></svg>
@@ -15783,6 +15865,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
