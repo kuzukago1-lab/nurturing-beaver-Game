@@ -12952,20 +12952,23 @@ renderGuestbook() {
       renderHeirBirthdayAndHistoryUI(modal, heir) {
         if (!modal || !heir) return;
         const bornMs = heir.unlocked ? this.ensureHeirBirthdayRecorded(heir) : heir.birthdayAtMs;
-        const bornText = bornMs ? this.formatBeaverBirthday(bornMs) : 'まだ誕生していません';
+        const rawBornText = bornMs ? String(this.formatBeaverBirthday(bornMs) || '').trim() : '';
+        const cleanedBornText = rawBornText.replace(/^誕生日\s*[:：]\s*/, '').replace(/生まれ$/, '').trim();
+        const bornText = bornMs
+          ? `${cleanedBornText || rawBornText}生まれ`
+          : 'まだ誕生していません';
         const historyCount = this.ensureBeaverHistoryState().length;
 
         let infoBox = modal.querySelector('#heir-birthday-history-box');
         if (!infoBox) {
           infoBox = document.createElement('div');
           infoBox.id = 'heir-birthday-history-box';
-          infoBox.className = 'bg-amber-100/80 border border-amber-300 rounded-2xl p-2.5 flex items-center justify-between gap-2';
+          infoBox.className = 'bg-amber-100/80 border border-amber-300 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 flex-wrap';
           infoBox.innerHTML = `
-            <div class="text-xs font-extrabold text-amber-950">
-              <div class="text-[10px] text-amber-800">次世代ベビーバーの誕生日</div>
-              <div id="heir-birthday-value" class="text-xs sm:text-sm font-extrabold text-amber-950"></div>
+            <div class="text-xs font-extrabold text-amber-950 flex items-center gap-2 flex-wrap leading-snug">
+              <span class="text-amber-800 whitespace-nowrap">次世代ビーバーの誕生日</span>
+              <span id="heir-birthday-value" class="text-xs sm:text-sm font-extrabold text-amber-950 whitespace-nowrap">${bornText}</span>
             </div>
-            
           `;
 
           const genBox = modal.querySelector('#heir-generation-action-box');
@@ -15865,6 +15868,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
