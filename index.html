@@ -272,6 +272,73 @@
       border-bottom-width: 2px !important;
       box-shadow: inset 0 2px 4px rgba(69, 26, 3, 0.25) !important;
     }
+
+    /* 本日のおみくじ：毛筆縦書き札 */
+    .omikuji-fuda {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'MS PMincho', 'Noto Serif JP', serif;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      line-height: 1.05;
+      padding: 14px 10px;
+      min-height: 124px;
+      border-radius: 14px;
+      border: 3px solid #991b1b;
+      box-shadow:
+        inset 0 0 0 2px rgba(254, 243, 199, 0.9),
+        0 6px 14px rgba(127, 29, 29, 0.28);
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.55);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    .omikuji-fuda--legend {
+      font-size: 2rem;
+      color: #fef08a;
+      background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%);
+      border-color: #f59e0b;
+      box-shadow:
+        inset 0 0 0 2px rgba(253, 224, 71, 0.85),
+        0 0 20px rgba(245, 158, 11, 0.55);
+    }
+
+    .omikuji-fuda--super {
+      font-size: 1.85rem;
+      color: #fffbeb;
+      background: linear-gradient(180deg, #e11d48 0%, #881337 100%);
+      border-color: #fbbf24;
+    }
+
+    .omikuji-fuda--rare {
+      font-size: 1.75rem;
+      color: #991b1b;
+      background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+    }
+
+    .omikuji-fuda--good,
+    .omikuji-fuda--common {
+      font-size: 1.65rem;
+      color: #7c2d12;
+      background: linear-gradient(180deg, #ffffff 0%, #ffedd5 100%);
+      border-color: #b45309;
+    }
+
+    .omikuji-fuda--small {
+      font-size: 1.6rem;
+      color: #065f46;
+      background: linear-gradient(180deg, #ecfdf5 0%, #a7f3d0 100%);
+      border-color: #047857;
+    }
+
+    .omikuji-fuda--curse {
+      font-size: 1.85rem;
+      color: #f8fafc;
+      background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+      border-color: #0f172a;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center justify-between bg-gradient-to-b from-emerald-100 via-amber-50 to-orange-100 p-2 sm:p-4">
@@ -1566,17 +1633,17 @@
       </div>
 
       <!-- おみくじ運勢＆即時プレゼント報酬 -->
-      <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 space-y-1 text-left">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold text-emerald-950">🔮 本日のおみくじ運勢：</span>
-          <span id="chest-result-fortune" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-extrabold">大吉</span>
+      <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 flex items-center justify-between gap-3 text-left">
+        <div class="space-y-1 min-w-0 flex-1">
+          <div class="text-xs font-extrabold text-emerald-950">🔮 本日のおみくじ運勢</div>
+          <p id="chest-result-reward-text" class="text-xs font-bold text-emerald-900 leading-relaxed">
+            お宝発見ボーナス：ツヤツヤのどんぐり +10個！
+          </p>
+          <p id="chest-result-milestone-text" class="hidden text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 mt-1">
+            🎉 コレクション達成特典が新たに解放されました！
+          </p>
         </div>
-        <p id="chest-result-reward-text" class="text-xs font-bold text-emerald-900">
-          お宝発見ボーナス：ツヤツヤのどんぐり +10個！
-        </p>
-        <p id="chest-result-milestone-text" class="hidden text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 mt-1">
-          🎉 コレクション達成特典が新たに解放されました！
-        </p>
+        <span id="chest-result-fortune" class="omikuji-fuda omikuji-fuda--common shrink-0">中吉</span>
       </div>
 
       <div class="flex items-center justify-between text-xs font-extrabold text-amber-900 px-1">
@@ -4952,13 +5019,39 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         const chosen = pool[Math.floor(Math.random() * pool.length)] || this.collectionCatalog[0];
         const isNew = !ownedSet.has(chosen.id);
 
-        const fortunesByRarity = {
-          legend: { fortune: '超大吉！！', coins: 25, wood: 4, mood: 25 },
-          super:  { fortune: '大大吉！',   coins: 15, wood: 3, mood: 20 },
-          rare:   { fortune: '大吉',       coins: 10, wood: 2, mood: 15 },
-          common: { fortune: '中吉',       coins: 6,  wood: 1, mood: 10 }
+        const OMIKUJI_TIERS = [
+          { fortune: '超大吉', weight: 4,  coins: 80, wood: 12, mood: 35, accent: 'legend' },
+          { fortune: '大大吉', weight: 9,  coins: 55, wood: 9,  mood: 30, accent: 'super'  },
+          { fortune: '大吉',   weight: 18, coins: 38, wood: 6,  mood: 25, accent: 'rare'   },
+          { fortune: '吉',     weight: 26, coins: 26, wood: 4,  mood: 20, accent: 'good'   },
+          { fortune: '中吉',   weight: 22, coins: 20, wood: 3,  mood: 16, accent: 'common' },
+          { fortune: '小吉',   weight: 14, coins: 15, wood: 2,  mood: 12, accent: 'small'  },
+          { fortune: '凶',     weight: 7,  coins: 10, wood: 2,  mood: 8,  accent: 'curse'  }
+        ];
+
+        const rollOmikujiReward = (rarity = 'common') => {
+          const rarityBoost = {
+            legend: { 超大吉: 2.0, 大大吉: 1.6, 大吉: 1.2, 凶: 0.5 },
+            super:  { 超大吉: 1.5, 大大吉: 1.5, 大吉: 1.2, 凶: 0.6 },
+            rare:   { 大吉: 1.35, 吉: 1.15, 凶: 0.8 },
+            common: {}
+          }[rarity] || {};
+
+          const weighted = OMIKUJI_TIERS.map((tier) => ({
+            tier,
+            w: tier.weight * (rarityBoost[tier.fortune] || 1)
+          }));
+          const totalWeight = weighted.reduce((sum, item) => sum + item.w, 0);
+          let r = Math.random() * totalWeight;
+
+          for (const item of weighted) {
+            r -= item.w;
+            if (r <= 0) return item.tier;
+          }
+          return OMIKUJI_TIERS[4];
         };
-        const rewardInfo = fortunesByRarity[chosen.rarity] || fortunesByRarity.common;
+
+        const rewardInfo = rollOmikujiReward(chosen && chosen.rarity);
 
         dc.lastOpenedDate = this.getTodayDateKey();
         dc.totalOpened = Number(dc.totalOpened || 0) + 1;
@@ -5035,7 +5128,21 @@ this.defaultSeVolume = 1.55;  // 1.40 → 1.55
         if (noEl) noEl.textContent = `No.${String(chosen.id).padStart(3, '0')} / ${chosen.categoryLabel}カテゴリ`;
         if (nameEl) nameEl.textContent = chosen.name;
         if (descEl) descEl.textContent = chosen.desc;
-        if (fortuneEl) fortuneEl.textContent = rewardInfo.fortune;
+        if (fortuneEl) {
+          const fortuneText = String(rewardInfo.fortune || '中吉');
+          const accentMap = {
+            超大吉: 'legend',
+            大大吉: 'super',
+            大吉: 'rare',
+            吉: 'good',
+            中吉: 'common',
+            小吉: 'small',
+            凶: 'curse'
+          };
+          const accent = rewardInfo.accent || accentMap[fortuneText.replace(/[！!]+$/, '')] || 'common';
+          fortuneEl.textContent = fortuneText;
+          fortuneEl.className = `omikuji-fuda omikuji-fuda--${accent} shrink-0`;
+        }
         if (rewardEl) {
           rewardEl.textContent = `お宝発見ボーナス：どんぐり +${rewardInfo.coins}個 / 流木 +${rewardInfo.wood}本 / ごきげん +${rewardInfo.mood}`;
         }
@@ -15868,6 +15975,7 @@ async executeGenerationChange() {
   </script>
 </body>
 </html>
+
 
 
 
